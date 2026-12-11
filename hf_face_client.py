@@ -75,31 +75,51 @@ def _materialize_image(image_input: Any) -> Tuple[str, Optional[str]]:
     raise ValueError("Unsupported image input: expected file path or base64 data URL")
 
 
-def get_embedding(image_input: Any) -> Dict[str, Any]:
-    """Call /get_embedding on the HF Space. Returns the API result dict."""
+def extract_arcface_embedding(image_source: Any) -> Optional[List[float]]:
+    """Extract a 512-float ArcFace embedding from a file path or base64 string.
+
+    Returns the embedding list, or None if no face is detected or the call fails.
+    """
     temp_path: Optional[str] = None
     try:
-        file_path, temp_path = _materialize_image(image_input)
+        file_path, temp_path = _materialize_image(image_source)
         from gradio_client import handle_file
 
         client = get_client()
         result = client.predict(img=handle_file(file_path), api_name="/get_embedding")
 
+        embedding = None
         if isinstance(result, dict):
-            return result
-        # Wrap non-dict results defensively
-        if isinstance(result, (list, tuple)) and len(result) >= 1:
-            return {"success": True, "embedding": list(result[0]) if isinstance(result[0], (list, tuple)) else list(result)}
-        return {"success": False, "embedding": None, "message": "Unexpected response from face service"}
+            embedding = result.get("embedding")
+            if embedding is None and result.get("success") is False:
+                return None
+        elif isinstance(result, (list, tuple)):
+            if len(result) > 0 and isinstance(result[0], (list, tuple, float, int)):
+                embedding = result[0] if isinstance(result[0], (list, tuple)) else list(result)
+
+        if embedding is None:
+            return None
+        out = [float(x) for x in embedding]
+        if len(out) == 0:
+            return None
+        return out
     except Exception as e:
-        logger.warning("HF get_embedding failed (Space may be waking up): %s", e)
-        return {"success": False, "embedding": None, "message": f"Face service unavailable: {e}"}
+        logger.warning("HF extract_arcface_embedding failed (Space may be waking up): %s", e)
+        return None
     finally:
         if temp_path and os.path.exists(temp_path):
             try:
                 os.remove(temp_path)
             except OSError:
                 pass
+
+
+def get_embedding(image_input: Any) -> Dict[str, Any]:
+    """Call /get_embedding on the HF Space. Returns the API result dict."""
+    embedding = extract_arcface_embedding(image_input)
+    if embedding is None:
+        return {"success": False, "embedding": None, "message": "No face detected or face service unavailable"}
+    return {"success": True, "embedding": embedding}
 
 
 def compare_faces(image1: Any, image2: Any) -> Dict[str, Any]:

@@ -19,7 +19,7 @@ from PIL import Image
 
 from config import Config
 from database import update_patient_face_image
-from hf_face_client import get_embedding as hf_get_embedding
+from hf_face_client import extract_arcface_embedding, get_embedding as hf_get_embedding
 from patient_face_repository import PatientFaceRepository
 
 logger = logging.getLogger(__name__)
@@ -109,23 +109,21 @@ class FaceService:
             # Fall back: let the HF client handle the base64 directly
             pass
 
-        result = hf_get_embedding(base64_string)
-        if isinstance(result, dict) and result.get("success"):
-            emb = result.get("embedding")
-            embedding = np.asarray(emb, dtype=np.float32) if emb is not None else None
+        embedding_list = extract_arcface_embedding(base64_string)
+        if embedding_list is None:
             return {
-                "success": True,
-                "embedding": embedding,
-                "message": "Face embedding generated successfully",
-                "face_count": 1,
+                "success": False,
+                "embedding": None,
+                "message": "No face detected in the image",
+                "face_count": 0,
                 "quality": None,
             }
-        message = (result.get("message") if isinstance(result, dict) else None) or "No face detected in the image"
+        embedding = np.asarray(embedding_list, dtype=np.float32)
         return {
-            "success": False,
-            "embedding": None,
-            "message": message,
-            "face_count": 0,
+            "success": True,
+            "embedding": embedding,
+            "message": "Face embedding generated successfully",
+            "face_count": 1,
             "quality": None,
         }
 
@@ -221,11 +219,10 @@ class FaceService:
     # =======================================================================
 
     def check_face_in_image(self, base64_string: str) -> dict:
-        result = hf_get_embedding(base64_string)
-        if isinstance(result, dict) and result.get("success"):
+        embedding_list = extract_arcface_embedding(base64_string)
+        if embedding_list is not None:
             return {"success": True, "face_count": 1, "message": "1 face(s) detected"}
-        message = (result.get("message") if isinstance(result, dict) else None) or "No face detected"
-        return {"success": False, "face_count": 0, "message": message}
+        return {"success": False, "face_count": 0, "message": "No face detected"}
 
     # =======================================================================
     # Service status
