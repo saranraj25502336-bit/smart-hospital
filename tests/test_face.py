@@ -1,11 +1,9 @@
 """Tests for face recognition service."""
-import pytest
 import numpy as np
-from unittest.mock import MagicMock, patch
 
 
 class TestEmbeddingService:
-    """Test OpenCV embedding extraction."""
+    """Test InsightFace embedding extraction."""
 
     def test_singleton_pattern(self):
         """Test EmbeddingService is singleton."""
@@ -15,10 +13,10 @@ class TestEmbeddingService:
         assert service1 is service2
 
     def test_validate_embedding_valid(self):
-        """Test embedding validation for valid 128-dim vector."""
+        """Test embedding validation for valid 512-dim vector."""
         from embedding_service import EmbeddingService
         service = EmbeddingService()
-        embedding = np.random.rand(128).astype(np.float32)
+        embedding = np.random.rand(512).astype(np.float32)
         embedding = embedding / np.linalg.norm(embedding)
 
         assert service.validate_embedding(embedding) is True
@@ -32,8 +30,7 @@ class TestEmbeddingService:
         assert service.validate_embedding(embedding) is False
 
     def test_get_embedding_dim(self):
-        """Embedding dimension is 128 for SFace."""
+        """Embedding dimension is 512 for ArcFace."""
         from embedding_service import EmbeddingService
         service = EmbeddingService()
-        assert service.get_embedding_dim() == 128
-
+        assert service.get_embedding_dim() == 512

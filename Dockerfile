@@ -61,12 +61,12 @@ USER appuser
 # Add local packages to PATH
 ENV PATH=/home/appuser/.local/bin:$PATH
 
-# Expose port
-EXPOSE 5000
+# Hugging Face Spaces uses 7860; other hosts override via PORT.
+EXPOSE 7860
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD curl -f http://localhost:5000/healthz || exit 1
+    CMD curl -f http://localhost:${PORT:-7860}/healthz || exit 1
 
 # Environment variables (override at runtime)
 ENV FLASK_ENV=production \
@@ -76,5 +76,5 @@ ENV FLASK_ENV=production \
     RATE_LIMIT_STORAGE_URL=redis://redis:6379/1 \
     PYTHONUNBUFFERED=1
 
-# Run with gunicorn + eventlet for WebSocket support
-CMD ["gunicorn", "--worker-class", "eventlet", "-w", "1", "--bind", "0.0.0.0:5000", "app:app"]
+# Hugging Face Spaces sets PORT=7860. Fall back to 7860 for HF, 5000 otherwise.
+CMD ["sh", "-c", "gunicorn app:app --bind 0.0.0.0:${PORT:-7860} --workers 1 --threads 4 --timeout 180 --access-logfile -"]
