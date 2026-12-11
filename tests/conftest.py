@@ -26,7 +26,20 @@ os.environ.setdefault('SMS_ENABLED', '0')
 
 @pytest.fixture(scope='session', autouse=True)
 def patch_database():
-    """Patch database initialization to avoid connection attempts during import."""
+    """Patch database initialization to avoid connection attempts during import.
+
+    Set RUN_DB_TESTS=1 to use a real database instead (integration tests).
+    """
+    if os.environ.get('RUN_DB_TESTS') == '1':
+        import database
+        database._pool = None
+        yield
+        try:
+            if database._pool is not None:
+                database._pool = None
+        finally:
+            pass
+        return
     with patch('database._pool', None):
         with patch('database._get_pool') as mock_get_pool:
             mock_get_pool.return_value = MagicMock()

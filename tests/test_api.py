@@ -9,7 +9,7 @@ class TestHealthEndpoint:
     def test_healthz_returns_200_when_healthy(self, client):
         """Test health check returns 200 when DB connected."""
         with patch('database.Database') as mock_db:
-            mock_db.return_value.execute_query.return_value = None
+            mock_db.return_value.fetch_one.return_value = {'ok': 1}
             mock_db.return_value.close.return_value = None
 
             resp = client.get('/healthz')
@@ -20,7 +20,7 @@ class TestHealthEndpoint:
     def test_healthz_returns_503_when_unhealthy(self, client):
         """Test health check returns 503 when DB down."""
         with patch('database.Database') as mock_db:
-            mock_db.return_value.execute_query.side_effect = Exception('Connection refused')
+            mock_db.return_value.fetch_one.side_effect = Exception('Connection refused')
 
             resp = client.get('/healthz')
             assert resp.status_code == 503

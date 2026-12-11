@@ -1578,8 +1578,10 @@ def healthz():
     try:
         from database import Database
         db = Database()
-        db.execute_query('SELECT 1')
+        row = db.fetch_one('SELECT 1 AS ok')
         db.close()
+        if not row or row.get('ok') != 1:
+            raise RuntimeError('database health check failed')
         return jsonify({'status': 'healthy', 'database': 'connected'}), 200
     except Exception as e:
         logger.error('Health check failed: %s', e)
