@@ -21,7 +21,9 @@ The repo is ready for Render. The files that make it work:
    near you, for example Singapore.
 3. Open the cluster, click **Connect**, and copy these values:
    host, port (`4000`), user (ends with `.root`), password.
-4. In **Network** / **IP Access List**, allow all addresses (`0.0.0.0/0`).
+4. Open **SQL Editor** and run one line, so the database exists:
+   `CREATE DATABASE IF NOT EXISTS medicare_ai;`
+5. In **Network** / **IP Access List**, allow all addresses (`0.0.0.0/0`).
    Render uses changing IP addresses, so a fixed list blocks it.
 
 ## Step 2 - Put the code on GitHub
