@@ -15,6 +15,9 @@ face_encodings/*
 !face_encodings/.gitkeep
 static/uploads/*
 !static/uploads/.gitkeep
+# Seed doctor profile photos shipped with the app
+!static/uploads/doctors/
+!static/uploads/doctors/doctor_[1-8].jpg
 *.log
 task_progress.json
 
