@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% set nav_role = 'pharmacist' %}
+{% block title %}Dispensing History{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pharmacy.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="ph-head">
+  <div>
+    <div class="ph-eyebrow">Pharmacy</div>
+    <h1>Dispensing history</h1>
+    <p>Every handover is permanent. Completed prescriptions leave the active queue but stay here and in the patient's history.</p>
+  </div>
+  <a href="/pharmacy/reports" class="btn-outline-royal">Reports</a>
+</div>
+
+<div class="ph-panel">
+  <div class="ph-panel-body">
+    {% if rows %}
+    <div class="table-scroll">
+      <table class="ph-table">
+        <thead><tr><th>Dispense no.</th><th>When</th><th>Patient</th><th>Prescription</th><th>Pharmacist</th><th>Verified by</th><th>Medicines</th></tr></thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td class="mono">{{ r.dispense_no }}</td>
+            <td>{{ r.created_at }}</td>
+            <td>#{{ r.patient_id }} {{ r.patient_name }}</td>
+            <td class="mono"><a href="/pharmacy/prescription/{{ r.prescription_id }}">{{ r.prescription_no }}</a></td>
+            <td>{{ r.pharmacist_name or '—' }}</td>
+            <td>{{ r.verified_method or '—' }}{% if r.verified_with %} · {{ r.verified_with }}{% endif %}</td>
+            <td>
+              {% for line in r.lines %}
+              <div>{{ line.medicine_name }} {{ line.strength or '' }} × {{ line.quantity }}
+                {% if line.batch_number %}<span class="rx-muted">(batch {{ line.batch_number }})</span>{% endif %}</div>
+              {% endfor %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="ph-empty"><i class="fas fa-clock-rotate-left"></i> No handovers recorded yet.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

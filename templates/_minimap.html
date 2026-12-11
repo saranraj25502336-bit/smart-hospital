@@ -1,0 +1,46 @@
+<div id="hospitalMap" class="mm" data-dept="{{ selected_dept }}">
+  <div class="mm-head">
+    <div class="mm-title">
+      <i class="fas fa-route" aria-hidden="true"></i> Getting there
+      <span class="mm-badge">Live directions</span>
+    </div>
+    <div class="mm-tools">
+      <div class="mm-view" role="group" aria-label="Map view">
+        <button type="button" class="mm-view-btn is-active" data-view="2d" aria-pressed="true">
+          <i class="fas fa-map" aria-hidden="true"></i> 2D
+        </button>
+        <button type="button" class="mm-view-btn" data-view="3d" aria-pressed="false">
+          <i class="fas fa-cube" aria-hidden="true"></i> 3D
+        </button>
+      </div>
+      <select class="mm-start" aria-label="Where are you now?"></select>
+      <button type="button" class="mm-btn mm-expand" aria-label="Expand map" title="Expand map">
+        <i class="fas fa-expand" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="mm-btn mm-close" aria-label="Close map" title="Close map">
+        <i class="fas fa-times" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+  <div class="mm-body">
+    <div class="mm-map" role="application" aria-label="Hospital floor plan with walking route">
+      <div class="mm-scene" hidden></div>
+      <div class="mm-scene-tools" hidden>
+        <button type="button" class="mm-scene-btn" data-action="play" title="Walk the route">
+          <i class="fas fa-person-walking" aria-hidden="true"></i> Walk route
+        </button>
+        <button type="button" class="mm-scene-btn" data-action="top" title="Top view">
+          <i class="fas fa-layer-group" aria-hidden="true"></i> Top view
+        </button>
+        <button type="button" class="mm-scene-btn" data-action="reset" title="Reset camera">
+          <i class="fas fa-camera-rotate" aria-hidden="true"></i> Reset
+        </button>
+      </div>
+    </div>
+    <div class="mm-side">
+      <div class="mm-summary"></div>
+      <div class="mm-floors" role="tablist" aria-label="Floors"></div>
+      <ol class="mm-steps" aria-label="Directions"></ol>
+    </div>
+  </div>
+</div>

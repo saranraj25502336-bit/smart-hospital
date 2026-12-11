@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% set nav_role = 'pharmacist' %}
+{% block title %}Pharmacy Queue{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pharmacy.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="ph-head">
+  <div>
+    <div class="ph-eyebrow">Pharmacy</div>
+    <h1>Prescription queue</h1>
+    <p>Search by prescription number, patient name, patient ID or phone.</p>
+  </div>
+  <a href="/pharmacy/collect" class="btn-gold"><i class="fas fa-fingerprint"></i> Patient collection</a>
+</div>
+
+<form method="get" class="ph-search">
+  <i class="fas fa-search"></i>
+  <input name="q" value="{{ q }}" placeholder="Search prescriptions…" autocomplete="off">
+  <input type="hidden" name="status" value="{{ status }}">
+  <button class="ph-btn blue" type="submit">Search</button>
+</form>
+
+<div class="ph-tabs">
+  <a href="/pharmacy/prescriptions" class="ph-tab {{ 'active' if not status }}">Active</a>
+  {% for key, label in [('PENDING_PHARMACY','Pending'), ('PREPARING','Preparing'), ('READY_FOR_COLLECTION','Ready'), ('PARTIALLY_DISPENSED','Partial'), ('DISPENSED','Dispensed')] %}
+  <a href="/pharmacy/prescriptions?status={{ key }}{% if q %}&q={{ q }}{% endif %}" class="ph-tab {{ 'active' if status == key }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<div class="ph-panel">
+  <div class="ph-panel-body">
+    {% if rows %}
+      {% for rx in rows %}
+      <div class="rx-row">
+        <div class="rx-row-top">
+          <b class="mono">{{ rx.prescription_no }}</b>
+          <span class="ph-pill {{ 'pending' if rx.status == 'PENDING_PHARMACY' else 'preparing' if rx.status == 'PREPARING' else 'ready' if rx.status == 'READY_FOR_COLLECTION' else 'partial' if rx.status == 'PARTIALLY_DISPENSED' else 'done' if rx.status == 'DISPENSED' else 'cancelled' }}">{{ rx.status_label }}</span>
+        </div>
+        <div class="rx-row-sub">
+          #{{ rx.patient_id }} {{ rx.patient_name }} · Dr. {{ rx.doctor_name or '—' }}
+          {% if rx.department_name %} · {{ rx.department_name }}{% endif %} · {{ rx.created_at }}
+        </div>
+        <ul class="rx-med-inline">
+          {% for item in rx['items'] %}
+          <li>{{ item.medicine_name }} {{ item.strength }} — {{ item.dosage }}, {{ item.frequency }}
+            (x{{ item.quantity }}, given {{ item.dispensed_qty }})</li>
+          {% endfor %}
+        </ul>
+        <div class="rx-row-actions">
+          <a href="/pharmacy/prescription/{{ rx.prescription_id }}" class="ph-btn blue"><i class="fas fa-box-open"></i> Open</a>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+    <div class="ph-empty"><i class="fas fa-clipboard-check"></i> No prescriptions match this view.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

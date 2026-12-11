@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% from "_doctor_photo.html" import doctor_photo %}
+{% set nav_role = 'patient' %}
+
+{% block title %}My Live Queue{% endblock %}
+
+{% block head_extra %}
+
+<script src="{{ url_for('static', filename='js/portal.js') }}" defer></script>
+<style>
+  .live-token {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+    background: var(--bg-gradient);
+    color: #fff;
+    border: 1px solid rgba(242, 216, 120, 0.4);
+    border-radius: var(--radius-lg);
+    padding: 22px 24px;
+    box-shadow: var(--shadow-lg);
+    margin-bottom: 18px;
+  }
+  .live-token .label { font-size: 0.68rem; letter-spacing: 1.3px; text-transform: uppercase; color: #b9c2ee; font-weight: 700; }
+  .live-token .code { font-size: 2.8rem; font-weight: 800; color: var(--secondary-light); letter-spacing: 2px; line-height: 1.1; }
+  .live-token .dept { color: #fff; font-weight: 700; margin-top: 2px; }
+  .live-token .nums { display: flex; gap: 26px; }
+  .live-token .nums b { display: block; font-size: 1.5rem; color: #fff; }
+  .live-token .nums span { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.8px; color: #b9c2ee; }
+  .apt-item {
+    border: 1px solid rgba(201, 162, 39, 0.2);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: #fff;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="portal-page-head">
+  <div>
+    <div class="portal-eyebrow">Patient Portal</div>
+    <h1><i class="fas fa-ticket-alt"></i> My Live Queue</h1>
+    <p>Booked &rarr; Approved &rarr; Checked-In &rarr; Token Called &rarr; Completed</p>
+  </div>
+  <div class="portal-actions">
+    <a href="/appointments" class="btn-outline-royal"><i class="fas fa-calendar-plus"></i> Book Appointment</a>
+    <a href="/dashboard" class="btn-royal"><i class="fas fa-home"></i> Dashboard</a>
+  </div>
+</div>
+
+{# ---------- 5-step live journey ---------- #}
+<ul class="journey">
+  {% for step in journey.steps %}
+  <li class="journey-step {{ step.state }}">
+    <div class="journey-dot">
+      {% if step.state == 'done' %}<i class="fas fa-check"></i>{% else %}{{ loop.index }}{% endif %}
+    </div>
+    <div class="journey-label">{{ step.label }}</div>
+    <div class="journey-hint">{{ step.hint }}</div>
+  </li>
+  {% endfor %}
+</ul>
+
+{% if journey.department_name %}
+<div class="portal-panel">
+  <div class="portal-panel-head">
+    <h3><i class="fas fa-map-marker-alt"></i> Assigned Department</h3>
+    <span class="status-chip approved">{{ journey.department_name }}</span>
+  </div>
+  <p class="text-muted" style="margin:0; font-size:.85rem;">
+    Your visit is routed to <b>{{ journey.department_name }}</b>
+    {% if journey.appointment %} for your appointment with {{ journey.appointment.doctor_name }}{% endif %}.
+  </p>
+</div>
+{% endif %}
+
+{# ---------- Shared live queue for the department ---------- #}
+<div class="portal-panel">
+  <div class="portal-panel-head">
+    <h3><i class="fas fa-users" aria-hidden="true"></i> Live Department Queue</h3>
+    <select class="selfcheck-input" style="max-width: 280px; margin: 0;" onchange="location.href='/my-queue?dept='+this.value">
+      {% for d in departments %}
+      <option value="{{ d.department_id }}" {% if d.department_id == selected_dept %}selected{% endif %}>
+        {{ d.name }}{% if d.doctor_name %} — {{ d.doctor_name }}{% endif %}
+      </option>
+      {% endfor %}
+    </select>
+  </div>
+
+  {% if board %}
+  <div class="metric-row">
+    <div class="metric"><div class="n">{{ board.now_serving or '—' }}</div><div class="t">Now serving</div></div>
+    <div class="metric"><div class="n">{{ board.waiting }}</div><div class="t">Waiting</div></div>
+    <div class="metric"><div class="n">{{ board.completed }}</div><div class="t">Served today</div></div>
+    <div class="metric"><div class="n">{{ board.total_today }}</div><div class="t">Tokens today</div></div>
+  </div>
+  <p class="text-muted" style="font-size: .8rem; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+    {% if board_doctor %}{{ doctor_photo(board_doctor, 'doctor-photo-sm') }}{% endif %}
+    <span>
+      {% if selected_department %}<b>{{ selected_department.name }}</b>{% endif %}
+      {% if board.doctor_name %} · {{ board.doctor_name }}{% endif %}
+      — everyone checked in today in this department is listed here for all patients.
+    </span>
+  </p>
+
+  {% if board.tokens %}
+  <div class="table-scroll">
+    <table class="table-pro">
+      <thead>
+        <tr><th>Token</th><th>Patient</th><th>Priority</th><th>Status</th><th>Checked in</th></tr>
+      </thead>
+      <tbody>
+        {% for t in board.tokens %}
+        <tr>
+          <td class="mono">{{ t.token_code }}</td>
+          <td>{{ t.patient_name }}</td>
+          <td><span class="status-chip {{ 'called' if t.queue_category in ('priority', 'clinically prioritized') else 'waiting' }}">{{ t.queue_category }}</span></td>
+          <td><span class="status-chip {{ t.status }}">{{ t.status }}</span></td>
+          <td class="text-muted">{{ t.time }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="portal-empty">
+    <i class="fas fa-users"></i>
+    <strong>No check-ins yet today</strong>
+    <p>Patients who check in to this department will appear here for everyone to see.</p>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+
+{% if journey.token and journey.token_active %}
+<div class="live-token">
+  <div>
+    <div class="label">Your token</div>
+    <div class="code">{{ journey.token.token_code }}</div>
+    <div class="dept">{{ journey.token.department_name }}</div>
+    <div style="margin-top:8px;">
+      <span class="status-chip {{ journey.token.status }}">{{ journey.token.status }}</span>
+    </div>
+  </div>
+  <div class="nums">
+    <div><b>{{ journey.ahead }}</b><span>Patients ahead</span></div>
+    <div><b>~{{ journey.est_wait }} min</b><span>Est. wait</span></div>
+  </div>
+</div>
+<div class="portal-panel" style="text-align:center;">
+  <p class="text-muted" style="margin:0; font-size:.82rem;">
+    <i class="fas fa-circle-info"></i> This page refreshes automatically. Keep an eye on the department display for your token.
+  </p>
+</div>
+{% elif journey.appointment %}
+<div class="portal-panel">
+  <div class="portal-panel-head">
+    <h3><i class="fas fa-calendar-check"></i> Upcoming booked appointment</h3>
+    <span class="status-chip {{ journey.appointment.status }}">{{ journey.appointment.status }}</span>
+  </div>
+  <div class="apt-item" style="margin-bottom:0;">
+    <div>
+      <div style="font-weight:800; color:var(--primary);">{{ journey.appointment.doctor_name }}</div>
+      <div class="text-muted" style="font-size:.82rem;">
+        {{ journey.appointment.specialization }} &middot;
+        {{ journey.appointment.appointment_date }} at {{ journey.appointment.appointment_time }}
+      </div>
+    </div>
+    <div class="portal-actions">
+      {% if journey.qr_available %}
+      <a href="/appointment/{{ journey.appointment.appointment_id }}/qr" target="_blank" class="btn-gold">
+        <i class="fas fa-qrcode"></i> QR Ticket
+      </a>
+      {% endif %}
+      <button class="btn-outline-royal" onclick="cancelApt({{ journey.appointment.appointment_id }})">
+        <i class="fas fa-times"></i> Cancel
+      </button>
+    </div>
+  </div>
+  <p class="text-muted" style="margin:12px 0 0; font-size:.8rem;">
+    Approved? Open your one-click QR ticket and show it at reception to check in.
+  </p>
+</div>
+{% else %}
+<div class="portal-panel">
+  <div class="portal-empty">
+    <i class="fas fa-hourglass-half"></i>
+    <strong>No active check-in or upcoming appointment</strong>
+    <p>Book an appointment and your assigned department will appear here instantly.</p>
+    <a href="/appointments" class="btn-gold" style="display:inline-block; margin-top:14px;">Book an appointment</a>
+  </div>
+</div>
+{% endif %}
+
+{% if upcoming_appointments %}
+<div class="portal-panel">
+  <div class="portal-panel-head">
+    <h3><i class="fas fa-list-check"></i> Other upcoming appointments</h3>
+    <span class="meta">{{ upcoming_appointments|length }} booked</span>
+  </div>
+  {% for apt in upcoming_appointments %}
+    {% if not journey.appointment or apt.appointment_id != journey.appointment.appointment_id %}
+    <div class="apt-item">
+      <div>
+        <div style="font-weight:700; color:var(--primary);">
+          {{ apt.doctor_name }}
+          <span class="text-muted" style="font-weight:500; font-size:.8rem;">({{ apt.specialization }})</span>
+        </div>
+        <div class="text-muted" style="font-size:.82rem;">{{ apt.appointment_date }} at {{ apt.appointment_time }}</div>
+      </div>
+      <div class="portal-actions">
+        <span class="status-chip {{ apt.status }}">{{ apt.status }}</span>
+        {% if apt.status == 'approved' %}
+        <a href="/appointment/{{ apt.appointment_id }}/qr" target="_blank" class="btn-gold">QR Ticket</a>
+        {% endif %}
+        <button class="btn-outline-royal" onclick="cancelApt({{ apt.appointment_id }})">Cancel</button>
+      </div>
+    </div>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
+{# ---------- Live 3D hospital (same simulation, no 2D/3D split) ---------- #}
+<div class="portal-panel">
+  <div class="portal-panel-head">
+    <h3><i class="fas fa-hospital" aria-hidden="true"></i> Live 3D Hospital &mdash; Real Patient Movement</h3>
+    <div class="portal-actions">
+      <span class="status-chip consulting"><i class="fas fa-circle"></i> Live</span>
+      <a href="/simulation{% if selected_dept %}?dept={{ selected_dept }}{% endif %}" target="_blank" rel="noopener" class="btn-outline-royal">Open full view</a>
+    </div>
+  </div>
+  <p class="text-muted" style="font-size:.82rem; margin:0 0 10px;">
+    Patients walk in from reception, take a seat in the waiting lounge and are called through to their department.
+    Doctors and nurses move through the hospital too.{% if journey.token %}
+    Your own token <b>{{ journey.token.token_code }}</b> is marked with a gold ring.{% endif %}
+  </p>
+  <div class="sim-embed sim-embed-lg">
+    {% set in_room = journey.token and journey.token.status in ['called', 'consulting'] %}
+    <iframe src="/simulation?embed=1{% if in_room and selected_dept %}&dept={{ selected_dept }}{% else %}&view=lobby{% endif %}{% if journey.token %}&you={{ journey.token.token_code|urlencode }}{% endif %}"
+            title="Live 3D hospital simulation" loading="lazy" allow="fullscreen"></iframe>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function cancelApt(id) {
+    if (!confirm('Cancel this appointment?')) return;
+    fetch('/cancel-appointment', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({appointment_id: id})
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success) { location.reload(); }
+      else { alert(d.message || 'Could not cancel appointment'); }
+    });
+  }
+  // The 3D panel keeps itself live, so the page must not reload and restart it.
+</script>
+{% endblock %}

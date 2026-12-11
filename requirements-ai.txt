@@ -1,0 +1,14 @@
+# Slow, heavy face-recognition stack.
+# Install on a machine with build tools and at least 2 GB RAM:
+#   pip install -r requirements-ai.txt
+#
+# On the free Render plan (512 MB RAM) the InsightFace model will run out of
+# memory. Leave these out there: the site works, and the face login page shows
+# "face recognition is not available" until the models are added.
+# The model files are downloaded on first use into face_encodings/insightface,
+# which is not kept between deploys on Render.
+
+-r requirements.txt
+
+insightface==1.0.1
+onnxruntime==1.28.0

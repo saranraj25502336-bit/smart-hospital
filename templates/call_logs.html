@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Call Log{% endblock %}
+{% block content %}
+<div class="portal-page-head">
+    <div>
+        <div class="portal-eyebrow">{{ nav_role|capitalize }} Portal</div>
+        <h1>Automatic call log</h1>
+        <p>Each approved appointment gets one call job. The Android phone starts the call.</p>
+    </div>
+    <div class="portal-actions">
+        {% if can_retry %}
+        <button class="btn-gold" id="processNowBtn"><i class="fas fa-paper-plane"></i> Send waiting calls</button>
+        {% endif %}
+        <a class="btn-outline-royal" href="{{ '/doctor' if nav_role == 'doctor' else '/admin/analytics' }}">Back</a>
+    </div>
+</div>
+
+<div class="portal-panel">
+    <div class="portal-panel-head"><h3><i class="fas fa-mobile-screen"></i> Phone rule for calls to work</h3></div>
+    <div class="portal-panel-body">
+        <p>Keep the CallGate app open on the Android screen, unlocked, with the server <strong>ONLINE</strong>.
+        Android blocks a call that an app starts from the background. With the app in front, the call goes out.
+        "Phone accepted" means CallGate took the request. CallGate gives no answer state without an HTTPS webhook.</p>
+    </div>
+</div>
+
+{% if not calling_enabled %}
+<div class="portal-panel">
+    <div class="portal-panel-head"><h3><i class="fas fa-circle-exclamation"></i> Automatic calls are off</h3></div>
+    <div class="portal-empty">
+        <i class="fas fa-phone-slash"></i>
+        <strong>CALLGATE_ENABLED is 0</strong>
+        <p>Set CALLGATE_ENABLED=1 in .env and restart the app to start calls. See CALLGATE_SETUP.md.</p>
+    </div>
+</div>
+{% elif config_problems %}
+<div class="portal-panel">
+    <div class="portal-panel-head"><h3><i class="fas fa-triangle-exclamation"></i> CallGate needs setup</h3></div>
+    <div class="portal-panel-body">
+        <ul>
+            {% for problem in config_problems %}<li>{{ problem }}</li>{% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
+
+<div class="portal-panel">
+    <div class="portal-panel-head">
+        <h3><i class="fas fa-phone"></i> Calls{% if nav_role == 'doctor' %} for my appointments{% endif %}</h3>
+        <div class="portal-actions">
+            <span class="status-chip waiting">{{ counts.get('pending', 0) }} waiting</span>
+            <span class="status-chip consulting">{{ counts.get('initiated', 0) }} started</span>
+            <span class="status-chip rejected">{{ counts.get('failed', 0) }} failed</span>
+        </div>
+    </div>
+    {% if jobs %}
+    <div class="table-scroll">
+        <table class="table-pro">
+            <thead>
+                <tr>
+                    <th>Patient</th>
+                    <th>Appointment</th>
+                    <th>Phone</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Tries</th>
+                    <th>Created</th>
+                    <th>Last error</th>
+                    {% if can_retry %}<th>Action</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for job in jobs %}
+                <tr>
+                    <td>{{ job.patient_name or job.patient_id }}</td>
+                    <td class="mono">#{{ job.appointment_id }}</td>
+                    <td class="mono">{{ job.phone_masked }}</td>
+                    <td>{{ job.call_type|replace('_', ' ') }}</td>
+                    <td><span class="status-chip {{ 'completed' if job.status in ('initiated', 'answered', 'ended') else 'rejected' if job.status == 'failed' else 'waiting' }}">{{ job.status_label }}</span></td>
+                    <td>{{ job.attempt_count }}</td>
+                    <td class="mono">{{ job.created_at }}</td>
+                    <td>{% if job.error_message %}<span title="{{ job.error_message }}">{{ job.error_message[:70] }}{% if job.error_message|length > 70 %}...{% endif %}</span>{% else %}-{% endif %}</td>
+                    {% if can_retry %}
+                    <td>
+                        {% if job.status in ('failed', 'cancelled') %}
+                        <button class="btn-royal" onclick="retryCall({{ job.call_id }})">Queue again</button>
+                        {% else %}-{% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="portal-empty">
+        <i class="fas fa-phone-volume"></i>
+        <strong>No calls yet</strong>
+        <p>Approve an appointment and its call job appears here.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    var CSRF = {{ csrf_token|tojson }};
+
+    function retryCall(callId) {
+        fetch('/api/calls/' + callId + '/retry', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({csrf_token: CSRF})
+        }).then(function (r) { return r.json(); }).then(function (d) {
+            if (d && d.success) { location.reload(); }
+            else { alert((d && d.message) || 'Could not queue the call.'); }
+        }).catch(function () { alert('Connection error'); });
+    }
+
+    var processBtn = document.getElementById('processNowBtn');
+    if (processBtn) {
+        processBtn.addEventListener('click', function () {
+            fetch('/api/calls/process-now', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({csrf_token: CSRF})
+            }).then(function (r) { return r.json(); }).then(function (d) {
+                alert((d && d.message) || 'Done.');
+                location.reload();
+            }).catch(function () { alert('Connection error'); });
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,222 @@
+/* ============================================
+   Global mobile responsiveness layer
+   Loaded AFTER each page's own stylesheet on every page (portal base,
+   public site, simulation, map, logins). Desktop styles above the
+   breakpoints are untouched; these rules only stack / shrink / wrap
+   things on tablet and phone widths. Breakpoints: 1024 / 768 / 480 / 360.
+   ============================================ */
+
+/* ---------- Tablet (<=1024px) ---------- */
+@media (max-width: 1024px) {
+    /* Media never forces horizontal page scroll on small screens */
+    img, video, iframe { max-width: 100%; }
+    .table-scroll, .table-container { -webkit-overflow-scrolling: touch; }
+    .toast-container { max-width: calc(100vw - 24px); }
+
+    .portal-container,
+    .portal-container-narrow { padding: 0 18px; }
+    .portal-panel { padding: 18px; }
+}
+
+/* ---------- Mobile (<=768px) ---------- */
+@media (max-width: 768px) {
+    html, body { overflow-x: hidden; overflow-x: clip; }
+
+    /* 16px form text stops iOS Safari auto-zooming on focus */
+    input:not([type="checkbox"]):not([type="radio"]),
+    select, textarea { font-size: 16px; }
+
+    /* Comfortable touch targets */
+    .btn, .btn-royal, .btn-outline-royal, .btn-gold, .ph-btn,
+    .mode-tab, .sim-ctrl, .sim-full, .nav-toggle,
+    .mm-view-btn, .mm-btn, .mm-scene-btn {
+        min-height: 44px;
+        display: inline-flex; align-items: center; justify-content: center;
+        gap: 0.4rem;
+    }
+
+    /* Portal frame */
+    .portal-main { padding: 18px 0 40px; }
+    .portal-container, .portal-container-narrow { padding: 0 14px; }
+    .portal-page-head { flex-direction: column; align-items: stretch; }
+    .portal-page-head h1 { font-size: 1.45rem; }
+    .portal-actions { width: 100%; }
+    .portal-actions .btn-royal,
+    .portal-actions .btn-outline-royal,
+    .portal-actions .btn-gold,
+    .portal-actions .ph-btn { flex: 1 1 150px; justify-content: center; text-align: center; }
+    .portal-panel { padding: 16px 14px; }
+    .portal-panel-head { align-items: flex-start; }
+    .portal-panel-head select { max-width: 100% !important; width: 100%; }
+
+    /* Icons inside empty-state buttons must not take the big empty-state size */
+    .empty-state .btn i {
+        font-size: 0.95rem;
+        margin: 0;
+        opacity: 1;
+        background: none;
+        -webkit-text-fill-color: currentColor;
+    }
+
+    /* Pages with their own frame (appointments, find patient, register) */
+    .page-wrapper .container { padding: 18px 14px; }
+    .register-page-wrapper { padding: 16px 10px; }
+    .register-container { width: 100%; }
+    .register-header h2 { font-size: 1.25rem; }
+
+    /* Public 404 / 500 pages */
+    .error-code { font-size: 4.5rem; }
+
+    /* Journey stepper + live token (my-queue) */
+    .journey-step { min-width: 112px; }
+    .live-token { padding: 16px !important; }
+    .live-token .code { font-size: 2.1rem !important; }
+    .live-token .nums { gap: 18px; }
+    .apt-item { flex-wrap: wrap; }
+
+    /* Long emails/names/codes wrap instead of stretching the layout */
+    .portal-panel, .ph-panel-body, .card-body, td { overflow-wrap: anywhere; }
+
+    /* Embedded 3D/map panels: shorter so tabs + panel fit a phone screen */
+    .sim-embed { height: 440px; }
+    .sim-embed-lg { height: 500px; }
+
+    /* Stats / decision cards */
+    .metric .n { font-size: 1.15rem; }
+    .decision-cell.token .v { font-size: 1.5rem; }
+
+    /* Pharmacy */
+    .ph-head h1 { font-size: 1.4rem; }
+    .ph-panel-head { flex-wrap: wrap; }
+    .ph-panel-body { padding: 14px; }
+
+    /* Modals / cards never exceed the screen */
+    .modal, .login-modal { max-width: calc(100vw - 24px); }
+    .register-container { max-width: calc(100vw - 24px); }
+
+    /* Closed public menu must not peek at the top of the screen */
+    .nav-links:not(.active) {
+        visibility: hidden;
+        transform: translateY(calc(-100% - 68px));
+    }
+    .nav-links.active { visibility: visible; transform: none; }
+
+    /* The floating Book button covers page text on a phone */
+    .floating-appointment { display: none; }
+
+    /* Public site hero buttons full-row friendly */
+    .hero-buttons .btn { flex: 1 1 160px; justify-content: center; }
+
+    /* Public nav (index): keep the opened menu usable on small screens */
+    .nav-links.active { max-height: calc(100vh - 68px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .nav-dropdown > a { width: 100%; justify-content: center; }
+    .nav-dropdown-toggle .fa-chevron-down { transition: transform 0.2s ease; }
+    .nav-dropdown.active .nav-dropdown-toggle .fa-chevron-down { transform: rotate(180deg); }
+    .nav-dropdown .dropdown-menu { margin: 4px 0 8px; }
+    .dropdown-menu li a {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 4px 10px;
+        border-radius: 10px;
+        background: rgba(18, 28, 94, 0.05);
+        font-size: 0.85rem;
+    }
+
+    /* Standalone map page (map.html inline styles win on equal specificity,
+       so use a more specific selector here) */
+    body .map-dept-select { min-width: 0; width: 100%; }
+    body .map-page-head { flex-direction: column; align-items: stretch; }
+    .mm-tools { width: 100%; }
+    .mm-start { flex: 1 1 150px; min-width: 0; }
+
+    /* Live simulation page (simulation.html / simulation-live) */
+    .sim-app { padding: 8px; gap: 8px; }
+    .sim-top { gap: 10px; padding: 10px 12px; }
+    .sim-brand { min-width: 0; }
+    .sim-left { max-height: 132px; }
+    .sim-bottom { flex-wrap: nowrap; overflow-x: auto; padding: 8px 10px; -webkit-overflow-scrolling: touch; }
+    .sim-bottom > * { flex: 0 0 auto; }
+    .sim-speed { margin-left: 0; }
+    .sim-quality select, .sim-speed input { min-height: 40px; }
+}
+
+/* ---------- Small phones (<=480px) ---------- */
+@media (max-width: 480px) {
+    .portal-container, .portal-container-narrow { padding: 0 10px; }
+    .portal-panel { padding: 14px 12px; border-radius: 14px; }
+    .portal-page-head h1 { font-size: 1.25rem; }
+    .portal-page-head p { font-size: 0.85rem; }
+
+    /* The three contact lines do not fit; they are in the footer too */
+    .top-navbar { display: none; }
+
+    /* Four tallies read better as a 2 x 2 block on small phones */
+    .hero-stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px 10px;
+        width: 100%;
+        max-width: 320px;
+        margin: 0 auto;
+    }
+    .hero-stat { text-align: center; }
+
+    /* Plain navbar (register page): keep the brand on one line */
+    .navbar { padding: 0 12px; gap: 8px; }
+    .navbar-brand { font-size: 1rem; gap: 8px; white-space: nowrap; }
+    .navbar .brand-icon { width: 34px; height: 34px; font-size: 15px; }
+    .navbar-nav { gap: 0; }
+    .navbar-nav li a { padding: 6px 7px; font-size: 0.72rem; }
+
+    /* Navbar: brand must fit next to the hamburger */
+    .portal-navbar { padding: 10px 12px; }
+    .portal-navbar .nav-role-tag { display: none; }
+    .portal-navbar .navbar-brand > span { font-size: 0.95rem; }
+    .nav-toggle { min-width: 44px; }
+
+    /* All journey steps fit on a phone: 2 x 2 block, no side scroll */
+    .journey {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px 10px;
+        padding: 16px 10px 14px;
+        overflow: visible;
+    }
+    .journey-step { min-width: 0; }
+    .journey-step:nth-child(5) { grid-column: 1 / -1; }
+    .journey-step:not(:first-child)::before { display: none; }
+    .journey-hint { font-size: 0.62rem; }
+
+    .metric-row { grid-template-columns: 1fr 1fr; }
+    .decision-grid { grid-template-columns: 1fr 1fr; }
+
+    /* My-queue view tabs: two per row, easy to tap */
+    .mode-tabs .mode-tab { flex: 1 1 45%; text-align: center; }
+    .sim-embed-lg { height: 400px; }
+    .sim-embed { height: 360px; }
+    .selfcheck-input { max-width: none; }
+    .cam-frame { max-width: 100%; }
+
+    /* Live simulation on small phones */
+    .sim-logo { width: 36px; height: 36px; }
+    .sim-brand-name { font-size: 0.92rem; }
+    .sim-stats { gap: 6px; }
+    .sim-stat { min-width: 0; flex: 1; padding: 6px 8px; }
+    .sim-stat span { font-size: 0.58rem; }
+    .sim-speed input { width: 76px; }
+
+    /* Map page heading */
+    body .map-page-head h1 { font-size: 1.25rem; }
+    .mm-head { padding: 11px 12px; }
+    .mm-map { height: 280px; }
+}
+
+/* ---------- Very small phones (<=360px) ---------- */
+@media (max-width: 360px) {
+    .portal-page-head h1 { font-size: 1.15rem; }
+    .decision-grid { grid-template-columns: 1fr; }
+    .sim-embed-lg { height: 360px; }
+    .journey-step { min-width: 88px; }
+}

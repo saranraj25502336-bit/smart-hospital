@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% set nav_role = 'admin' %}
+{% block title %}Patients{% endblock %}
+{% block content %}
+<div class="portal-page-head">
+    <div>
+        <div class="portal-eyebrow">Administrator</div>
+        <h1>All patients</h1>
+        <p>{{ patients|length }} registered patient(s). Full details and removal in one place.</p>
+    </div>
+    <div class="portal-actions">
+        <input type="search" id="patientSearch" class="form-control" placeholder="Search name, phone, email or ID"
+               style="min-width: 260px;" aria-label="Search patients">
+        <a href="/admin/analytics" class="btn-outline-royal">Back to analytics</a>
+    </div>
+</div>
+
+<div class="portal-panel">
+    <div class="portal-panel-head">
+        <h3><i class="fas fa-users"></i> Patient records</h3>
+        <span class="status-chip waiting" id="patientCount">{{ patients|length }} shown</span>
+    </div>
+    {% if patients %}
+    <div class="table-scroll">
+        <table class="table-pro" id="patientTable">
+            <thead>
+                <tr>
+                    <th>ID</th><th>Name</th><th>Age</th><th>Gender</th><th>Phone</th>
+                    <th>Email</th><th>Blood</th><th>Allergies</th><th>Address</th>
+                    <th>Emergency contact</th><th>Registered</th><th>Visits</th>
+                    <th>Records</th><th>Prescriptions</th><th>Status</th><th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in patients %}
+                <tr data-search="{{ (p.name ~ ' ' ~ (p.phone or '') ~ ' ' ~ (p.email or '') ~ ' ' ~ p.patient_id)|lower }}">
+                    <td class="mono">#{{ p.patient_id }}</td>
+                    <td><strong>{{ p.name }}</strong></td>
+                    <td>{{ p.age if p.age else '-' }}</td>
+                    <td>{{ p.gender or '-' }}</td>
+                    <td class="mono">{{ p.phone or '-' }}</td>
+                    <td>{{ p.email or '-' }}</td>
+                    <td>{{ p.blood_group or '-' }}</td>
+                    <td>{% if p.allergies %}<span title="{{ p.allergies }}">{{ p.allergies[:40] }}{% if p.allergies|length > 40 %}...{% endif %}</span>{% else %}<span class="text-muted">None listed</span>{% endif %}</td>
+                    <td>{% if p.address %}<span title="{{ p.address }}">{{ p.address[:40] }}{% if p.address|length > 40 %}...{% endif %}</span>{% else %}-{% endif %}</td>
+                    <td class="mono">{{ p.emergency_contact or '-' }}</td>
+                    <td class="mono">{{ p.registration_date.strftime('%d %b %Y') if p.registration_date else '-' }}</td>
+                    <td>{{ p.appointment_count }}</td>
+                    <td>{{ p.record_count }}</td>
+                    <td>{{ p.prescription_count }}</td>
+                    <td><span class="status-chip {{ 'completed' if p.account_status in (None, 'active') else 'rejected' }}">{{ p.account_status or 'active' }}</span></td>
+                    <td>
+                        <button class="btn-outline-royal patient-remove" type="button"
+                                data-patient-id="{{ p.patient_id }}"
+                                data-patient-name="{{ p.name }}">
+                            <i class="fas fa-user-minus"></i> Remove
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="portal-empty">
+        <i class="fas fa-user-slash"></i>
+        <strong>No patients yet</strong>
+        <p>Patients appear here when they register at the hospital kiosk or the public site.</p>
+    </div>
+    {% endif %}
+</div>
+
+<div class="portal-panel">
+    <div class="portal-panel-head"><h3><i class="fas fa-triangle-exclamation"></i> Before you remove a patient</h3></div>
+    <div class="portal-panel-body">
+        <p>Removal deletes the patient profile and all linked records: appointments, check-ins,
+        queue tokens, medical records, prescriptions, dispensing history, follow-ups and notifications.
+        This cannot be undone. The patient can register again with the same email.</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    var CSRF = {{ csrf_token|tojson }};
+    var searchBox = document.getElementById('patientSearch');
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#patientTable tbody tr'));
+    var countChip = document.getElementById('patientCount');
+
+    if (searchBox) {
+        searchBox.addEventListener('input', function () {
+            var term = searchBox.value.trim().toLowerCase();
+            var shown = 0;
+            rows.forEach(function (row) {
+                var hit = !term || (row.getAttribute('data-search') || '').indexOf(term) !== -1;
+                row.style.display = hit ? '' : 'none';
+                if (hit) { shown += 1; }
+            });
+            if (countChip) { countChip.textContent = shown + ' shown'; }
+        });
+    }
+
+    Array.prototype.forEach.call(document.querySelectorAll('.patient-remove'), function (btn) {
+        btn.addEventListener('click', function () {
+            removePatient(Number(btn.getAttribute('data-patient-id')),
+                          btn.getAttribute('data-patient-name') || '');
+        });
+    });
+
+    function removePatient(patientId, name) {
+        var sure = window.confirm('Remove patient "' + name + '"?\n\nThis deletes the patient and all linked records:\nappointments, check-ins, medical records, prescriptions and notifications.\nThis cannot be undone.');
+        if (!sure) { return; }
+        fetch('/admin/patients/' + patientId + '/delete', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({csrf_token: CSRF, confirm_name: name})
+        }).then(function (r) { return r.json(); }).then(function (data) {
+            if (data && data.success) {
+                window.alert(data.message || 'Patient removed.');
+                location.reload();
+            } else {
+                window.alert((data && data.message) || 'Could not remove the patient.');
+            }
+        }).catch(function () { window.alert('Connection error'); });
+    }
+</script>
+{% endblock %}

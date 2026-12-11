@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital Simulation | MediCare AI</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/simulation.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+</head>
+<body class="sim-body{% if request.args.get('embed') %} sim-compact{% endif %}">
+<div class="sim-app" id="simApp">
+
+    <header class="sim-top">
+        <div class="sim-brand">
+            <div class="sim-logo"><i class="fas fa-heart-pulse"></i></div>
+            <div>
+                <div class="sim-brand-name">MediCare <span>AI</span></div>
+                <div class="sim-brand-sub">Smart Hospital Management</div>
+            </div>
+        </div>
+
+        <div class="sim-title">
+            <i class="fas fa-hospital"></i>
+            <div>
+                <h1>Hospital Simulation</h1>
+                <p>Real-time patient navigation</p>
+            </div>
+        </div>
+
+        <div class="sim-stats">
+            <div class="sim-stat">
+                <i class="fas fa-user-group"></i>
+                <div><span>Active patients</span><b id="statActive">0</b></div>
+            </div>
+            <div class="sim-stat">
+                <i class="fas fa-hourglass-half"></i>
+                <div><span>In queue</span><b id="statQueue">0</b></div>
+            </div>
+            <div class="sim-stat">
+                <i class="fas fa-circle sim-dot" id="statDot"></i>
+                <div><span>Connection</span><b id="statConn">Connecting</b></div>
+            </div>
+        </div>
+
+        <button type="button" class="sim-full" id="btnFullscreen">
+            <i class="fas fa-expand"></i> Fullscreen
+        </button>
+    </header>
+
+    <div class="sim-main">
+        <aside class="sim-panel sim-left">
+            <div class="sim-panel-head">
+                <h2><i class="fas fa-building"></i> Departments</h2>
+            </div>
+            <div class="sim-search">
+                <i class="fas fa-magnifying-glass"></i>
+                <input type="search" id="deptSearch" placeholder="Search departments" autocomplete="off">
+            </div>
+            <ul class="sim-depts" id="deptList"></ul>
+            <div class="sim-legend">
+                <span><i class="sim-legend-dot waiting"></i> Waiting</span>
+                <span><i class="sim-legend-dot consulting"></i> In consultation</span>
+                <span><i class="sim-legend-dot done"></i> Completed</span>
+            </div>
+        </aside>
+
+        <section class="sim-stage" id="simStage">
+            <div id="simScene" class="sim-scene" role="application" aria-label="3D hospital simulation"></div>
+
+            <div class="sim-loading" id="simLoading">
+                <div class="sim-spinner"></div>
+                <p>Building the hospital…</p>
+            </div>
+
+            <div class="sim-toasts" id="simToasts" aria-live="polite"></div>
+
+            <div class="sim-compass" title="Isometric view">
+                <i class="fas fa-compass"></i>
+            </div>
+
+            <div class="sim-nav-pad" role="group" aria-label="Rotate the view around the hospital">
+                <button type="button" class="sim-nav-btn up" data-move="up" aria-label="Tilt view up" title="Tilt up">
+                    <i class="fas fa-arrow-up"></i>
+                </button>
+                <button type="button" class="sim-nav-btn left" data-move="left" aria-label="Rotate view left" title="Rotate left">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <button type="button" class="sim-nav-btn down" data-move="down" aria-label="Tilt view down" title="Tilt down">
+                    <i class="fas fa-arrow-down"></i>
+                </button>
+                <button type="button" class="sim-nav-btn right" data-move="right" aria-label="Rotate view right" title="Rotate right">
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+            </div>
+        </section>
+
+        <aside class="sim-panel sim-right">
+            <div class="sim-dept-hero">
+                <div class="sim-hero-img"><i class="fas fa-stethoscope"></i></div>
+                <h2 id="deptName">Select a department</h2>
+                <p id="deptDoctor">—</p>
+            </div>
+            <div class="sim-dept-stats">
+                <div><i class="fas fa-user-clock"></i><span>Waiting</span><b id="deptWaiting">0</b></div>
+                <div><i class="fas fa-user-doctor"></i><span>In consultation</span><b id="deptConsulting">0</b></div>
+                <div><i class="fas fa-ticket"></i><span>Next token</span><b id="deptNext">—</b></div>
+            </div>
+            <div class="sim-queue">
+                <h3>Queue list</h3>
+                <ul id="queueList"></ul>
+                <p class="sim-empty" id="queueEmpty">No patients in this queue yet.</p>
+            </div>
+            <button type="button" class="sim-focus" id="btnFocus">
+                <i class="fas fa-crosshairs"></i> Focus in 3D
+            </button>
+        </aside>
+    </div>
+
+    <footer class="sim-bottom">
+        <button type="button" class="sim-ctrl" id="btnPause"><i class="fas fa-pause"></i> Pause</button>
+        <button type="button" class="sim-ctrl" id="btnReset"><i class="fas fa-rotate-left"></i> Reset view</button>
+        <button type="button" class="sim-ctrl" id="btnTop"><i class="fas fa-layer-group"></i> Top view</button>
+        <button type="button" class="sim-ctrl" id="btnIso"><i class="fas fa-cube"></i> Isometric</button>
+        <button type="button" class="sim-ctrl" id="btnFront"><i class="fas fa-hospital"></i> Front view</button>
+        <button type="button" class="sim-ctrl" id="btnWalk"><i class="fas fa-person-walking"></i> Walkthrough</button>
+        <label class="sim-quality">
+            <span>Quality</span>
+            <select id="qualSelect" aria-label="Graphics quality">
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+            </select>
+        </label>
+        <div class="sim-speed">
+            <span>Speed</span>
+            <input type="range" id="simSpeed" min="0.5" max="2" step="0.25" value="1">
+            <b id="simSpeedLabel">1.0x</b>
+        </div>
+        <a class="sim-ctrl sim-link" href="/map"><i class="fas fa-map"></i> 2D map</a>
+    </footer>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/three/three.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/three/OrbitControls.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/three/GLTFLoader.js') }}"></script>
+<script src="{{ url_for('static', filename='js/hospital-sim.js') }}"></script>
+</body>
+</html>

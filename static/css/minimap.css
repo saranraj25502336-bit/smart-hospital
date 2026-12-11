@@ -1,0 +1,304 @@
+/* Hospital minimap - Leaflet floor plan styled like a consumer map */
+.mm {
+    position: relative;
+    background: #fff;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 18px;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.10);
+    overflow: hidden;
+    margin-bottom: 18px;
+}
+.mm-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 16px;
+    border-bottom: 1px solid #eef2f7;
+    flex-wrap: wrap;
+}
+.mm-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    color: #0f172a;
+    font-size: 0.98rem;
+}
+.mm-title i { color: #1a73e8; }
+.mm-badge {
+    font-size: 0.6rem;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    background: #e8f0fe;
+    color: #1a56db;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-weight: 700;
+}
+.mm-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mm-view {
+    display: flex;
+    gap: 2px;
+    background: #eef3fa;
+    border-radius: 10px;
+    padding: 3px;
+}
+.mm-view-btn {
+    border: 0;
+    background: transparent;
+    color: #475569;
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.mm-view-btn.is-active { background: #fff; color: #1a73e8; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14); }
+.mm-view-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.mm-scene { position: absolute; inset: 0; z-index: 2; }
+.mm-scene canvas { display: block; width: 100%; height: 100%; }
+.mm-scene-tools[hidden] { display: none; }
+.mm-scene-tools {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    z-index: 3;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.mm-scene-btn {
+    border: 0;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.96);
+    color: #1e293b;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 7px 10px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.mm-scene-btn:hover { color: #1a73e8; }
+.mm-scene-btn.is-playing { background: #1a73e8; color: #fff; }
+.mm.is-3d .mm-map { height: 470px; }
+/* Hide the Leaflet layers only - the map element itself is also
+   .leaflet-container, so hiding that would hide the 3D canvas too. */
+.mm.is-3d .mm-map > .leaflet-pane,
+.mm.is-3d .mm-map > .leaflet-control-container { visibility: hidden; }
+.mm-start {
+    border: 1px solid #d8e0ea;
+    border-radius: 10px;
+    padding: 7px 10px;
+    font: inherit;
+    font-size: 0.8rem;
+    color: #1e293b;
+    background: #f8fafc;
+    max-width: 210px;
+}
+.mm-btn {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    border: 1px solid #d8e0ea;
+    background: #f8fafc;
+    color: #1e293b;
+    cursor: pointer;
+    font-size: 0.82rem;
+}
+.mm-btn:hover { background: #eef3fb; color: #1a56db; }
+.mm-close { display: none; }
+
+.mm-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(250px, 0.9fr);
+    min-height: 0;
+}
+.mm-map {
+    height: 380px;
+    background: #e7edf5;
+    position: relative;
+    z-index: 0;
+}
+.mm-side {
+    padding: 14px 16px 16px;
+    border-left: 1px solid #eef2f7;
+    overflow: auto;
+    max-height: 380px;
+}
+.mm-summary {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed #e2e8f0;
+    margin-bottom: 12px;
+}
+.mm-summary .mm-dest { font-weight: 800; color: #0f172a; line-height: 1.3; }
+.mm-summary .mm-meta { color: #64748b; font-size: 0.78rem; margin-top: 2px; }
+.mm-eta {
+    margin-left: auto;
+    text-align: right;
+    font-weight: 800;
+    color: #1a73e8;
+    font-size: 0.92rem;
+    white-space: nowrap;
+}
+.mm-eta span { display: block; font-size: 0.66rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
+
+.mm-floors { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.mm-floors:empty { display: none; }
+.mm-floor {
+    border: 1px solid #d8e0ea;
+    background: #fff;
+    color: #475569;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mm-floor.active { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+
+.mm-steps { list-style: none; margin: 0; padding: 0; }
+.mm-steps li {
+    display: flex;
+    gap: 10px;
+    padding: 7px 0;
+    font-size: 0.82rem;
+    color: #334155;
+    cursor: pointer;
+    border-radius: 8px;
+}
+.mm-steps li:hover { background: #f5f8fd; }
+.mm-steps li .dot {
+    flex: 0 0 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #e8f0fe;
+    color: #1a56db;
+    display: grid;
+    place-items: center;
+    font-size: 0.65rem;
+}
+.mm-steps li.done .dot { background: #e4f7ea; color: #15803d; }
+.mm-note { color: #94a3b8; font-size: 0.72rem; margin: 10px 0 0; }
+
+/* Leaflet surface */
+.mm-map .leaflet-container { background: #e7edf5; font: inherit; }
+.mm-map .leaflet-control-zoom { border: none; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.20); border-radius: 10px; overflow: hidden; }
+.mm-map .leaflet-control-zoom a { width: 34px; height: 34px; line-height: 32px; color: #1e293b; font-weight: 700; }
+.mm-map .leaflet-control-zoom a:hover { background: #f1f5fb; }
+
+.mm-pin {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 50% 50% 50% 4px;
+    transform: rotate(-45deg);
+    background: #fff;
+    border: 3px solid #e11d48;
+    box-shadow: 0 6px 16px rgba(225, 29, 72, 0.38);
+}
+.mm-pin b { transform: rotate(45deg); font-size: 10px; font-weight: 800; color: #e11d48; letter-spacing: 0.2px; }
+.mm-pin.is-other {
+    width: 20px; height: 20px;
+    border-width: 2px;
+    border-color: #94a3b8;
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.22);
+    background: #fff;
+}
+.mm-pin.is-other b { font-size: 8px; color: #475569; letter-spacing: 0; }
+.mm-start-dot {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: #1a73e8;
+    border: 4px solid #fff;
+    box-shadow: 0 0 0 0 rgba(26, 115, 232, 0.55);
+    animation: mmPulse 2.2s infinite;
+}
+@keyframes mmPulse {
+    70% { box-shadow: 0 0 0 14px rgba(26, 115, 232, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(26, 115, 232, 0); }
+}
+.mm-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid #94a3b8;
+    color: #475569;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+    cursor: pointer;
+}
+.mm-dot b { font-size: 7.5px; font-weight: 800; letter-spacing: 0; }
+.mm-dot:hover { border-color: #1a73e8; color: #1a73e8; }
+.mm-fac {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    color: #64748b;
+    border-radius: 6px;
+    padding: 1px 5px;
+    font-size: 9px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+.mm-tip {
+    background: #0f172a;
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.3);
+}
+.mm-tip::before { display: none; }
+
+/* Expanded full-screen map */
+.mm.is-expanded {
+    position: fixed;
+    inset: 3vh 3vw;
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+}
+.mm.is-expanded .mm-body { flex: 1; grid-template-columns: minmax(0, 1fr) 320px; }
+.mm.is-expanded .mm-map, .mm.is-expanded .mm-side { height: 100%; max-height: none; }
+.mm-close { display: none; }
+.mm.is-expanded .mm-close { display: grid; }
+.mm-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 1190;
+}
+@media (max-width: 860px) {
+    .mm-body, .mm.is-expanded .mm-body { grid-template-columns: 1fr; }
+    .mm-map { height: 300px; }
+    .mm.is-3d .mm-map { height: 360px; }
+    .mm-side { border-left: 0; border-top: 1px solid #eef2f7; max-height: none; }
+    .mm.is-expanded { inset: 1.5vh 3vw; }
+}
+
+/* The 3D tab shows the live simulation page in the same card. */
+.mm-scene iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+/* In 3D the simulation fills the card; the live directions stay in 2D. */
+.mm.is-3d .mm-body { grid-template-columns: 1fr; }
+.mm.is-3d .mm-side { display: none; }

@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" width="1000" height="700" font-family="'Segoe UI', system-ui, -apple-system, sans-serif">
+  <defs>
+    <style>
+      .rn { font-size: 15px; font-weight: 700; fill: #94a3b8; letter-spacing: .6px; }
+      .nm { font-size: 20px; font-weight: 700; fill: #1e293b; }
+      .sm { font-size: 13.5px; font-weight: 600; fill: #64748b; }
+      .corr { fill: #e6eef8; }
+      .room { fill: #ffffff; stroke: #c2cddc; stroke-width: 2; }
+      .wall { fill: #f8fafc; stroke: #a9b7ca; stroke-width: 5; }
+      .door { fill: #e6eef8; }
+      .lbl { font-size: 10.5px; font-weight: 700; fill: #9aa8bb; letter-spacing: 2.4px; }
+    </style>
+  </defs>
+
+  <rect width="1000" height="700" fill="#e7edf5"/>
+  <rect class="wall" x="18" y="18" width="964" height="664" rx="22"/>
+
+  <!-- corridors -->
+  <rect class="corr" x="468" y="40" width="64" height="620"/>
+  <rect class="corr" x="40" y="258" width="428" height="62"/>
+  <rect class="corr" x="532" y="258" width="428" height="62"/>
+  <rect class="corr" x="40" y="428" width="428" height="62"/>
+  <rect class="corr" x="532" y="428" width="428" height="62"/>
+
+  <text class="lbl" x="58" y="296">WEST CORRIDOR</text>
+  <text class="lbl" x="942" y="296" text-anchor="end">EAST CORRIDOR</text>
+  <text class="lbl" x="500" y="500" text-anchor="middle" transform="rotate(-90 500 500)">MAIN CORRIDOR</text>
+
+  <!-- top row: departments -->
+  <g>
+    <rect class="room" x="60" y="60" width="220" height="198" rx="12"/>
+    <text class="rn" x="78" y="96">ROOM 104</text>
+    <text class="nm" x="78" y="126">General Medicine</text>
+    <text class="sm" x="78" y="152">Dr. Vikram Singh</text>
+    <text class="sm" x="78" y="174">Walk-ins &amp; follow-ups</text>
+    <rect class="door" x="157" y="252" width="26" height="12"/>
+  </g>
+  <g>
+    <rect class="room" x="300" y="60" width="150" height="198" rx="12"/>
+    <text class="rn" x="318" y="96">ROOM 108</text>
+    <text class="nm" x="318" y="126">Cardiology</text>
+    <text class="sm" x="318" y="152">Dr. Rajesh Sharma</text>
+    <rect class="door" x="362" y="252" width="26" height="12"/>
+  </g>
+  <g>
+    <rect class="room" x="550" y="60" width="170" height="198" rx="12"/>
+    <text class="rn" x="568" y="96">ROOM 112</text>
+    <text class="nm" x="568" y="126">Dermatology</text>
+    <text class="sm" x="568" y="152">Dr. Ananya Gupta</text>
+    <rect class="door" x="622" y="252" width="26" height="12"/>
+  </g>
+  <g>
+    <rect class="room" x="740" y="60" width="200" height="198" rx="12"/>
+    <text class="rn" x="758" y="96">ROOM 116</text>
+    <text class="nm" x="758" y="126">Ophthalmology</text>
+    <text class="sm" x="758" y="152">Dr. Arjun Nair</text>
+    <rect class="door" x="827" y="252" width="26" height="12"/>
+  </g>
+
+  <!-- middle row: departments -->
+  <g>
+    <rect class="room" x="60" y="320" width="220" height="108" rx="12"/>
+    <text class="rn" x="78" y="350">ROOM 203</text>
+    <text class="nm" x="78" y="376">Orthopaedics</text>
+    <text class="sm" x="78" y="398">Dr. Amit Verma</text>
+    <rect class="door" x="157" y="422" width="26" height="12"/>
+  </g>
+  <g>
+    <rect class="room" x="300" y="320" width="150" height="108" rx="12"/>
+    <text class="rn" x="318" y="350">ROOM 205</text>
+    <text class="nm" x="318" y="376">Paediatrics</text>
+    <text class="sm" x="318" y="398">Dr. Sunita Reddy</text>
+    <rect class="door" x="362" y="422" width="26" height="12"/>
+  </g>
+  <g>
+    <rect class="room" x="550" y="320" width="170" height="108" rx="12"/>
+    <text class="rn" x="568" y="350">ROOM 210</text>
+    <text class="nm" x="568" y="376">Neurology</text>
+    <text class="sm" x="568" y="398">Dr. Priya Patel</text>
+    <rect class="door" x="622" y="422" width="26" height="12"/>
+  </g>
+  <g>
+    <rect class="room" x="740" y="320" width="200" height="108" rx="12"/>
+    <text class="rn" x="758" y="350">ROOM 215</text>
+    <text class="nm" x="758" y="376">ENT</text>
+    <text class="sm" x="758" y="398">Dr. Meera Iyer</text>
+    <rect class="door" x="827" y="422" width="26" height="12"/>
+  </g>
+
+  <!-- bottom row: support services -->
+  <g>
+    <rect class="room" x="60" y="490" width="220" height="160" rx="12"/>
+    <text class="rn" x="78" y="524">PHARMACY</text>
+    <text class="nm" x="78" y="552">Pharmacy &amp; medical store</text>
+    <text class="sm" x="78" y="576">Open 24 hours · home delivery</text>
+    <rect class="door" x="157" y="484" width="26" height="12"/>
+  </g>
+  <g>
+    <rect class="room" x="300" y="490" width="150" height="160" rx="12"/>
+    <text class="rn" x="318" y="524">LAB</text>
+    <text class="nm" x="318" y="552">Pathology</text>
+    <text class="sm" x="318" y="576">Sample collection</text>
+    <rect class="door" x="362" y="484" width="26" height="12"/>
+  </g>
+  <g>
+    <rect class="room" x="550" y="490" width="170" height="160" rx="12"/>
+    <text class="rn" x="568" y="524">BILLING</text>
+    <text class="nm" x="568" y="552">Billing &amp; insurance</text>
+    <text class="sm" x="568" y="576">Cash · card · UPI</text>
+    <rect class="door" x="622" y="484" width="26" height="12"/>
+  </g>
+  <g>
+    <rect class="room" x="740" y="490" width="200" height="160" rx="12"/>
+    <text class="rn" x="758" y="524">IMAGING</text>
+    <text class="nm" x="758" y="552">Imaging &amp; X-ray</text>
+    <text class="sm" x="758" y="576">Radiology · by appointment</text>
+    <rect class="door" x="827" y="484" width="26" height="12"/>
+  </g>
+
+  <!-- reception desk -->
+  <rect x="452" y="552" width="96" height="48" rx="10" fill="#fdf3d3" stroke="#d9b74a" stroke-width="2"/>
+  <text x="500" y="581" text-anchor="middle" font-size="11.5" font-weight="700" fill="#8a6a08" letter-spacing="1.4">RECEPTION</text>
+
+  <!-- entrance -->
+  <rect x="452" y="672" width="96" height="8" fill="#e7edf5"/>
+  <path d="M500 674 L486 650 L514 650 Z" fill="#1a73e8"/>
+  <text class="lbl" x="500" y="694" text-anchor="middle" fill="#1a73e8">ENTRANCE</text>
+
+  <text class="lbl" x="942" y="46" text-anchor="end">GROUND FLOOR</text>
+</svg>

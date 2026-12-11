@@ -1,0 +1,52 @@
+# Render Blueprint for the Smart Hospital (MediCare AI) Flask app.
+# Use: Render Dashboard -> New -> Blueprint -> pick this repo -> Apply.
+# Values marked "sync: false" are asked for once in the dashboard.
+
+services:
+  - type: web
+    name: smart-hospital
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    # Render gives $PORT. One worker keeps memory low on the free plan.
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 180 --access-logfile -
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: FLASK_HOST
+        value: 0.0.0.0
+      - key: LOG_LEVEL
+        value: INFO
+      - key: SECRET_KEY
+        generateValue: true
+      # MySQL runs outside Render (for example TiDB Cloud Starter, free).
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: medicare_ai
+      - key: DB_POOL_SIZE
+        value: "3"
+      # Admin page login (plain values, compared as-is by app.py).
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DOCTOR_ACCESS_CODE
+        sync: false
+      # Chatbot (optional).
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
