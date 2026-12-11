@@ -17,8 +17,15 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-HF_BASE_URL = "https://saran35-face-api.hf.space"
+HF_BASE_URL = os.environ.get("HF_FACE_BASE_URL", "https://saran35-face-api.hf.space")
 MATCH_THRESHOLD = 0.45
+
+
+def _auth_headers() -> dict:
+    token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
+    if token:
+        return {"Authorization": f"Bearer {token}"}
+    return {}
 
 REQUEST_TIMEOUT = 60  # seconds, to handle cold starts
 
@@ -55,6 +62,7 @@ def _upload_image(img_bytes: bytes) -> str:
     resp = requests.post(
         f"{HF_BASE_URL}/gradio_api/upload",
         files={"files": ("face.jpg", img_bytes, "image/jpeg")},
+        headers=_auth_headers(),
         timeout=REQUEST_TIMEOUT,
     )
     resp.raise_for_status()
@@ -74,6 +82,7 @@ def _call_endpoint(api_name: str, data: List[Any]) -> Any:
     call_resp = requests.post(
         f"{HF_BASE_URL}/gradio_api/call/{api_name}",
         json={"data": data},
+        headers=_auth_headers(),
         timeout=REQUEST_TIMEOUT,
     )
     call_resp.raise_for_status()
@@ -85,6 +94,7 @@ def _call_endpoint(api_name: str, data: List[Any]) -> Any:
     result = None
     with requests.get(
         f"{HF_BASE_URL}/gradio_api/call/{api_name}/{event_id}",
+        headers=_auth_headers(),
         stream=True,
         timeout=REQUEST_TIMEOUT,
     ) as resp:
