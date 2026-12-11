@@ -19,7 +19,7 @@ from PIL import Image
 
 from config import Config
 from database import update_patient_face_image
-from hf_face_client import extract_arcface_embedding, get_embedding as hf_get_embedding
+from hf_face_client import extract_arcface_embedding, get_embedding as hf_get_embedding, get_last_error as hf_get_last_error
 from patient_face_repository import PatientFaceRepository
 
 logger = logging.getLogger(__name__)
@@ -111,10 +111,11 @@ class FaceService:
 
         embedding_list = extract_arcface_embedding(base64_string)
         if embedding_list is None:
+            detail = hf_get_last_error() or "No face detected in the image"
             return {
                 "success": False,
                 "embedding": None,
-                "message": "No face detected in the image",
+                "message": detail,
                 "face_count": 0,
                 "quality": None,
             }
