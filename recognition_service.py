@@ -17,7 +17,7 @@ from PIL import Image
 from config import Config
 from face_service import FaceService
 from hf_face_client import (
-    get_embedding as hf_get_embedding,
+    extract_arcface_embedding,
     cosine_similarity_live,
     MATCH_THRESHOLD,
 )
@@ -78,24 +78,15 @@ class RecognitionService:
     def recognize_from_base64(self, base64_string: str) -> RecognitionResult:
         start_time = time.time()
 
-        result = hf_get_embedding(base64_string)
-        if not isinstance(result, dict) or not result.get("success"):
-            msg = (result.get("message") if isinstance(result, dict) else None) or "No face detected. Please try again."
+        embedding_list = extract_arcface_embedding(base64_string)
+        if embedding_list is None:
             return RecognitionResult(
                 success=False,
-                message=msg,
+                message="No face detected. Please try again.",
                 recognition_time=time.time() - start_time,
             )
 
-        embedding = result.get("embedding")
-        if embedding is None:
-            return RecognitionResult(
-                success=False,
-                message="Failed to generate face embedding",
-                recognition_time=time.time() - start_time,
-            )
-
-        return self._match_embedding(np.asarray(embedding, dtype=np.float32), start_time)
+        return self._match_embedding(np.asarray(embedding_list, dtype=np.float32), start_time)
 
     def recognize_from_image(self, image: np.ndarray) -> RecognitionResult:
         start_time = time.time()
@@ -160,10 +151,10 @@ class RecognitionService:
         )
 
     def get_top_candidates(self, base64_string: str, k: int = 3) -> list:
-        result = hf_get_embedding(base64_string)
-        if not isinstance(result, dict) or not result.get("success"):
+        embedding_list = extract_arcface_embedding(base64_string)
+        if embedding_list is None:
             return []
-        embedding = np.asarray(result.get("embedding"), dtype=np.float32)
+        embedding = np.asarray(embedding_list, dtype=np.float32)
         patient_faces = self.repository.load_all_patient_faces()
         if not patient_faces:
             return []
