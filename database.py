@@ -47,6 +47,7 @@ def _get_pool():
                 pool_name='hospital_pool',
                 pool_size=Config.DB_POOL_SIZE,
                 pool_reset_session=True,
+                consume_results=True,
                 host=Config.DB_HOST,
                 port=Config.DB_PORT,
                 user=Config.DB_USER,
@@ -73,6 +74,7 @@ def _get_pool():
                     pool_name='hospital_pool',
                     pool_size=Config.DB_POOL_SIZE,
                     pool_reset_session=True,
+                    consume_results=True,
                     host=Config.DB_HOST,
                     port=Config.DB_PORT,
                     user=Config.DB_USER,
@@ -105,7 +107,7 @@ class Database:
             return
         try:
             conn = self._get_connection()
-            cursor = conn.cursor()
+            cursor = conn.cursor(buffered=True)
             self._create_tables(cursor)
             _ensure_runtime_columns(cursor)
             conn.commit()
@@ -203,7 +205,12 @@ class Database:
 
         # Seed doctors if table empty
         cursor.execute("SELECT COUNT(*) FROM doctors")
-        if cursor.fetchone()[0] == 0:
+        _count_row = cursor.fetchone()
+        try:
+            cursor.fetchall()
+        except Exception:
+            pass
+        if _count_row and _count_row[0] == 0:
             sample_doctors = [
                 ('Dr. Rajesh Sharma', 'Cardiologist', 'rajesh.sharma@hospital.com', '9876543210'),
                 ('Dr. Priya Patel', 'Neurologist', 'priya.patel@hospital.com', '9876543211'),
@@ -226,9 +233,16 @@ class Database:
         cursor = None
         try:
             conn = self._get_connection()
-            cursor = conn.cursor()
+            cursor = conn.cursor(buffered=True)
             cursor.execute(query, params or ())
             conn.commit()
+            # Consume any result set the statement may have produced (for example
+            # SELECT 1 used by health checks) so the pooled connection is clean.
+            if getattr(cursor, 'description', None) is not None:
+                try:
+                    cursor.fetchall()
+                except Exception:
+                    pass
             # INSERTs return the new id. UPDATEs/DELETEs return 0, so fall back
             # to the affected row count. Callers use the truthy result to detect
             # that the write succeeded.
@@ -242,10 +256,16 @@ class Database:
                     pass
             return None
         finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
+            if cursor is not None:
+                try:
+                    cursor.close()
+                except Exception:
+                    pass
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
     def fetch_one(self, query, params=None):
         """Fetch single row as dict."""
@@ -253,17 +273,31 @@ class Database:
         cursor = None
         try:
             conn = self._get_connection()
-            cursor = conn.cursor(dictionary=True)
+            cursor = conn.cursor(dictionary=True, buffered=True)
             cursor.execute(query, params or ())
-            return cursor.fetchone()
+            row = cursor.fetchone()
+            # Consume any remaining rows so the connection is not returned to
+            # the pool with an unread result set.
+            if getattr(cursor, 'description', None) is not None:
+                try:
+                    cursor.fetchall()
+                except Exception:
+                    pass
+            return row
         except Error as e:
             logger.error('Fetch error: %s', e)
             return None
         finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
+            if cursor is not None:
+                try:
+                    cursor.close()
+                except Exception:
+                    pass
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
     def fetch_all(self, query, params=None):
         """Fetch all rows as list of dicts."""
@@ -271,17 +305,24 @@ class Database:
         cursor = None
         try:
             conn = self._get_connection()
-            cursor = conn.cursor(dictionary=True)
+            cursor = conn.cursor(dictionary=True, buffered=True)
             cursor.execute(query, params or ())
-            return cursor.fetchall()
+            rows = cursor.fetchall()
+            return rows
         except Error as e:
             logger.error('Fetch error: %s', e)
             return []
         finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
+            if cursor is not None:
+                try:
+                    cursor.close()
+                except Exception:
+                    pass
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
     def close(self):
         """No-op: connections are returned to pool automatically."""
@@ -341,18 +382,29 @@ def remove_patient_record(patient_id):
     """
     db = Database()
     conn = db._get_connection()
-    cursor = conn.cursor()
+    cursor = conn.cursor(buffered=True)
     try:
         cursor.execute('DELETE FROM patients WHERE patient_id = %s', (patient_id,))
         conn.commit()
         return cursor.rowcount > 0
     except Error as e:
         logger.error('Patient delete failed: %s', e)
-        conn.rollback()
+        try:
+            conn.rollback()
+        except Exception:
+            pass
         return False
     finally:
-        cursor.close()
-        conn.close()
+        if cursor is not None:
+            try:
+                cursor.close()
+            except Exception:
+                pass
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
 
 def update_face_encoding(patient_id, face_encoding, face_image):
