@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% set nav_role = 'pharmacist' %}
+{% block title %}Pharmacy Reports{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pharmacy.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="ph-head">
+  <div>
+    <div class="ph-eyebrow">Pharmacy</div>
+    <h1>Reports</h1>
+    <p>Prescription volume, dispensed medicines and stock risks.</p>
+  </div>
+</div>
+
+<div class="ph-stats">
+  <div class="ph-stat"><div class="n">{{ totals.rx_total or 0 }}</div><div class="l">Prescriptions (all time)</div></div>
+  <div class="ph-stat ok"><div class="n">{{ totals.rx_done or 0 }}</div><div class="l">Dispensed</div></div>
+  <div class="ph-stat danger"><div class="n">{{ totals.rx_cancelled or 0 }}</div><div class="l">Cancelled</div></div>
+  <div class="ph-stat warn"><div class="n">{{ expired|length }}</div><div class="l">Expired batches with stock</div></div>
+</div>
+
+<div class="ph-grid">
+  <div class="ph-panel">
+    <div class="ph-panel-head"><h3><i class="fas fa-calendar-days"></i> Last 14 days</h3></div>
+    <div class="ph-panel-body">
+      <table class="ph-table">
+        <thead><tr><th>Day</th><th>Created</th><th>Dispensed</th><th>Active</th></tr></thead>
+        <tbody>
+          {% for d in daily %}
+          <tr><td>{{ d.day }}</td><td>{{ d.total }}</td><td>{{ d.dispensed or 0 }}</td><td>{{ d.active or 0 }}</td></tr>
+          {% else %}
+          <tr><td colspan="4" class="rx-muted">No prescriptions in the last 14 days.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="ph-panel">
+    <div class="ph-panel-head"><h3><i class="fas fa-chart-simple"></i> Most dispensed medicines</h3></div>
+    <div class="ph-panel-body">
+      <table class="ph-table">
+        <thead><tr><th>Medicine</th><th>Units handed over</th></tr></thead>
+        <tbody>
+          {% for t in top %}
+          <tr><td>{{ t.medicine_name }}</td><td>{{ t.qty }}</td></tr>
+          {% else %}
+          <tr><td colspan="2" class="rx-muted">No handovers yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="ph-grid" style="margin-top:16px;">
+  <div class="ph-panel">
+    <div class="ph-panel-head"><h3><i class="fas fa-triangle-exclamation"></i> Low stock</h3></div>
+    <div class="ph-panel-body">
+      <table class="ph-table">
+        <thead><tr><th>Medicine</th><th>Stock</th><th>Reorder level</th></tr></thead>
+        <tbody>
+          {% for m in low_stock %}
+          <tr><td>{{ m.name }} {{ m.strength or '' }}</td><td>{{ m.stock }}</td><td>{{ m.reorder_level }}</td></tr>
+          {% else %}
+          <tr><td colspan="3" class="rx-muted">All items above reorder level.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="ph-panel">
+    <div class="ph-panel-head"><h3><i class="fas fa-calendar-xmark"></i> Expired batches</h3></div>
+    <div class="ph-panel-body">
+      <table class="ph-table">
+        <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Stock</th></tr></thead>
+        <tbody>
+          {% for e in expired %}
+          <tr><td>{{ e.name }}</td><td class="mono">{{ e.batch_number }}</td><td>{{ e.expiry_date }}</td><td>{{ e.quantity_available }}</td></tr>
+          {% else %}
+          <tr><td colspan="4" class="rx-muted">No expired stock.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

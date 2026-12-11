@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pharmacy Login | MediCare AI</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pharmacy.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+</head>
+<body class="portal-body">
+  <main class="portal-main">
+    <div class="ph-login-wrap">
+      <div class="ph-login-card">
+        <div class="ph-eyebrow">MediCare AI</div>
+        <h1><i class="fas fa-prescription-bottle-medical" style="color:var(--rx-gold)"></i> Pharmacy Sign In</h1>
+        <p>Use your pharmacist account. Doctors and admins keep their existing logins.</p>
+        <form id="phLoginForm">
+          <label class="rx-field" style="margin-bottom:10px;"><span>Email</span>
+            <input id="phEmail" type="email" autocomplete="username" required placeholder="pharmacist@medicare.ai"></label>
+          <label class="rx-field" style="margin-bottom:14px;"><span>Password</span>
+            <input id="phPassword" type="password" autocomplete="current-password" required placeholder="Your password"></label>
+          <button class="ph-btn gold" type="submit" id="phLoginBtn"><i class="fas fa-right-to-bracket"></i> Sign in</button>
+          <button class="ph-btn ghost" type="button" id="phQuickBtn" style="width:100%; justify-content:center; margin-top:8px;">
+            <i class="fas fa-bolt"></i> Quick sign in</button>
+          <div id="phLoginMsg" class="ph-status-banner err" style="display:none; margin-top:14px;"></div>
+        </form>
+        <div class="ph-login-hint">Pharmacist: <b>pharmacist@medicare.ai</b> / <b>pharmacy123</b><br>
+          Administrator: <b>admin</b> / <b>admin123</b></div>
+        <div class="ph-login-hint"><a href="/" style="color:var(--rx-blue)">Back to the public site</a></div>
+      </div>
+    </div>
+  </main>
+  <script>
+    function signIn(email, password, btn) {
+      var msg = document.getElementById('phLoginMsg');
+      btn.disabled = true;
+      fetch('/pharmacy-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email, password: password })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.success) { window.location.href = '/pharmacy'; return; }
+        msg.textContent = d.message || 'Login failed.';
+        msg.style.display = 'block';
+        btn.disabled = false;
+      }).catch(function () {
+        msg.textContent = 'Connection error. Try again.';
+        msg.style.display = 'block';
+        btn.disabled = false;
+      });
+    }
+
+    document.getElementById('phLoginForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      signIn(document.getElementById('phEmail').value.trim(),
+             document.getElementById('phPassword').value,
+             document.getElementById('phLoginBtn'));
+    });
+
+    document.getElementById('phQuickBtn').addEventListener('click', function () {
+      document.getElementById('phEmail').value = 'pharmacist@medicare.ai';
+      document.getElementById('phPassword').value = 'pharmacy123';
+      signIn('pharmacist@medicare.ai', 'pharmacy123', this);
+    });
+  </script>
+</body>
+</html>

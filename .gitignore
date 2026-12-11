@@ -1,0 +1,28 @@
+# Secrets and local settings
+.env
+config.local.php
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Runtime data that must not be published
+face_encodings/*
+!face_encodings/.gitkeep
+static/uploads/*
+!static/uploads/.gitkeep
+*.log
+task_progress.json
+
+# Tool folders and local attachments
+.cloud-attachments/
+.freebuff/
+
+# Local screenshots and scratch files
+sim-*.png
+map-3d-embed*.png
+_smoke_*.png

@@ -1,0 +1,1619 @@
+# ============================================
+# MAIN FLASK APPLICATION
+# AI-Based Smart Patient Recognition
+# and Hospital Management System
+# Production Ready - AWS EC2 + Gunicorn + Nginx
+import os
+import json
+import base64
+import threading
+import logging
+from datetime import datetime
+from functools import wraps
+import bcrypt
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+
+from flask import (
+    Flask, render_template, request, jsonify,
+    session, redirect, url_for
+)
+
+from config import Config
+from database import (
+    register_patient, get_patient_by_id, get_patient_by_email,
+    get_all_patients, update_face_encoding, update_patient, delete_patient,
+    get_all_doctors, get_doctor_by_id, add_doctor,
+    add_medical_record, get_patient_medical_records, get_all_medical_records,
+    book_appointment, get_patient_appointments, get_all_appointments,
+    update_appointment_status, get_appointment_by_id, get_all_face_encodings,
+    add_training_data, get_all_training_data, get_training_by_id,
+    update_training_data, delete_training_data,
+    get_patient_password_hash, set_patient_password,
+    get_doctor_password_hash, set_doctor_password,
+    get_departments_for_doctor, get_department_queue_stats,
+    get_doctor_patients, get_doctor_records, get_doctors_with_departments,
+    get_appointments_for_doctor, update_patient_face_image
+)
+from database import get_patients_admin_overview, remove_patient_record, log_audit_row
+from modules import journey as patient_journey
+from modules import queue_management
+from face_recognition_module import FaceRecognitionSystem
+from face_service import FaceService
+from recognition_service import RecognitionService
+from chatbot import MedicalChatbot
+from notifications import NotificationService
+
+# ---------------------------------------------------------------------------
+# Logging configuration
+# ---------------------------------------------------------------------------
+logging.basicConfig(
+    level=getattr(logging, Config.LOG_LEVEL),
+    format='%(asctime)s [%(levelname)s] %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S'
+)
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Flask app factory
+# ---------------------------------------------------------------------------
+app = Flask(__name__)
+app.secret_key = Config.SECRET_KEY
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+
+# ---------------------------------------------------------------------------
+# Rate limiting — use Redis in production (memory:// only for dev)
+# ---------------------------------------------------------------------------
+RATE_LIMIT_STORAGE = os.environ.get('RATE_LIMIT_STORAGE_URL', 'memory://')
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    default_limits=['200 per day', '50 per hour'],
+    storage_uri=RATE_LIMIT_STORAGE
+)
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+
+
+@limiter.request_filter
+def _map_is_not_rate_limited():
+    """Wayfinding and the live simulation poll continuously - never 429 them."""
+    path = request.path
+    return (path == '/map' or path.startswith('/api/map')
+            or path == '/simulation' or path.startswith('/api/simulation'))
+
+if not Config.DEBUG:
+    app.config['SESSION_COOKIE_SECURE'] = True
+
+from modules.smart_routes import smart_bp
+from modules.pharmacy import pharmacy_bp, get_patient_prescriptions
+from modules.call_routes import calls_bp
+from modules.security import add_security_headers, generate_csrf_token, csrf_required
+
+app.register_blueprint(smart_bp)
+app.register_blueprint(pharmacy_bp)
+app.register_blueprint(calls_bp)
+app.after_request(add_security_headers)
+
+
+@app.context_processor
+def inject_csrf():
+    return {'csrf_token': generate_csrf_token()}
+
+# ---------------------------------------------------------------------------
+# Admin credentials (MUST be set via env vars — no defaults in production)
+# ---------------------------------------------------------------------------
+ADMIN_USERNAME = os.environ.get('ADMIN_USERNAME')
+ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD')  # Use bcrypt hash in production
+
+if not ADMIN_USERNAME or not ADMIN_PASSWORD:
+    logger.warning('ADMIN_USERNAME or ADMIN_PASSWORD not set in environment — admin login will fail')
+
+# ---------------------------------------------------------------------------
+# Authentication decorators
+# ---------------------------------------------------------------------------
+def admin_login_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not session.get('admin_logged_in'):
+            return redirect(url_for('admin_login_page'))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+def doctor_login_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not session.get('doctor_id'):
+            return redirect(url_for('index'))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+
+# ---------------------------------------------------------------------------
+# Input validation helpers
+# ---------------------------------------------------------------------------
+import re as _re
+
+def _validate_patient_input(name, age, phone, email):
+    """
+    Validate patient registration / update inputs.
+    Returns (is_valid: bool, error_message: str).
+    """
+    if not name or len(name.strip()) < 2:
+        return False, 'Name must be at least 2 characters'
+    try:
+        age_int = int(age)
+        if not (1 <= age_int <= 120):
+            return False, 'Age must be between 1 and 120'
+    except (ValueError, TypeError):
+        return False, 'Age must be a valid number'
+    if not _re.match(r'^\+?[\d\s\-]{7,15}$', str(phone)):
+        return False, 'Invalid phone number format'
+    if not _re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', str(email)):
+        return False, 'Invalid email address'
+    return True, ''
+
+def patient_login_required(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not session.get('patient_id'):
+            return redirect(url_for('index'))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+# ---------------------------------------------------------------------------
+# Initialize modules
+# ---------------------------------------------------------------------------
+# Backward-compatible face system (delegates to InsightFace pipeline)
+face_system = FaceRecognitionSystem()
+# New InsightFace-powered services
+face_service = FaceService()
+recognition_service = RecognitionService()
+chatbot = MedicalChatbot()
+notifier = NotificationService()
+
+# ============================================================================
+# ROUTES – HOME
+# ============================================================================
+
+@app.route('/')
+def index():
+    """Home page."""
+    doctors = get_all_doctors()
+    return render_template('index.html', doctors=doctors)
+
+
+# ============================================================================
+# ROUTES – PATIENT REGISTRATION
+# ============================================================================
+
+@app.route('/register', methods=['GET', 'POST'])
+@limiter.limit("10 per minute")
+def register():
+    """Patient registration page."""
+    if request.method == 'POST':
+        try:
+            name = request.form.get('name', '').strip()
+            age = request.form.get('age', '').strip()
+            phone = request.form.get('phone', '').strip()
+            email = request.form.get('email', '').strip()
+
+            if not all([name, age, phone, email]):
+                return jsonify({'success': False, 'message': 'All fields are required'})
+
+            valid, err = _validate_patient_input(name, age, phone, email)
+            if not valid:
+                return jsonify({'success': False, 'message': err})
+
+            existing = get_patient_by_email(email)
+            if existing:
+                return jsonify({'success': False, 'message': 'A patient with this email already exists'})
+
+            raw_password = (request.form.get('password') or '').strip()
+            confirm_password = request.form.get('confirm_password')
+            if raw_password and confirm_password is not None and raw_password != confirm_password.strip():
+                return jsonify({'success': False, 'message': 'Passwords do not match'})
+
+            patient_id = register_patient(name, int(age), phone, email)
+
+            if not patient_id:
+                return jsonify({'success': False, 'message': 'Registration failed. Please try again.'})
+
+            # Hash and store password if provided
+            if raw_password:
+                pw_hash = bcrypt.hashpw(raw_password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+                set_patient_password(patient_id, pw_hash)
+
+            # Handle face encoding from webcam (InsightFace ArcFace)
+            face_data = request.form.get('face_data')
+            face_image_data = request.form.get('face_image')
+
+            if face_data:
+                try:
+                    # Use the new InsightFace-powered face service
+                    # with duplicate face registration detection
+                    face_result = face_service.register_patient_face(
+                        patient_id=patient_id,
+                        base64_string=face_data,
+                        face_image=face_image_data,
+                        check_duplicate=True
+                    )
+                    if not face_result['success']:
+                        logger.warning('Face registration warning: %s',
+                                       face_result['message'])
+                except Exception as e:
+                    logger.warning('Face encoding save error: %s', e)
+
+            # Notify the patient (SMS/email). Never block registration on failure.
+            try:
+                notifier.send_registration_notification({
+                    'patient_id': patient_id,
+                    'name': name,
+                    'phone': phone,
+                    'email': email,
+                })
+            except Exception as e:
+                logger.warning('Registration notification error: %s', e)
+
+            return jsonify({
+                'success': True,
+                'message': 'Patient registered successfully!',
+                'patient_id': patient_id
+            })
+
+        except Exception as e:
+            logger.exception('Registration error')
+            return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+    return render_template('register.html')
+
+
+# ============================================================================
+# ROUTES – FACE RECOGNITION LOGIN
+# ============================================================================
+
+@app.route('/face-login', methods=['POST'])
+@limiter.limit("15 per minute")
+def face_login():
+    """Authenticate patient using face recognition (InsightFace + Cosine Similarity)."""
+    try:
+        data = request.get_json()
+        if not data or 'image' not in data:
+            return jsonify({'success': False, 'message': 'No image data received'})
+
+        # Use the new InsightFace-powered recognition service
+        result = recognition_service.recognize_from_base64(data['image'])
+
+        if result.success:
+            # Regenerate session to avoid fixation; preserve booking redirect intent
+            redirect_pending = session.get('redirect_to_appointments')
+            session.clear()
+            if redirect_pending:
+                session['redirect_to_appointments'] = True
+            session['patient_id'] = result.patient_id
+            session['patient_name'] = result.patient_name
+            return jsonify({
+                'success': True,
+                'patient_id': result.patient_id,
+                'name': result.patient_name,
+                'confidence': result.confidence,
+                'recognition_time': result.recognition_time
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': result.message or 'Face not recognized. Please register first or try again.'
+            })
+
+    except Exception as e:
+        logger.exception('Face login error')
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+# ============================================================================
+# ROUTES – FACE CHECK-IN (KIOSK)
+# ============================================================================
+
+@app.route('/api/checkin/face', methods=['POST'])
+@limiter.limit("30 per minute")
+def checkin_face():
+    """Face recognition check-in for kiosk."""
+    try:
+        data = request.get_json()
+        if not data or 'image' not in data:
+            return jsonify({'success': False, 'message': 'No image data'})
+
+        # Use recognition service to identify patient
+        result = recognition_service.recognize_from_base64(data['image'])
+
+        if not result.success:
+            return jsonify({'success': False, 'message': result.message or 'Face not recognized'})
+
+        # Process check-in for recognized patient
+        from modules.checkin_service import process_checkin
+        checkin_result = process_checkin(
+            patient_id=result.patient_id,
+            method='face',
+            appointment_id=data.get('appointment_id'),
+            recorded_by='kiosk'
+        )
+
+        return jsonify(checkin_result)
+
+    except Exception as e:
+        logger.exception('Face check-in error')
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+# ============================================================================
+# ROUTES – MANUAL LOGIN
+# ============================================================================
+
+@app.route('/manual-login', methods=['POST'])
+@limiter.limit("10 per minute")
+def manual_login():
+    """Login using Patient ID or Email (no password required)."""
+    try:
+        data = request.get_json() or {}
+        patient_id = data.get('patient_id')
+        email = (data.get('email') or '').strip()
+
+        patient = None
+        if patient_id is not None and str(patient_id).strip() != '':
+            try:
+                patient = get_patient_by_id(int(patient_id))
+            except (ValueError, TypeError):
+                return jsonify({'success': False, 'message': 'Invalid Patient ID'})
+        elif email:
+            patient = get_patient_by_email(email)
+
+        if not patient:
+            return jsonify({'success': False, 'message': 'Patient not found. Please register first.'})
+
+        # Regenerate session to prevent fixation; preserve booking redirect intent
+        redirect_pending = session.get('redirect_to_appointments')
+        session.clear()
+        if redirect_pending:
+            session['redirect_to_appointments'] = True
+        session['patient_id'] = patient['patient_id']
+        session['patient_name'] = patient['name']
+        return jsonify({
+            'success': True,
+            'patient_id': patient['patient_id'],
+            'name': patient['name']
+        })
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+# ============================================================================
+# ROUTES – PATIENT DASHBOARD
+# ============================================================================
+
+@app.route('/dashboard')
+@patient_login_required
+def dashboard():
+    """Patient dashboard."""
+    patient_id = session['patient_id']
+    patient = get_patient_by_id(patient_id)
+    if not patient:
+        session.clear()
+        return redirect(url_for('index'))
+
+    medical_records = get_patient_medical_records(patient_id)
+    appointments = [
+        a for a in get_patient_appointments(patient_id)
+        if a.get('status') not in ('rejected', 'cancelled')
+    ]
+    doctors = get_all_doctors()
+
+    # Only expose a profile photo that actually exists on disk, so a stale
+    # filename never renders a broken image on the dashboard.
+    patient_image = None
+    stored_image = str(patient.get('face_image') or '').strip()
+    if stored_image:
+        candidate = os.path.basename(stored_image.replace('\\', '/'))
+        if os.path.isfile(os.path.join(Config.UPLOAD_FOLDER, candidate)):
+            patient_image = candidate
+
+    return render_template('dashboard.html',
+                           patient=patient,
+                           patient_image=patient_image,
+                           medical_records=medical_records,
+                           appointments=appointments,
+                           doctors=doctors,
+                           prescriptions=get_patient_prescriptions(patient_id),
+                           journey=patient_journey.build(patient_id))
+
+
+@app.route('/api/patient/photo', methods=['POST'])
+@patient_login_required
+@csrf_required
+def upload_patient_photo():
+    """Let a signed-in patient set/replace their profile photo."""
+    patient_id = session['patient_id']
+    upload = request.files.get('photo')
+
+    if not upload or not upload.filename:
+        return jsonify({'success': False, 'message': 'Please choose an image file.'}), 400
+
+    ext = os.path.splitext(upload.filename)[1].lower().lstrip('.')
+    if ext == 'jpeg':
+        ext = 'jpg'
+    if ext not in Config.ALLOWED_EXTENSIONS:
+        return jsonify({
+            'success': False,
+            'message': 'Only JPG, JPEG or PNG images are allowed.'
+        }), 400
+
+    max_bytes = 5 * 1024 * 1024
+    data = upload.read(max_bytes + 1)
+    if not data:
+        return jsonify({'success': False, 'message': 'The image file is empty.'}), 400
+    if len(data) > max_bytes:
+        return jsonify({'success': False, 'message': 'Image must be smaller than 5 MB.'}), 400
+
+    filename = (
+        f"patient_{patient_id}_"
+        f"{datetime.now().strftime('%Y%m%d%H%M%S%f')}.{ext}"
+    )
+    os.makedirs(Config.UPLOAD_FOLDER, exist_ok=True)
+    path = os.path.join(Config.UPLOAD_FOLDER, filename)
+
+    try:
+        with open(path, 'wb') as handle:
+            handle.write(data)
+    except OSError as e:
+        logger.warning('Could not write patient photo: %s', e)
+        return jsonify({'success': False, 'message': 'Could not save the image.'}), 500
+
+    if not update_patient_face_image(patient_id, filename):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        return jsonify({
+            'success': False,
+            'message': 'Could not update your profile photo. Try again.'
+        }), 500
+
+    return jsonify({
+        'success': True,
+        'message': 'Profile photo updated!',
+        'image_url': url_for('static', filename='uploads/' + filename),
+    })
+
+
+# ============================================================================
+# ROUTES – PATIENT SELF CHECK-IN (dashboard: face / QR / patient ID)
+# ============================================================================
+
+def _today_appointment_id(patient_id):
+    """Today's appointment id for self check-in routing (approved first, then pending)."""
+    today = datetime.now().strftime('%Y-%m-%d')
+    approved = None
+    pending = None
+    for appt in get_patient_appointments(patient_id) or []:
+        if str(appt.get('appointment_date')) != today:
+            continue
+        if appt.get('status') == 'approved' and approved is None:
+            approved = appt.get('appointment_id')
+        elif appt.get('status') == 'pending' and pending is None:
+            pending = appt.get('appointment_id')
+    return approved or pending
+
+
+@app.route('/api/my-checkin', methods=['POST'])
+@limiter.limit("20 per minute")
+@patient_login_required
+@csrf_required
+def my_checkin():
+    """Self check-in from the patient dashboard.
+
+    The patient is always taken from the session — never from the request body.
+    """
+    from modules import checkin_service, qr_service
+
+    data = request.get_json(silent=True) or {}
+    method = (data.get('method') or 'id').strip().lower()
+    patient_id = session['patient_id']
+    appointment_id = None
+
+    if method == 'qr':
+        token = (data.get('qr_token') or '').strip()
+        if not token:
+            return jsonify({'success': False, 'message': 'Enter the token from your QR ticket.'})
+        peeked = qr_service.peek_token(token)
+        if not peeked.get('valid'):
+            return jsonify({
+                'success': False,
+                'message': peeked.get('reason') or 'Invalid QR token.',
+                'decision': {'decision_reason': peeked.get('reason') or 'Invalid QR token.'},
+            })
+        owner_appt = get_appointment_by_id(peeked.get('appointment_id'))
+        if not owner_appt or int(owner_appt.get('patient_id')) != int(patient_id):
+            return jsonify({
+                'success': False,
+                'message': 'This QR ticket belongs to another patient.',
+            }), 403
+        verified = qr_service.verify_token(token)  # consume it
+        if not verified.get('valid'):
+            return jsonify({'success': False, 'message': verified.get('reason') or 'Invalid QR token.'})
+        appointment_id = verified.get('appointment_id')
+
+    elif method == 'face':
+        image = data.get('image')
+        if not image:
+            return jsonify({'success': False, 'message': 'No image captured. Please try again.'})
+        result = recognition_service.recognize_from_base64(image)
+        if not result.success:
+            return jsonify({
+                'success': False,
+                'message': result.message or 'Face not recognised. Use QR or your patient ID instead.',
+            })
+        if int(result.patient_id) != int(patient_id):
+            return jsonify({
+                'success': False,
+                'message': 'This face does not match the logged-in patient.',
+            }), 403
+        appointment_id = _today_appointment_id(patient_id)
+
+    elif method == 'id':
+        # Identity is the logged-in session; the typed ID is only a confirmation.
+        typed = data.get('patient_id')
+        if typed is not None and str(typed).strip() != '' and str(typed).strip() != str(patient_id):
+            return jsonify({
+                'success': False,
+                'message': 'That patient ID is not the signed-in patient.',
+            }), 403
+        appointment_id = _today_appointment_id(patient_id)
+
+    else:
+        return jsonify({'success': False, 'message': 'Unknown check-in method.'}), 400
+
+    result = checkin_service.process_checkin(
+        patient_id=patient_id,
+        method='qr' if method == 'qr' else ('face' if method == 'face' else 'manual'),
+        appointment_id=int(appointment_id) if appointment_id else None,
+        recorded_by='patient_self_checkin',
+    )
+    return jsonify(result)
+
+
+# ============================================================================
+# ROUTES – DOCTOR LOGIN
+# ============================================================================
+
+# One-click doctor sign-in (pick your name). Set DOCTOR_QUICK_LOGIN=0 to require passwords.
+QUICK_DOCTOR_LOGIN = os.environ.get('DOCTOR_QUICK_LOGIN', '1') != '0'
+
+
+@app.route('/doctor-login')
+def doctor_login_page():
+    """One-click doctor sign-in: choose your name, no ID or password needed."""
+    if session.get('doctor_id'):
+        return redirect(url_for('doctor_dashboard'))
+    return render_template(
+        'doctor_login.html',
+        doctors=get_doctors_with_departments(),
+        quick_login=QUICK_DOCTOR_LOGIN,
+    )
+
+
+@app.route('/doctor-login/quick', methods=['POST'])
+@limiter.limit("30 per minute")
+def doctor_quick_login():
+    """Sign a doctor in by name only (no ID, email or password)."""
+    if not QUICK_DOCTOR_LOGIN:
+        return jsonify({
+            'success': False,
+            'message': 'One-click sign-in is disabled. Use the password form.',
+        }), 403
+
+    data = request.get_json(silent=True) or {}
+    try:
+        doctor_id = int(data.get('doctor_id'))
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'message': 'Choose a doctor to continue.'}), 400
+
+    doctor = get_doctor_by_id(doctor_id)
+    if not doctor or int(doctor.get('is_active') or 0) != 1:
+        return jsonify({'success': False, 'message': 'That doctor account is not available.'}), 404
+
+    session.clear()
+    session['doctor_id'] = doctor['doctor_id']
+    session['doctor_name'] = doctor['name']
+    try:
+        from modules.audit import log_audit
+        log_audit(user_type='doctor', user_id=doctor['doctor_id'], action='doctor_login_quick',
+                  entity_type='doctor', entity_id=doctor['doctor_id'], request=request)
+    except Exception:
+        pass
+    return jsonify({
+        'success': True,
+        'doctor_id': doctor['doctor_id'],
+        'name': doctor['name'],
+        'redirect': url_for('doctor_dashboard'),
+    })
+
+
+@app.route('/doctor-login', methods=['POST'])
+@limiter.limit("10 per minute")
+def doctor_login():
+    """Authenticate doctor using their individual bcrypt password."""
+    try:
+        data = request.get_json() or {}
+        doctor_id = data.get('doctor_id')
+        password = (data.get('password') or '').strip()
+
+        if not doctor_id or not password:
+            return jsonify({'success': False, 'message': 'Doctor ID and password are required.'})
+
+        try:
+            doctor = get_doctor_by_id(int(doctor_id))
+        except (ValueError, TypeError):
+            doctor = None
+
+        if not doctor:
+            return jsonify({'success': False, 'message': 'Doctor not found.'})
+        if doctor.get('is_active', 1) == 0:
+            return jsonify({'success': False, 'message': 'This doctor account is deactivated.'})
+
+        # Per-doctor bcrypt password (migration seeds a default hash per doctor)
+        stored_hash = get_doctor_password_hash(int(doctor_id))
+        if not stored_hash:
+            return jsonify({
+                'success': False,
+                'message': 'No password configured for this doctor account. Please ask the administrator to set one.'
+            })
+        try:
+            if not bcrypt.checkpw(password.encode('utf-8'), stored_hash.encode('utf-8')):
+                return jsonify({'success': False, 'message': 'Invalid password.'})
+        except Exception:
+            return jsonify({'success': False, 'message': 'Password verification error. Please contact support.'})
+
+        session.clear()
+        session['doctor_id'] = doctor['doctor_id']
+        session['doctor_name'] = doctor['name']
+        return jsonify({
+            'success': True,
+            'doctor_id': doctor['doctor_id'],
+            'name': doctor['name']
+        })
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+# ============================================================================
+# ROUTES – DOCTOR DASHBOARD
+# ============================================================================
+
+@app.route('/doctor')
+@doctor_login_required
+def doctor_dashboard():
+    """Doctor console: own appointments, prescriptions and live department queue."""
+    doctor_id = session['doctor_id']
+    doctors = get_all_doctors()
+    # Only this doctor's own patients, prescriptions and appointments.
+    patients = get_doctor_patients(doctor_id)
+    records = get_doctor_records(doctor_id)
+    appointments = get_appointments_for_doctor(doctor_id)
+
+    my_departments = get_departments_for_doctor(doctor_id) or []
+    my_department = my_departments[0] if my_departments else None
+    my_queue = []
+    queue_stats = None
+    # Today's whole queue for this doctor (waiting first, served patients kept).
+    try:
+        my_queue = queue_management.build_doctor_day_queue(doctor_id)
+    except Exception as exc:  # pragma: no cover - queue widget must not break the page
+        logger.warning('Doctor queue load failed: %s', exc)
+    try:
+        from modules import call_jobs as call_jobs_module
+        recent_calls = call_jobs_module.list_call_jobs(doctor_id=doctor_id, limit=5)
+    except Exception as exc:  # the call widget must never break the console
+        logger.warning('Call log load failed: %s', exc)
+        recent_calls = []
+
+    if my_department:
+        try:
+            queue_stats = get_department_queue_stats(my_department['department_id'])
+        except Exception as exc:  # pragma: no cover
+            logger.warning('Doctor queue stats failed: %s', exc)
+
+    # Patients who checked in today belong on the console even before a
+    # prescription or appointment exists for them.
+    known_ids = {p.get('patient_id') for p in patients}
+    for token in my_queue:
+        pid = token.get('patient_id')
+        if pid and pid not in known_ids:
+            row = get_patient_by_id(pid)
+            if row:
+                patients.append(row)
+                known_ids.add(pid)
+
+    return render_template('doctor_dashboard.html',
+                           doctors=doctors,
+                           patients=patients,
+                           records=records,
+                           appointments=appointments,
+                           me=get_doctor_by_id(doctor_id),
+                           my_departments=my_departments,
+                           my_department=my_department,
+                           my_queue=my_queue,
+                           queue_stats=queue_stats,
+                           recent_calls=recent_calls)
+
+
+@app.route('/doctor/patient/<int:patient_id>')
+@doctor_login_required
+def doctor_patient_view(patient_id):
+    """Doctor consultation: profile, history, consultation form and prescription builder."""
+    from database import Database
+    patient = get_patient_by_id(patient_id)
+    if not patient:
+        return redirect(url_for('doctor_dashboard'))
+    records = get_patient_medical_records(patient_id)
+    prescriptions = get_patient_prescriptions(patient_id)
+    db = Database()
+    doctor_id = session['doctor_id']
+    department = db.fetch_one(
+        "SELECT * FROM departments WHERE doctor_id = %s AND is_active = 1 "
+        "ORDER BY department_id LIMIT 1", (doctor_id,)
+    )
+    appointments = get_appointments_for_doctor(doctor_id) or []
+    today = datetime.now().strftime('%Y-%m-%d')
+    current_appointment = next(
+        (a for a in appointments
+         if a.get('patient_id') == patient_id and str(a.get('appointment_date')) == today), None)
+    if not current_appointment:
+        current_appointment = next((a for a in appointments if a.get('patient_id') == patient_id), None)
+    draft = db.fetch_one(
+        "SELECT * FROM prescriptions WHERE patient_id = %s AND doctor_id = %s "
+        "AND status = 'DRAFT' ORDER BY prescription_id DESC LIMIT 1", (patient_id, doctor_id)
+    )
+    if draft:
+        draft['items'] = db.fetch_all(
+            "SELECT * FROM prescription_items WHERE prescription_id = %s ORDER BY item_id",
+            (draft['prescription_id'],)
+        ) or []
+    consult_ctx = {
+        'patient_id': patient['patient_id'],
+        'patient_name': patient['name'],
+        'allergies': patient.get('allergies') or '',
+        'prescription_id': draft['prescription_id'] if draft else None,
+        'prescription_no': draft['prescription_no'] if draft else None,
+        'appointment_id': current_appointment['appointment_id'] if current_appointment else None,
+        'items': [
+            {'item_id': i['item_id'], 'medicine_id': i['medicine_id'],
+             'medicine_name': i['medicine_name'], 'strength': i['strength'] or '',
+             'dosage': i['dosage'] or '', 'route': i['route'] or '',
+             'frequency': i['frequency'] or '', 'duration_days': i['duration_days'] or '',
+             'quantity': i['quantity'], 'instructions': i['instructions'] or ''}
+            for i in (draft['items'] if draft else [])
+        ],
+    }
+    return render_template('doctor_patient.html',
+                           patient=patient,
+                           records=records,
+                           prescriptions=prescriptions,
+                           draft=draft,
+                           department=department,
+                           appointment=current_appointment,
+                           visit_count=len(records or []),
+                           consult_ctx=consult_ctx,
+                           doctor=db.fetch_one("SELECT * FROM doctors WHERE doctor_id = %s", (doctor_id,)))
+
+
+# ============================================================================
+# ROUTES – PRESCRIPTIONS
+# ============================================================================
+
+@app.route('/add-prescription', methods=['POST'])
+@doctor_login_required
+def add_prescription():
+    """Add a prescription."""
+    try:
+        data = request.get_json()
+        patient_id = data.get('patient_id')
+        symptoms = data.get('symptoms', '')
+        diagnosis = data.get('diagnosis', '')
+        prescription = data.get('prescription', '')
+        doctor_name = data.get('doctor_name', 'Dr. Unknown')
+        doctor_notes = data.get('doctor_notes', '')
+
+        if not patient_id:
+            return jsonify({'success': False, 'message': 'Patient ID is required'})
+
+        record_id = add_medical_record(patient_id, symptoms, diagnosis, prescription, doctor_name, doctor_notes)
+        if not record_id:
+            return jsonify({'success': False, 'message': 'Failed to add prescription'})
+
+        try:
+            notifier.send_prescription_notification(patient_id, {
+                'doctor_name': doctor_name,
+                'diagnosis': diagnosis,
+                'prescription': prescription
+            })
+        except Exception as e:
+            logger.warning('Notification error: %s', e)
+
+        return jsonify({'success': True, 'message': 'Prescription added successfully!', 'record_id': record_id})
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+# ============================================================================
+# ROUTES – APPOINTMENTS
+# ============================================================================
+
+@app.route('/appointments')
+@patient_login_required
+def appointments_page():
+    """Appointments page."""
+    patient_id = session['patient_id']
+    patient = get_patient_by_id(patient_id)
+    doctors = get_all_doctors()
+    appointments = [
+        a for a in get_patient_appointments(patient_id)
+        if a.get('status') not in ('rejected', 'cancelled')
+    ]
+
+    today = datetime.now().strftime('%Y-%m-%d')
+    upcoming = [a for a in appointments if a.get('appointment_date', '') >= today]
+    past = [a for a in appointments if a.get('appointment_date', '') < today]
+
+    doctors_json = {}
+    for d in doctors:
+        doctors_json[str(d['doctor_id'])] = {
+            'name': d['name'],
+            'specialization': d['specialization'],
+            'image': d.get('image'),
+        }
+
+    return render_template('appointments.html',
+                           patient=patient,
+                           doctors=doctors,
+                           appointments=appointments,
+                           upcoming_appointments=upcoming,
+                           past_appointments=past,
+                           current_date=today,
+                           min_date=today,
+                           doctors_json=json.dumps(doctors_json))
+
+
+@app.route('/book-appointment', methods=['POST'])
+def book_appointment_route():
+    """Book a new appointment."""
+    try:
+        data = request.get_json()
+        patient_id = session.get('patient_id')
+        if not patient_id:
+            return jsonify({'success': False, 'message': 'Please login first'})
+
+        doctor_id = data.get('doctor_id')
+        appointment_date = data.get('appointment_date')
+        appointment_time = data.get('appointment_time')
+        symptoms = data.get('symptoms', '')
+
+        if not all([doctor_id, appointment_date, appointment_time]):
+            return jsonify({'success': False, 'message': 'All fields are required'})
+
+        appointment_id = book_appointment(patient_id, doctor_id, appointment_date, appointment_time, symptoms)
+        if not appointment_id:
+            return jsonify({'success': False, 'message': 'Failed to book appointment'})
+
+        try:
+            doctor = get_doctor_by_id(doctor_id)
+            notifier.send_appointment_confirmation(patient_id, {
+                'doctor_name': doctor['name'] if doctor else 'Doctor',
+                'appointment_date': appointment_date,
+                'appointment_time': appointment_time
+            })
+        except Exception as e:
+            logger.warning('Notification error: %s', e)
+
+        return jsonify({'success': True, 'message': 'Appointment booked successfully!', 'appointment_id': appointment_id})
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+def start_approval_call(appointment):
+    """Create one call job for an approved appointment and send it safely.
+
+    The doctor never waits for the Android phone and never sees an error when
+    the phone is off: the job stays in MySQL and is retried or picked up by
+    scripts/call_worker.py.
+    """
+    try:
+        from modules import call_jobs as call_jobs_module
+    except Exception as exc:  # pragma: no cover - import guard
+        logger.error('Call automation unavailable: %s', exc)
+        return {'status': 'failed', 'message': 'Call service is not available.'}
+
+    if not Config.CALLGATE_ENABLED:
+        return {'status': 'disabled', 'message': 'Automatic calls are off (CALLGATE_ENABLED=0).'}
+
+    try:
+        result = call_jobs_module.create_call_job(
+            appointment.get('appointment_id'),
+            appointment.get('patient_id'),
+            appointment.get('patient_phone'),
+        )
+    except Exception as exc:
+        logger.warning('Could not create call job: %s', exc)
+        return {'status': 'failed', 'message': 'Could not create the call job.'}
+
+    if not result.get('created'):
+        return {'status': result.get('status') or 'skipped',
+                'message': result.get('error') or
+                'This appointment already has a call job. No second call was made.'}
+
+    if Config.CALLGATE_SYNC_PROCESS:
+        try:
+            summary = call_jobs_module.process_pending_jobs(limit=2)
+        except Exception as exc:
+            logger.warning('Call job processing failed: %s', exc)
+            summary = {'skipped': str(exc)}
+        return {'status': 'processing', 'call_id': result.get('call_id'),
+                'summary': summary}
+
+    def _run_jobs():
+        try:
+            call_jobs_module.process_pending_jobs(limit=3)
+        except Exception as exc:  # pragma: no cover - background guard
+            logger.warning('Background call processing failed: %s', exc)
+
+    threading.Thread(target=_run_jobs, daemon=True, name='callgate-call').start()
+    return {'status': 'queued', 'call_id': result.get('call_id'),
+            'message': 'Call job created.'}
+
+
+@app.route('/update-appointment-status', methods=['POST'])
+@doctor_login_required
+def update_appointment_status_route():
+    """Update appointment status."""
+    try:
+        data = request.get_json()
+        appointment_id = data.get('appointment_id')
+        status = data.get('status')
+
+        if not all([appointment_id, status]):
+            return jsonify({'success': False, 'message': 'Missing required fields'})
+        if status not in ('approved', 'rejected'):
+            return jsonify({'success': False, 'message': 'Invalid status'})
+
+        # Read the old status first: a second approval must not call again.
+        previous = get_appointment_by_id(appointment_id) or {}
+        previous_status = str(previous.get('status') or '').lower()
+        appointment = previous or None
+        update_appointment_status(appointment_id, status)
+
+        try:
+            appointment = appointment or get_appointment_by_id(appointment_id)
+            if appointment:
+                notifier.send_appointment_status_update(appointment)
+        except Exception as e:
+            logger.warning('Notification error: %s', e)
+
+        payload = {'success': True, 'message': f'Appointment {status} successfully!'}
+        if status == 'approved':
+            sms_result = notifier.last_sms_result or {}
+            state = sms_result.get('delivery_state')
+            if sms_result.get('success') and state in ('Pending', 'Processed'):
+                payload['sms'] = {
+                    'status': 'queued',
+                    'message': ('The SMS phone is offline. The message waits and '
+                                'sends when the phone reconnects.'),
+                }
+            elif sms_result.get('success') and state != 'Failed':
+                payload['sms'] = {'status': 'sent', 'message': 'Approval SMS sent to the patient.'}
+            else:
+                payload['sms'] = {
+                    'status': 'failed',
+                    'message': sms_result.get('error') or 'SMS was not sent.',
+                }
+        # One automatic call per approved appointment, never for a rejection.
+        first_approval = (str(status or '').strip().lower() == 'approved'
+                          and previous_status != 'approved')
+        if first_approval and appointment:
+            payload['call_result'] = start_approval_call(appointment)
+        return jsonify(payload)
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+# ============================================================================
+# ROUTES – AI SELF-CARE SUGGESTIONS
+# ============================================================================
+
+@app.route('/get-selfcare-suggestions', methods=['POST'])
+def get_selfcare_suggestions():
+    """Generate self-care suggestions."""
+    try:
+        data = request.get_json()
+        symptoms = (data.get('symptoms') or '').strip()
+
+        if not symptoms:
+            return jsonify({'success': True, 'suggestions': [
+                "Stay hydrated and get plenty of rest.",
+                "Monitor your temperature regularly.",
+                "Avoid strenuous activities until your appointment.",
+                "Note down any new symptoms that may appear.",
+                "Keep your appointment confirmation handy."
+            ]})
+
+        suggestions = chatbot.get_selfcare_suggestions(symptoms)
+        return jsonify({'success': True, 'suggestions': suggestions})
+
+    except Exception as e:
+        logger.warning('Self-care suggestions error: %s', e)
+        return jsonify({'success': True, 'suggestions': [
+            "Stay hydrated and get plenty of rest.",
+            "Monitor your symptoms and note any changes.",
+            "Avoid self-medication until consulting the doctor.",
+            "Keep your appointment time and bring relevant medical records.",
+            "In case of emergency, visit the nearest emergency room."
+        ]})
+
+
+# ============================================================================
+# ROUTES – CHATBOT
+# ============================================================================
+
+def _run_chatbot_turn(user_message, language=None):
+    """Run one chatbot turn using bounded per-session conversation history."""
+    history = list(session.get('chat_history') or [])
+    response = chatbot.get_response(user_message, language, history=history)
+    trimmed = [
+        {'role': m['role'], 'content': str(m['content'])[:600]}
+        for m in history[-8:]
+        if isinstance(m, dict) and 'role' in m and 'content' in m
+    ]
+    session['chat_history'] = trimmed
+    return response
+
+
+@app.route('/chatbot', methods=['POST'])
+@limiter.limit("30 per minute")
+def chatbot_route():
+    """Chatbot API endpoint."""
+    try:
+        data = request.get_json() or {}
+        user_message = (data.get('message') or '').strip()
+        language = data.get('language')
+        if not user_message:
+            return jsonify({'success': False, 'message': 'No message provided'})
+
+        response = _run_chatbot_turn(user_message, language)
+        return jsonify({'success': True, 'response': response})
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+@app.route('/chatbot/voice', methods=['POST'])
+@limiter.limit("20 per minute")
+def chatbot_voice_route():
+    """Chatbot voice endpoint: server-side speech-to-text + AI response."""
+    try:
+        data = request.get_json() or {}
+        audio_b64 = data.get('audio') or data.get('audio_base64')
+        mime_type = data.get('mime_type') or 'audio/webm'
+        language = data.get('language')
+
+        if not audio_b64:
+            return jsonify({'success': False, 'message': 'No audio received'})
+
+        audio_bytes = base64.b64decode(audio_b64)
+        transcript = chatbot.transcribe_audio(audio_bytes, mime_type)
+        if not transcript:
+            return jsonify({'success': False, 'message': "Sorry, I couldn't understand the audio. Please try again."})
+
+        response = _run_chatbot_turn(transcript, language)
+        return jsonify({'success': True, 'response': response, 'transcript': transcript})
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+# ============================================================================
+# ROUTES – LOGOUT
+# ============================================================================
+
+@app.route('/logout')
+def logout():
+    """Logout patient."""
+    session.clear()
+    return redirect(url_for('index'))
+
+
+@app.route('/doctor-logout')
+def doctor_logout():
+    """Logout doctor."""
+    session.clear()
+    return redirect(url_for('index'))
+
+
+# ============================================================================
+# ROUTES – PATIENT DIRECT
+# ============================================================================
+
+@app.route('/patient/<int:patient_id>')
+def patient_direct(patient_id):
+    """Direct patient redirect — only for an authenticated patient viewing themselves."""
+    if session.get('patient_id') != patient_id:
+        return redirect(url_for('index'))
+    patient = get_patient_by_id(patient_id)
+    if patient:
+        session['patient_name'] = patient['name']
+    return redirect(url_for('dashboard'))
+
+
+# ============================================================================
+# ROUTES – API
+# ============================================================================
+
+@app.route('/api/patients')
+@doctor_login_required
+def api_patients():
+    """Get all patients (doctor only)."""
+    return jsonify(get_all_patients())
+
+
+@app.route('/api/doctors')
+def api_doctors():
+    """Get all doctors."""
+    return jsonify(get_all_doctors())
+
+
+@app.route('/api/records/<int:patient_id>')
+@doctor_login_required
+def api_records(patient_id):
+    """Get patient records (doctor only)."""
+    return jsonify(get_patient_medical_records(patient_id))
+
+
+@app.route('/api/patient/<int:patient_id>')
+def api_patient_details(patient_id):
+    """Get patient details and records (own-patient or staff only)."""
+    # Check authorization: patient can only access their own data, staff can access any
+    patient_id_session = session.get('patient_id')
+    doctor_id_session = session.get('doctor_id')
+    admin_logged_in = session.get('admin_logged_in')
+
+    # Allow if: patient accessing own data, or staff (doctor/admin) logged in
+    if not (patient_id_session == patient_id or doctor_id_session or admin_logged_in):
+        return jsonify({'success': False, 'message': 'Unauthorized'}), 403
+
+    patient = get_patient_by_id(patient_id)
+    if not patient:
+        return jsonify({'success': False, 'message': 'Patient not found'})
+    records = get_patient_medical_records(patient_id)
+    appointments = get_patient_appointments(patient_id)
+    return jsonify({
+        'success': True,
+        'patient': {
+            'patient_id': patient['patient_id'],
+            'name': patient['name'],
+            'age': patient['age'],
+            'phone': patient['phone'],
+            'email': patient['email'],
+            'registration_date': str(patient.get('registration_date', ''))
+        },
+        'medical_records': records,
+        'appointments': appointments
+    })
+
+
+@app.route('/api/check-session')
+def api_check_session():
+    """Check current session."""
+    return jsonify({
+        'logged_in': session.get('patient_id') is not None,
+        'patient_id': session.get('patient_id'),
+        'patient_name': session.get('patient_name'),
+        'doctor_logged_in': session.get('doctor_id') is not None,
+        'doctor_id': session.get('doctor_id'),
+        'doctor_name': session.get('doctor_name')
+    })
+
+
+@app.route('/api/set-appointment-redirect', methods=['POST'])
+def api_set_appointment_redirect():
+    """Set redirect flag."""
+    session['redirect_to_appointments'] = True
+    return jsonify({'success': True})
+
+
+# ============================================================================
+# ROUTES – ADMIN LOGIN
+# ============================================================================
+
+@app.route('/admin-login', methods=['GET', 'POST'])
+@limiter.limit("10 per minute")
+def admin_login_page():
+    """Admin login."""
+    if request.method == 'POST':
+        data = request.get_json() or {}
+        username = (data.get('username') or '').strip()
+        password = data.get('password') or ''
+
+        if not ADMIN_USERNAME or not ADMIN_PASSWORD:
+            return jsonify({'success': False, 'message': 'Admin credentials not configured'})
+
+        if username == ADMIN_USERNAME and password == ADMIN_PASSWORD:
+            session.clear()
+            session['admin_logged_in'] = True
+            session['admin_username'] = username
+            return jsonify({'success': True, 'message': 'Login successful!'})
+        return jsonify({'success': False, 'message': 'Invalid username or password'})
+
+    return render_template('admin_login.html')
+
+
+@app.route('/admin-logout')
+def admin_logout():
+    """Admin logout."""
+    session.clear()
+    return redirect(url_for('admin_login_page'))
+
+
+# ============================================================================
+# ROUTES – CHATBOT TRAINING (Admin-protected)
+# ============================================================================
+
+@app.route('/admin/add-doctor', methods=['POST'])
+@admin_login_required
+def admin_add_doctor():
+    """Add a doctor."""
+    try:
+        data = request.get_json()
+        name = (data.get('name') or '').strip()
+        specialization = (data.get('specialization') or '').strip()
+        if not name or not specialization:
+            return jsonify({'success': False, 'message': 'Doctor name and specialization are required'})
+
+        doctor_id = add_doctor(name, specialization,
+                               (data.get('email') or '').strip() or None,
+                               (data.get('phone') or '').strip() or None)
+        if doctor_id:
+            return jsonify({'success': True, 'message': 'Doctor added!', 'doctor_id': doctor_id})
+        return jsonify({'success': False, 'message': 'Failed to add doctor'})
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+@app.route('/admin/train')
+@admin_login_required
+def admin_train():
+    """Admin training panel."""
+    try:
+        training_data = get_all_training_data()
+        doctors = get_all_doctors()
+        return render_template('admin_train.html', training_data=training_data, doctors=doctors)
+    except Exception as e:
+        logger.error('Loading training data: %s', e)
+        return render_template('admin_train.html', training_data=[])
+
+
+@app.route('/admin/train/save', methods=['POST'])
+@admin_login_required
+def save_training():
+    """Save training data."""
+    try:
+        data = request.get_json()
+        training_id = data.get('id')
+        keywords = (data.get('keywords') or '').strip()
+        answer = (data.get('answer') or '').strip()
+        question = (data.get('question') or '').strip()
+        category = data.get('category', 'general')
+        urgency = data.get('urgency', 'low')
+
+        if not keywords or not answer:
+            return jsonify({'success': False, 'message': 'Keywords and answer are required'})
+
+        if training_id:
+            update_training_data(training_id, keywords, answer, question, category, urgency)
+            return jsonify({'success': True, 'message': 'Training data updated!'})
+        else:
+            tid = add_training_data(keywords, answer, question, category, urgency)
+            return jsonify({'success': True, 'message': 'Training data added!'})
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+@app.route('/admin/train/get/<int:training_id>')
+@admin_login_required
+def get_training(training_id):
+    """Get single training record."""
+    try:
+        data = get_training_by_id(training_id)
+        if data:
+            return jsonify({'success': True, 'data': data})
+        return jsonify({'success': False, 'message': 'Not found'})
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)})
+
+
+@app.route('/admin/train/delete/<int:training_id>', methods=['DELETE'])
+@admin_login_required
+def delete_training(training_id):
+    """Delete training record."""
+    try:
+        if delete_training_data(training_id):
+            return jsonify({'success': True, 'message': 'Deleted'})
+        return jsonify({'success': False, 'message': 'Failed'})
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)})
+
+
+@app.route('/admin/train/export')
+@admin_login_required
+def export_training():
+    """Export training data."""
+    try:
+        return jsonify(get_all_training_data())
+    except Exception:
+        return jsonify([])
+
+
+@app.route('/admin/train/import', methods=['POST'])
+@admin_login_required
+def import_training():
+    """Import training data."""
+    try:
+        data = request.get_json()
+        count = 0
+        for item in data.get('data', []):
+            add_training_data(
+                keywords=item.get('keywords', ''),
+                answer=item.get('answer', ''),
+                question=item.get('question', ''),
+                category=item.get('category', 'general'),
+                urgency=item.get('urgency', 'low')
+            )
+            count += 1
+        return jsonify({'success': True, 'count': count})
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)})
+
+
+# ============================================================================
+# ROUTES – PATIENT MANAGEMENT (Admin)
+# ============================================================================
+
+@app.route('/admin/add-patient', methods=['POST'])
+@admin_login_required
+def admin_add_patient():
+    """Admin add patient."""
+    try:
+        data = request.get_json()
+        name = (data.get('name') or '').strip()
+        age = data.get('age')
+        phone = (data.get('phone') or '').strip()
+        email = (data.get('email') or '').strip()
+        if not all([name, age, phone, email]):
+            return jsonify({'success': False, 'message': 'All fields are required'})
+
+        if get_patient_by_email(email):
+            return jsonify({'success': False, 'message': 'Email already exists'})
+
+        patient_id = register_patient(name, int(age), phone, email)
+        if patient_id:
+            # Notify the newly registered patient. SMS failures must not
+            # prevent the admin from creating the patient.
+            try:
+                notifier.send_registration_notification({
+                    'patient_id': patient_id,
+                    'name': name,
+                    'phone': phone,
+                    'email': email,
+                })
+            except Exception as e:
+                logger.warning('Registration notification error: %s', e)
+
+            return jsonify({'success': True, 'message': 'Patient added!', 'patient_id': patient_id})
+        return jsonify({'success': False, 'message': 'Failed'})
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+@app.route('/admin/patients')
+@admin_login_required
+def admin_patients():
+    """Admin: every patient with all details and a remove action."""
+    try:
+        patients = get_patients_admin_overview()
+    except Exception as exc:
+        logger.warning('Patient overview failed: %s', exc)
+        patients = []
+    return render_template('admin_patients.html', patients=patients)
+
+
+@app.route('/admin/patients/<int:patient_id>/delete', methods=['POST'])
+@admin_login_required
+@csrf_required
+def admin_remove_patient(patient_id):
+    """Admin: delete one patient after the admin types the exact name."""
+    data = request.get_json(silent=True) or {}
+    patient = get_patient_by_id(patient_id)
+    if not patient:
+        return jsonify({'success': False, 'message': 'Patient not found.'}), 404
+
+    typed = str(data.get('confirm_name') or '').strip().lower()
+    stored = str(patient.get('name') or '').strip().lower()
+    if not typed or typed != stored:
+        return jsonify({'success': False,
+                        'message': 'The typed name does not match. Nothing was deleted.'}), 400
+
+    if not remove_patient_record(patient_id):
+        return jsonify({'success': False, 'message': 'The patient could not be removed.'}), 500
+
+    try:
+        log_audit_row('admin', 0, 'patient_deleted', 'patient', patient_id,
+                      f"name={patient.get('name')}",
+                      (request.remote_addr or '')[:45])
+    except Exception:
+        pass
+    return jsonify({'success': True,
+                    'message': f"Patient {patient.get('name')} removed."})
+
+
+@app.route('/admin/delete-patient', methods=['POST'])
+@admin_login_required
+def admin_delete_patient():
+    """Admin delete patient."""
+    try:
+        data = request.get_json()
+        patient_id = data.get('patient_id')
+        if not patient_id:
+            return jsonify({'success': False, 'message': 'Patient ID is required'})
+        if delete_patient(patient_id):
+            return jsonify({'success': True, 'message': 'Deleted!'})
+        return jsonify({'success': False, 'message': 'Failed'})
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+@app.route('/doctor/update-patient', methods=['POST'])
+@doctor_login_required
+def doctor_update_patient():
+    """Doctor update patient."""
+    try:
+        data = request.get_json()
+        patient_id = data.get('patient_id')
+        name = (data.get('name') or '').strip()
+        age = data.get('age')
+        phone = (data.get('phone') or '').strip()
+        email = (data.get('email') or '').strip()
+        if not all([patient_id, name, age, phone, email]):
+            return jsonify({'success': False, 'message': 'All fields are required'})
+
+        if update_patient(patient_id, name, int(age), phone, email):
+            return jsonify({'success': True, 'message': 'Updated!'})
+        return jsonify({'success': False, 'message': 'Failed'})
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+# ============================================================================
+# ROUTES – FIND PATIENT (Staff/Doctor only)
+# ============================================================================
+
+@app.route('/find-patient')
+def find_patient_page():
+    """Find patient by face scan."""
+    return render_template('find_patient.html')
+
+
+@app.route('/find-patient/scan', methods=['POST'])
+@limiter.limit("15 per minute")
+def find_patient_scan():
+    """Scan face for patient lookup (InsightFace + Cosine Similarity)."""
+    try:
+        data = request.get_json()
+        if not data or 'image' not in data:
+            return jsonify({'success': False, 'message': 'No image data'})
+
+        # Use the new InsightFace-powered recognition service
+        result = recognition_service.recognize_from_base64(data['image'])
+
+        if result.success:
+            patient = get_patient_by_id(result.patient_id)
+            if not patient:
+                return jsonify({'success': False, 'message': 'Patient not found'})
+
+            medical_records = get_patient_medical_records(result.patient_id)
+            appointments = get_patient_appointments(result.patient_id)
+
+            # Convert datetimes to strings safely
+            for rec in (medical_records or []):
+                for key in ('visit_date', 'registration_date', 'created_at'):
+                    val = rec.get(key)
+                    if val and not isinstance(val, str) and hasattr(val, 'strftime'):
+                        rec[key] = val.strftime('%Y-%m-%d %H:%M:%S')
+
+            return jsonify({
+                'success': True,
+                'patient': {
+                    'patient_id': patient['patient_id'],
+                    'name': patient['name'],
+                    'age': patient['age'],
+                    'phone': patient['phone'],
+                    'email': patient['email'],
+                    'registration_date': str(patient.get('registration_date', ''))
+                },
+                'medical_records': medical_records,
+                'appointments': appointments,
+                'confidence': result.confidence,
+                'recognition_time': result.recognition_time
+            })
+        else:
+            return jsonify({'success': False, 'message': result.message or 'Face not recognized.'})
+
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'Error: {str(e)}'})
+
+
+# ============================================================================
+# HEALTH CHECK
+# ============================================================================
+
+@app.route('/healthz')
+def healthz():
+    """Health check endpoint for load balancers / orchestration."""
+    try:
+        from database import Database
+        db = Database()
+        db.execute_query('SELECT 1')
+        db.close()
+        return jsonify({'status': 'healthy', 'database': 'connected'}), 200
+    except Exception as e:
+        logger.error('Health check failed: %s', e)
+        return jsonify({'status': 'unhealthy', 'error': str(e)}), 503
+
+
+# ============================================================================
+# ERROR HANDLERS
+# ============================================================================
+
+@app.errorhandler(404)
+def not_found(e):
+    return render_template('404.html'), 404
+
+
+@app.errorhandler(500)
+def server_error(e):
+    return render_template('500.html'), 500
+
+
+# ============================================================================
+# MAIN ENTRY POINT
+# ============================================================================
+
+if __name__ == '__main__':
+    try:
+        patients_data = get_all_face_encodings()
+        face_system.load_known_faces(patients_data)
+        logger.info('Loaded %d face encodings at startup', len(patients_data))
+    except Exception as e:
+        logger.warning('Could not load face encodings at startup: %s', e)
+
+    app.run(
+        host=Config.HOST,
+        port=Config.PORT,
+        debug=Config.DEBUG
+    )

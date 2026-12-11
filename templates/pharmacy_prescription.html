@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% set nav_role = 'pharmacist' %}
+{% block title %}{{ rx.prescription_no }} — Pharmacy{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pharmacy.css') }}">
+<script src="{{ url_for('static', filename='js/pharmacy.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="ph-head">
+  <div>
+    <div class="ph-eyebrow">Prescription</div>
+    <h1 class="mono">{{ rx.prescription_no }}</h1>
+    <p>
+      {% if rx.department_name %}{{ rx.department_name }} · {% endif %}
+      {{ rx.created_at.strftime('%Y-%m-%d %H:%M') if rx.created_at else '' }}
+    </p>
+  </div>
+  <div class="portal-actions">
+    <span class="status-chip">{{ status_label }}</span>
+    <a href="/pharmacy/prescriptions" class="btn-outline-royal"><i class="fas fa-arrow-left"></i> Queue</a>
+  </div>
+</div>
+
+<div class="ph-grid">
+  <div class="ph-panel">
+    <div class="ph-panel-head"><h3><i class="fas fa-user"></i> Patient</h3></div>
+    <div class="ph-panel-body">
+      <div class="rx-patient-grid">
+        <div><span>Patient ID</span><b>#{{ rx.patient_id }}</b></div>
+        <div><span>Name</span><b>{{ rx.patient_name }}</b></div>
+        <div><span>Age</span><b>{{ rx.patient_age }} yrs</b></div>
+        <div><span>Gender</span><b>{{ rx.gender or 'Not recorded' }}</b></div>
+        <div><span>Blood group</span><b>{{ rx.blood_group or 'Not recorded' }}</b></div>
+        <div><span>Doctor</span><b>Dr. {{ rx.doctor_name or '—' }}</b></div>
+      </div>
+      {% if rx.allergies %}
+      <div class="rx-alert danger" style="margin-top:12px;"><i class="fas fa-triangle-exclamation"></i>
+        <div><strong>Allergy:</strong> {{ rx.allergies }}<br><small>Confirm with the patient before handover.</small></div></div>
+      {% endif %}
+      <div style="margin-top:12px; font-size:.84rem; color:#3b4568;">
+        <div><b>Diagnosis:</b> {{ rx.diagnosis or '—' }}</div>
+        {% if rx.symptoms %}<div><b>Symptoms:</b> {{ rx.symptoms }}</div>{% endif %}
+        {% if rx.clinical_notes %}<div><b>Notes:</b> {{ rx.clinical_notes }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="ph-panel">
+    <div class="ph-panel-head"><h3><i class="fas fa-shield-halved"></i> Identity check</h3></div>
+    <div class="ph-panel-body">
+      {% if verified %}
+      <div class="ph-status-banner ok"><i class="fas fa-circle-check"></i> Patient identity verified in this session.
+        Medicine details below can be handed over.</div>
+      {% else %}
+      <div class="ph-status-banner"><i class="fas fa-lock"></i> Verify the patient before dispensing.
+        Confirm their phone last 4 digits on the collection desk.</div>
+      <div class="ph-fields">
+        <label>Second identifier (phone last 4) <input id="verifyValue" placeholder="e.g. 0001"></label>
+        <label>&nbsp; <button class="ph-btn gold" type="button" onclick="verifyFromPage()">Verify patient</button></label>
+      </div>
+      <div id="verifyMsg" class="ph-status-banner" style="display:none; margin-top:10px;"></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="ph-panel" style="margin-top:16px;">
+  <div class="ph-panel-head">
+    <h3><i class="fas fa-pills"></i> Medicines to hand over</h3>
+    <span class="rx-muted">{{ items|length }} item(s)</span>
+  </div>
+  <div class="ph-panel-body">
+    <div id="dispenseMsg" class="ph-status-banner" style="display:none;"></div>
+    <form id="dispenseForm" data-rx="{{ rx.prescription_id }}" data-patient="{{ rx.patient_id }}" data-verified="{{ '1' if verified else '0' }}">
+      {% for item in items %}
+      <div class="ph-dispense-line" data-item="{{ item.item_id }}" data-remaining="{{ item.remaining }}">
+        <div>
+          <b>{{ item.medicine_name }}</b> {{ item.strength or '' }}
+          <div class="rx-small">{{ item.dosage }}, {{ item.frequency }} · {{ item.days if item.days else item.duration_days }} days
+            · prescribed {{ item.quantity }} · given {{ item.dispensed_qty }}</div>
+        </div>
+        <div>
+          {% if item.remaining > 0 and item.batches %}
+          <select class="batch-select">
+            {% for b in item.batches %}
+            <option value="{{ b.batch_id }}">Batch {{ b.batch_number }} · exp {{ b.expiry_date.strftime('%Y-%m-%d') if b.expiry_date else '' }} · {{ b.quantity_available }} left</option>
+            {% endfor %}
+          </select>
+          {% elif item.remaining > 0 %}
+          <span class="ph-pill cancelled">No valid stock</span>
+          {% else %}
+          <span class="ph-pill done">Fully given</span>
+          {% endif %}
+        </div>
+        <div>
+          {% if item.remaining > 0 and item.batches %}
+          <input class="qty-input" type="number" min="0" max="{{ item.remaining }}" value="{{ item.remaining }}">
+          {% else %}
+          <span class="rx-muted">—</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+
+      <div class="ph-fields" style="margin-top:14px;">
+        <label>Handover note (optional) <input id="dispenseNotes" placeholder="e.g. Counselled on dosage"></label>
+        <label>&nbsp; <button class="ph-btn gold" type="submit" {{ 'disabled' if not verified }}><i class="fas fa-hand-holding-medical"></i> Confirm handover</button></label>
+      </div>
+    </form>
+
+    <div class="rx-row-actions" style="margin-top:16px;">
+      {% if rx.status == 'PENDING_PHARMACY' %}
+      <button class="ph-btn ghost" onclick="setRxStatus('preparing')">Mark preparing</button>
+      {% endif %}
+      {% if rx.status in ('PENDING_PHARMACY', 'PREPARING') %}
+      <button class="ph-btn ghost" onclick="setRxStatus('ready')">Mark ready for collection</button>
+      {% endif %}
+      {% if rx.status != 'DISPENSED' and rx.status != 'CANCELLED' %}
+      <button class="ph-btn danger" onclick="cancelRx()">Cancel with reason</button>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

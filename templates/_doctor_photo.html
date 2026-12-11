@@ -1,0 +1,12 @@
+{# Shared doctor avatar: profile photo with an initials fallback.
+   Usage: {% from "_doctor_photo.html" import doctor_photo %}
+          {{ doctor_photo(doctor, 'doctor-photo-lg') }} #}
+{% macro doctor_photo(doc, size='') -%}
+{%- if doc and doc.image -%}
+<img class="doctor-photo {{ size }}" src="{{ url_for('static', filename='uploads/' ~ doc.image) }}" alt="{{ doc.name }}" loading="lazy">
+{%- else -%}
+<span class="doctor-photo doctor-photo-fallback {{ size }}">
+  {{ (doc.name if doc and doc.name else 'Dr')|replace('Dr. ', '')|replace('Dr ', '')|trim|first|upper }}
+</span>
+{%- endif -%}
+{%- endmacro %}

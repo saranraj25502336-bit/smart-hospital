@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% from "_doctor_photo.html" import doctor_photo %}
+{% set nav_role = 'doctor' %}
+{% block title %}Consultation — {{ patient.name }}{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pharmacy.css') }}">
+<script src="{{ url_for('static', filename='js/consultation.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="portal-page-head rx-head">
+  <div style="display:flex; align-items:center; gap:14px;">
+    {% if doctor %}{{ doctor_photo(doctor, 'doctor-photo-lg') }}{% endif %}
+    <div>
+      <div class="portal-eyebrow">Doctor Consultation</div>
+      <h1>{{ patient.name }}</h1>
+      <p>
+        Patient ID #{{ patient.patient_id }}
+        {% if department %} · {{ department.name }}{% endif %}
+        {% if appointment %} · Appointment {{ appointment.appointment_date }} {{ appointment.appointment_time }}{% endif %}
+      </p>
+    </div>
+  </div>
+  <div class="portal-actions">
+    <a href="/doctor" class="btn-outline-royal"><i class="fas fa-arrow-left"></i> Back to console</a>
+  </div>
+</div>
+
+<div class="rx-layout">
+  <!-- ================= Left: patient context ================= -->
+  <div class="rx-col">
+    <div class="rx-card">
+      <div class="rx-card-head"><h3><i class="fas fa-id-card"></i> Patient</h3></div>
+      <div class="rx-patient-grid">
+        <div><span>Patient ID</span><b>#{{ patient.patient_id }}</b></div>
+        <div><span>Age</span><b>{{ patient.age }} yrs</b></div>
+        <div><span>Gender</span><b>{{ patient.gender or 'Not recorded' }}</b></div>
+        <div><span>Blood group</span><b>{{ patient.blood_group or 'Not recorded' }}</b></div>
+        <div><span>Phone</span><b>{{ patient.phone }}</b></div>
+        <div><span>Visits</span><b>{{ visit_count }}</b></div>
+        <div><span>Department</span><b>{{ department.name if department else 'Not assigned' }}</b></div>
+        <div><span>Appointment</span><b>{{ appointment.status if appointment else 'Walk-in' }}</b></div>
+      </div>
+      {% if patient.allergies %}
+      <div class="rx-alert danger">
+        <i class="fas fa-triangle-exclamation"></i>
+        <div><strong>Recorded allergy:</strong> {{ patient.allergies }}<br>
+          <small>Always confirm this with the patient. This is not a full drug-interaction check.</small></div>
+      </div>
+      {% else %}
+      <div class="rx-alert muted"><i class="fas fa-circle-info"></i> No allergy recorded for this patient.</div>
+      {% endif %}
+    </div>
+
+    <div class="rx-card">
+      <div class="rx-card-head"><h3><i class="fas fa-notes-medical"></i> Medical history</h3>
+        <span class="status-chip approved">{{ records|length }} visits</span></div>
+      {% if records %}
+      <div class="rx-history">
+        {% for rec in records[:8] %}
+        <div class="rx-history-item">
+          <div class="rx-history-top">
+            <strong>{{ rec.diagnosis or 'Consultation' }}</strong>
+            <span>{{ rec.visit_date }}</span>
+          </div>
+          {% if rec.symptoms %}<div class="rx-small"><b>Symptoms:</b> {{ rec.symptoms }}</div>{% endif %}
+          {% if rec.prescription %}<div class="rx-small"><b>Treatment:</b> {{ rec.prescription }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="portal-empty"><i class="fas fa-file-medical"></i><strong>No previous visits</strong>
+        <p>This is the first recorded consultation for this patient.</p></div>
+      {% endif %}
+    </div>
+
+    <div class="rx-card">
+      <div class="rx-card-head"><h3><i class="fas fa-prescription"></i> Previous prescriptions</h3></div>
+      {% if prescriptions %}
+      <div class="rx-history">
+        {% for rx in prescriptions[:6] %}
+        <div class="rx-history-item">
+          <div class="rx-history-top">
+            <strong class="mono">{{ rx.prescription_no }}</strong>
+            <span class="status-chip {{ 'completed' if rx.status == 'DISPENSED' else 'waiting' }}">{{ rx.status_label }}</span>
+          </div>
+          <div class="rx-small">
+            {{ rx.created_at }}
+            {% if rx.doctor_name %} · Dr. {{ rx.doctor_name }}{% endif %}
+            {% if rx.diagnosis %} · {{ rx.diagnosis }}{% endif %}
+          </div>
+          <ul class="rx-med-list">
+            {% for item in rx['items'] %}
+            <li>{{ item.medicine_name }} {{ item.strength }} — {{ item.dosage }}, {{ item.frequency }}
+              <span class="rx-muted">(x{{ item.quantity }})</span></li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="portal-empty"><i class="fas fa-prescription-bottle"></i><strong>No prescriptions yet</strong></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ================= Right: consultation + builder ================= -->
+  <div class="rx-col rx-col-main">
+    <form id="consultForm" class="rx-card" autocomplete="off" onsubmit="return false;">
+      <div class="rx-card-head">
+        <h3><i class="fas fa-stethoscope"></i> Consultation</h3>
+        <span class="status-chip {{ 'completed' if draft else 'waiting' }}">{{ 'Draft open' if draft else 'New' }}</span>
+      </div>
+      <div class="rx-form-grid">
+        <label class="rx-field"><span>Chief complaint *</span>
+          <input id="rxComplaint" value="{{ draft.chief_complaint or '' if draft else '' }}" placeholder="e.g. Chest pain for 2 days"></label>
+        <label class="rx-field"><span>Symptoms</span>
+          <input id="rxSymptoms" value="{{ draft.symptoms or '' if draft else '' }}" placeholder="e.g. Breathlessness, fatigue"></label>
+        <label class="rx-field full"><span>Diagnosis *</span>
+          <input id="rxDiagnosis" value="{{ draft.diagnosis or '' if draft else '' }}" placeholder="Clinical diagnosis"></label>
+        <label class="rx-field full"><span>Clinical notes</span>
+          <textarea id="rxNotes" rows="3" placeholder="Examination findings, advice, investigations">{{ draft.clinical_notes or '' if draft else '' }}</textarea></label>
+      </div>
+
+      <details class="rx-vitals" id="vitalsBox">
+        <summary><i class="fas fa-heart-pulse"></i> Vital signs (optional)</summary>
+        <div class="rx-vitals-grid">
+          <label class="rx-field"><span>BP (mmHg)</span><input id="vBp" placeholder="120/80"></label>
+          <label class="rx-field"><span>Pulse (bpm)</span><input id="vPulse" inputmode="numeric" placeholder="76"></label>
+          <label class="rx-field"><span>Temp (°F)</span><input id="vTemp" inputmode="decimal" placeholder="98.6"></label>
+          <label class="rx-field"><span>SpO₂ (%)</span><input id="vSpo2" inputmode="numeric" placeholder="98"></label>
+          <label class="rx-field"><span>Weight (kg)</span><input id="vWeight" inputmode="decimal" placeholder="70"></label>
+          <label class="rx-field"><span>Follow-up date</span><input id="rxFollowUp" type="date" value="{{ draft.follow_up_date or '' if draft else '' }}"></label>
+        </div>
+      </details>
+
+      <div class="rx-builder-head">
+        <h3><i class="fas fa-pills"></i> Medicines</h3>
+        <span class="rx-muted" id="itemCount">0 medicines</span>
+      </div>
+
+      <div class="rx-search-wrap">
+        <i class="fas fa-search"></i>
+        <input id="medSearch" placeholder="Search the medicine catalogue by name, brand or generic…">
+        <div id="medResults" class="rx-search-results"></div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="table-pro rx-items-table">
+          <thead>
+            <tr>
+              <th style="min-width:170px;">Medicine</th>
+              <th>Strength</th>
+              <th>Dosage *</th>
+              <th>Route</th>
+              <th>Frequency *</th>
+              <th>Days *</th>
+              <th>Qty *</th>
+              <th>Instructions</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rxItemBody"></tbody>
+        </table>
+      </div>
+      <div id="rxEmpty" class="portal-empty" style="padding:18px;">
+        <i class="fas fa-capsules"></i><strong>No medicine added</strong>
+        <p>Search the catalogue above to add the first medicine.</p>
+      </div>
+
+      <div class="rx-actions">
+        <button type="button" class="btn-royal" id="saveDraftBtn"><i class="fas fa-save"></i> Save draft</button>
+        <button type="button" class="btn-gold" id="finalizeBtn"><i class="fas fa-paper-plane"></i> Finalize prescription</button>
+        <span class="rx-muted" id="rxSaveState"></span>
+      </div>
+      <p class="rx-muted rx-note">
+        Finalizing sends the prescription to the pharmacy pending queue. A finalized prescription
+        cannot be edited — corrections are recorded with an audit trail.
+      </p>
+    </form>
+  </div>
+</div>
+
+<script type="application/json" id="consultContext">{{ consult_ctx|tojson }}</script>
+{% endblock %}

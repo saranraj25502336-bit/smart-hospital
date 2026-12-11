@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% set nav_role = 'staff' %}
+
+{% block title %}Patient Check-in Kiosk{% endblock %}
+
+{% block head_extra %}
+<script src="{{ url_for('static', filename='js/portal.js') }}" defer></script>
+<style>
+  .kiosk-modes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .kiosk-modes button {
+    padding: 10px 20px;
+    border-radius: 50px;
+    border: 1px solid rgba(18, 28, 94, 0.18);
+    background: #fff;
+    color: var(--text-secondary);
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: var(--transition-smooth);
+  }
+  .kiosk-modes button.active {
+    background: var(--bg-gradient);
+    color: var(--secondary-light);
+    border-color: transparent;
+    box-shadow: var(--shadow-md);
+  }
+  .kiosk-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 900px) { .kiosk-grid { grid-template-columns: 1fr; } }
+  .kiosk-panel { display: none; }
+  .kiosk-panel.active { display: block; }
+  #video { width: 100%; max-width: 380px; border-radius: var(--radius-md); background: #0a1140; }
+  .kiosk-input {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid #cbd5e1;
+    font-size: 0.95rem;
+    margin: 8px 0 12px;
+    font-family: inherit;
+  }
+  .kiosk-input:focus { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.18); }
+  .kiosk-hint { font-size: 0.82rem; color: var(--text-secondary); }
+  .kiosk-note { font-size: 0.75rem; color: var(--text-muted); margin-top: 10px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="portal-page-head">
+  <div>
+    <div class="portal-eyebrow">Staff Portal · Core Demo</div>
+    <h1><i class="fas fa-qrcode"></i> Patient Check-in Kiosk</h1>
+    <p>Face · QR · Manual ID — every check-in fires the rule-based routing engine.</p>
+  </div>
+  <div class="portal-actions">
+    <a href="/reception" class="btn-outline-royal"><i class="fas fa-desktop"></i> Reception</a>
+    <a href="/department" class="btn-royal"><i class="fas fa-building"></i> Queues</a>
+  </div>
+</div>
+
+<div class="kiosk-grid">
+  <div class="portal-panel">
+    <div class="kiosk-modes">
+      <button id="btnFace" class="active" onclick="showMode('face')"><i class="fas fa-camera"></i> Face</button>
+      <button id="btnQR" onclick="showMode('qr')"><i class="fas fa-qrcode"></i> QR Code</button>
+      <button id="btnManual" onclick="showMode('manual')"><i class="fas fa-keyboard"></i> Manual ID</button>
+    </div>
+
+    <div class="kiosk-panel active" id="facePanel">
+      <p class="kiosk-hint">Look at the camera and press scan. The face is matched with cosine similarity.</p>
+      <video id="video" autoplay playsinline></video>
+      <canvas id="canvas" style="display:none;"></canvas>
+      <div style="margin-top:12px;">
+        <button class="btn-gold" onclick="captureFace()"><i class="fas fa-camera"></i> Scan Face &amp; Check-In</button>
+      </div>
+    </div>
+
+    <div class="kiosk-panel" id="qrPanel">
+      <p class="kiosk-hint">Paste the single-use QR token shown on the patient's appointment ticket.</p>
+      <input id="qrInput" class="kiosk-input" placeholder="Paste QR token here…" autocomplete="off">
+      <button class="btn-gold" onclick="qrCheckin()"><i class="fas fa-check"></i> Verify &amp; Check-In</button>
+    </div>
+
+    <div class="kiosk-panel" id="manualPanel">
+      <p class="kiosk-hint">Type the patient ID or phone number.</p>
+      <input id="manualInput" class="kiosk-input" placeholder="Patient ID or phone…" autocomplete="off">
+      <button class="btn-gold" onclick="manualCheckin()"><i class="fas fa-check"></i> Find &amp; Check-In</button>
+    </div>
+
+    <div id="result" class="kiosk-note"></div>
+  </div>
+
+  <div>
+    <div id="decisionCard">
+      <div class="portal-panel">
+        <div class="portal-panel-head">
+          <h3><i class="fas fa-diagram-project"></i> Routing decision appears here</h3>
+        </div>
+        <div class="portal-empty">
+          <i class="fas fa-fingerprint"></i>
+          <strong>Waiting for a check-in</strong>
+          <p>The matched rule, assigned department, priority and generated token will be shown the moment a patient checks in.</p>
+        </div>
+      </div>
+    </div>
+    <div class="portal-panel">
+      <div class="portal-panel-head">
+        <h3><i class="fas fa-list-check"></i> How the rule engine decides</h3>
+      </div>
+      <ul class="text-muted" style="margin:0; padding-left:18px; font-size:.83rem; line-height:1.9;">
+        <li><b>RULE 001</b> — approved appointment routes to the doctor's department</li>
+        <li><b>RULE 002</b> — cancelled / rejected appointment blocks check-in</li>
+        <li><b>RULE 003</b> — no appointment offers the walk-in flow</li>
+        <li><b>RULE 007</b> — urgent clinical priority jumps the queue</li>
+        <li><b>RULE 008</b> — an existing active check-in returns the same token</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  var CSRF = {{ csrf_token|tojson }};
+  var stream = null;
+
+  function showMode(mode) {
+    ['face', 'qr', 'manual'].forEach(function (m) {
+      var btn = document.getElementById('btn' + m.charAt(0).toUpperCase() + m.slice(1));
+      var panel = document.getElementById(m + 'Panel');
+      if (btn) btn.classList.remove('active');
+      if (panel) panel.classList.remove('active');
+    });
+    var activeBtn = document.getElementById('btn' + mode.charAt(0).toUpperCase() + mode.slice(1));
+    var activePanel = document.getElementById(mode + 'Panel');
+    if (activeBtn) activeBtn.classList.add('active');
+    if (activePanel) activePanel.classList.add('active');
+    if (mode === 'face') startCam(); else stopCam();
+  }
+
+  function startCam() {
+    if (!navigator.mediaDevices) return;
+    navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' } })
+      .then(function (s) {
+        stream = s;
+        document.getElementById('video').srcObject = s;
+      })
+      .catch(function () {
+        setResult('Camera not available — use QR or manual check-in.', true);
+      });
+  }
+
+  function stopCam() {
+    if (stream) {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      stream = null;
+    }
+  }
+
+  function setResult(msg, isError) {
+    var r = document.getElementById('result');
+    r.style.color = isError ? 'var(--danger)' : 'var(--text-muted)';
+    r.innerHTML = msg;
+  }
+
+  function captureFace() {
+    var v = document.getElementById('video');
+    var c = document.getElementById('canvas');
+    if (!v.srcObject) { setResult('Camera not available. Use QR or manual check-in.', true); return; }
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    var data = c.toDataURL('image/jpeg', 0.9);
+    setResult('Recognizing face and running the routing engine…', false);
+    fetch('/api/checkin/face', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: data })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      renderDecisionCard('decisionCard', d);
+      setResult(d.success ? 'Check-in complete.' : (d.message || 'Not recognized.'), !d.success);
+    }).catch(function () { setResult('Connection error. Please retry.', true); });
+  }
+
+  function qrCheckin() {
+    var tok = document.getElementById('qrInput').value.trim();
+    if (!tok) { setResult('Enter a QR token first.', true); return; }
+    setResult('Verifying QR token…', false);
+    fetch('/api/qr/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: tok })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.success && !d.valid) {
+        renderDecisionCard('decisionCard', { success: false, decision: { decision_reason: d.reason || d.message || 'Invalid QR token.' } });
+        setResult(d.reason || d.message || 'Invalid QR token.', true);
+        return;
+      }
+      checkinByAttrs(d.patient_id, 'qr', d.appointment_id);
+    });
+  }
+
+  function manualCheckin() {
+    var q = document.getElementById('manualInput').value.trim();
+    if (!q) { setResult('Enter a patient ID or phone.', true); return; }
+    fetch('/api/checkin/search?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.results || !d.results.length) { setResult('Patient not found.', true); return; }
+      checkinByAttrs(d.results[0].patient_id, 'manual', null);
+    }).catch(function () { setResult('Lookup failed. Please retry.', true); });
+  }
+
+  function checkinByAttrs(patientId, method, appointmentId) {
+    setResult('Checking in and evaluating routing rules…', false);
+    fetch('/api/checkin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        patient_id: patientId,
+        method: method,
+        csrf_token: CSRF,
+        appointment_id: appointmentId || null
+      })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      renderDecisionCard('decisionCard', d);
+      if (d.success && d.token) {
+        setResult('Checked in to ' + (d.department || 'department') + ' — token ' + (d.token.token_code || '') + '.', false);
+      } else {
+        setResult(d.message || 'Check-in failed.', true);
+      }
+    }).catch(function () { setResult('Connection error. Please retry.', true); });
+  }
+
+  startCam();
+</script>
+{% endblock %}

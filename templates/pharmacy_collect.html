@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% set nav_role = 'pharmacist' %}
+{% block title %}Patient Collection{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pharmacy.css') }}">
+<script src="{{ url_for('static', filename='js/pharmacy.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="ph-head">
+  <div>
+    <div class="ph-eyebrow">Pharmacy</div>
+    <h1>Patient medicine collection</h1>
+    <p>Identify the patient, verify a second identifier, then hand over the medicines.</p>
+  </div>
+</div>
+
+<div class="ph-verify">
+  <div class="ph-panel">
+    <div class="ph-panel-head"><h3><i class="fas fa-id-card"></i> 1 · Identify patient</h3></div>
+    <div class="ph-panel-body">
+      <div class="ph-id-grid">
+        <div>
+          <div class="rx-field" style="margin-bottom:8px;"><span>Patient ID, phone or QR token</span>
+            <input id="phIdValue" placeholder="e.g. 6 or 9000000001"></div>
+          <div class="ph-fields">
+            <label>Method
+              <select id="phIdMethod">
+                <option value="id">Patient ID / phone</option>
+                <option value="qr">QR token</option>
+              </select>
+            </label>
+            <label>&nbsp; <button class="ph-btn blue" type="button" onclick="identifyPatient()">Find patient</button></label>
+          </div>
+        </div>
+        <div>
+          <div class="rx-field"><span>Or use face recognition</span></div>
+          <video id="phCam" class="ph-cam" autoplay playsinline muted></video>
+          <div class="rx-row-actions">
+            <button class="ph-btn ghost" type="button" onclick="startPharmacyCam()">Start camera</button>
+            <button class="ph-btn gold" type="button" onclick="scanPharmacyFace()">Scan face</button>
+          </div>
+        </div>
+      </div>
+      <div id="phIdMsg" class="ph-status-banner" style="display:none; margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <div class="ph-panel" style="margin-top:14px;">
+    <div class="ph-panel-head"><h3><i class="fas fa-shield-halved"></i> 2 · Verify identity</h3></div>
+    <div class="ph-panel-body">
+      <div id="phPatientBox" style="display:none;">
+        <div class="rx-patient-grid" style="margin-bottom:10px;">
+          <div><span>Patient</span><b id="phPatientName">—</b></div>
+          <div><span>Patient ID</span><b id="phPatientId">—</b></div>
+        </div>
+        <div class="ph-fields">
+          <label>Phone last 4 digits <input id="phVerifyValue" inputmode="numeric" placeholder="0001"></label>
+          <label>&nbsp; <button class="ph-btn gold" type="button" onclick="verifyPatient()">Verify</button></label>
+        </div>
+      </div>
+      <div id="phVerifyMsg" class="ph-status-banner" style="display:none;"></div>
+      <p class="rx-muted" style="margin-top:10px;">A face match alone never releases medicine. The second identifier is required.</p>
+    </div>
+  </div>
+
+  <div class="ph-panel" style="margin-top:14px;">
+    <div class="ph-panel-head"><h3><i class="fas fa-prescription"></i> 3 · Active prescriptions</h3></div>
+    <div class="ph-panel-body" id="phRxList">
+      <div class="ph-empty"><i class="fas fa-lock"></i> Identify and verify a patient to see their prescriptions.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

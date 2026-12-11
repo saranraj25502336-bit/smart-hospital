@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% set nav_role = 'admin' %}
+{% block title %}Pharmacy Users{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pharmacy.css') }}">
+<script src="{{ url_for('static', filename='js/pharmacy.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="ph-head">
+  <div>
+    <div class="ph-eyebrow">Administrator</div>
+    <h1>Pharmacy users</h1>
+    <p>Create pharmacist accounts and control who can dispense medicines.</p>
+  </div>
+  <a href="/pharmacy" class="btn-outline-royal"><i class="fas fa-prescription-bottle-medical"></i> Open pharmacy</a>
+</div>
+
+<div id="adminPhMsg" class="ph-status-banner" style="display:none;"></div>
+
+<div class="ph-grid">
+  <div class="ph-panel">
+    <div class="ph-panel-head"><h3><i class="fas fa-user-plus"></i> Add pharmacist</h3></div>
+    <div class="ph-panel-body">
+      <form id="pharmacistForm">
+        <div class="ph-fields">
+          <label>Full name <input name="name" required placeholder="e.g. Riya Menon"></label>
+          <label>Email <input name="email" type="email" required placeholder="riya@medicare.ai"></label>
+          <label>Temporary password <input name="password" type="password" minlength="6" required placeholder="At least 6 characters"></label>
+          <label>&nbsp; <button class="ph-btn gold" type="submit"><i class="fas fa-plus"></i> Create account</button></label>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="ph-panel">
+    <div class="ph-panel-head"><h3><i class="fas fa-users"></i> Accounts</h3></div>
+    <div class="ph-panel-body">
+      {% if pharmacists %}
+      <table class="ph-table">
+        <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Created</th><th></th></tr></thead>
+        <tbody>
+          {% for p in pharmacists %}
+          <tr>
+            <td>{{ p.name }}</td>
+            <td>{{ p.email }}</td>
+            <td>{% if p.is_active %}<span class="ph-pill done">Active</span>{% else %}<span class="ph-pill cancelled">Disabled</span>{% endif %}</td>
+            <td>{{ p.created_at }}</td>
+            <td>
+              {% if p.is_active %}
+              <button class="ph-btn danger" type="button" onclick="togglePharmacist({{ p.pharmacist_id }}, false)">Disable</button>
+              {% else %}
+              <button class="ph-btn ghost" type="button" onclick="togglePharmacist({{ p.pharmacist_id }}, true)">Enable</button>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="ph-empty"><i class="fas fa-user-nurse"></i> No pharmacist accounts yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

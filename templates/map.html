@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital Map | MediCare AI</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/minimap.css') }}">
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #eef2f8;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            color: #0f172a;
+        }
+        .map-page { max-width: 1180px; margin: 0 auto; }
+        .map-page-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .map-page-head h1 { margin: 0; font-size: 1.4rem; display: flex; align-items: center; gap: 10px; }
+        .map-page-head h1 i { color: #1a73e8; }
+        .map-page-head p { margin: 4px 0 0; color: #64748b; font-size: 0.85rem; }
+        .map-dept-select {
+            border: 1px solid #d8e0ea;
+            border-radius: 12px;
+            padding: 10px 12px;
+            background: #fff;
+            font: inherit;
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: #1e293b;
+            min-width: 240px;
+        }
+        .map-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            color: #1e293b;
+            font-weight: 800;
+            margin-bottom: 12px;
+        }
+        .map-brand span.badge {
+            font-size: 0.62rem;
+            letter-spacing: 0.7px;
+            text-transform: uppercase;
+            background: #e8f0fe;
+            color: #1a56db;
+            padding: 3px 8px;
+            border-radius: 999px;
+        }
+    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+</head>
+<body>
+<div class="map-page">
+    <a class="map-brand" href="/">
+        <i class="fas fa-hospital"></i> MediCare AI <span class="badge">Hospital map</span>
+    </a>
+    <div class="map-page-head">
+        <div>
+            <h1><i class="fas fa-map-location-dot"></i> Find your way</h1>
+            <p>Pick a department and follow the blue route from the entrance to the doctor's room.</p>
+        </div>
+        <form method="get" action="/map">
+            <select class="map-dept-select" name="dept" onchange="this.form.submit()" aria-label="Choose department">
+                {% for d in departments %}
+                <option value="{{ d.department_id }}" {% if d.department_id == selected_dept %}selected{% endif %}>
+                    {{ d.name }}{% if d.doctor_name %} — {{ d.doctor_name }}{% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+    {% include '_minimap.html' %}
+</div>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/minimap.js') }}"></script>
+<script src="{{ url_for('static', filename='js/map3d-embed.js') }}"></script>
+</body>
+</html>

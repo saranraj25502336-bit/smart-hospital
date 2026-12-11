@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% set nav_role = 'admin' %}
+
+{% block title %}Departments &amp; Rules{% endblock %}
+
+{% block head_extra %}
+<style>
+  .admin-form-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .admin-form-row input, .admin-form-row select {
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid #cbd5e1;
+    font-size: 0.83rem;
+    font-family: inherit;
+  }
+  .dept-input {
+    width: 100%;
+    padding: 7px 9px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    font-size: 0.82rem;
+    font-family: inherit;
+  }
+  .switch-label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+  #msg {
+    position: fixed; top: 88px; right: 20px; z-index: 2000;
+    background: var(--success); color: #fff; padding: 11px 18px;
+    border-radius: var(--radius-md); display: none; font-weight: 700; font-size: 0.85rem;
+    box-shadow: var(--shadow-lg);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="msg"></div>
+
+<div class="portal-page-head">
+  <div>
+    <div class="portal-eyebrow">Admin Portal</div>
+    <h1><i class="fas fa-building"></i> Departments &amp; Routing Rules</h1>
+    <p>Configure departments, doctor assignments and the rule engine that routes every check-in.</p>
+  </div>
+  <div class="portal-actions">
+    <a href="/admin/analytics" class="btn-outline-royal"><i class="fas fa-chart-line"></i> Analytics</a>
+    <a href="/admin/train" class="btn-royal"><i class="fas fa-brain"></i> AI Training</a>
+  </div>
+</div>
+
+<div class="portal-panel">
+  <div class="portal-panel-head"><h3><i class="fas fa-plus"></i> Add Department</h3></div>
+  <div class="admin-form-row">
+    <input id="nName" placeholder="Department name">
+    <input id="nHours" placeholder="Hours (09:00-18:00)" value="09:00-18:00">
+    <input id="nCap" type="number" placeholder="Capacity/day" value="50" style="width:130px;">
+    <input id="nDesc" placeholder="Description" style="flex:1; min-width:200px;">
+    <button class="btn-gold" onclick="addDept()"><i class="fas fa-plus"></i> Add</button>
+  </div>
+</div>
+
+<div class="portal-panel">
+  <div class="portal-panel-head">
+    <h3><i class="fas fa-hospital"></i> Departments</h3>
+    <span class="meta">{{ departments|length }} configured</span>
+  </div>
+  <div class="table-scroll">
+    <table class="table-pro">
+      <thead>
+        <tr><th>ID</th><th>Name</th><th>Hours</th><th>Capacity</th><th>Serving doctor (one only)</th><th>Active</th><th>Save</th></tr>
+      </thead>
+      <tbody>
+        {% for d in departments %}
+        <tr data-id="{{ d.department_id }}">
+          <td class="mono">{{ d.department_id }}</td>
+          <td><input class="dept-input" id="name{{ d.department_id }}" value="{{ d.name }}"></td>
+          <td><input class="dept-input" id="hrs{{ d.department_id }}" value="{{ d.operating_hours }}"></td>
+          <td><input class="dept-input" id="cap{{ d.department_id }}" type="number" value="{{ d.capacity_per_day }}"></td>
+          <td>
+            {% if d.doctor_image %}
+            <img class="doctor-photo doctor-photo-sm" style="margin-bottom: 6px;"
+                 src="{{ url_for('static', filename='uploads/' ~ d.doctor_image) }}" alt="{{ d.doctor_name }}">
+            {% endif %}
+            <select class="dept-input" onchange="assignDoctor({{ d.department_id }}, this.value)">
+              <option value="">— no doctor —</option>
+              {% for doc in doctors %}
+              <option value="{{ doc.doctor_id }}" {{ 'selected' if d.doctor_id == doc.doctor_id else '' }}>
+                {{ doc.name }} — {{ doc.specialization }}
+              </option>
+              {% endfor %}
+            </select>
+            <div class="text-muted" style="font-size:.7rem; margin-top:4px;">
+              {% if d.doctor_name %}All tokens here route to {{ d.doctor_name }}{% else %}Unassigned — walk-ins route to General Medicine{% endif %}
+            </div>
+          </td>
+          <td><label class="switch-label"><input id="act{{ d.department_id }}" type="checkbox" {{ 'checked' if d.is_active else '' }}> Active</label></td>
+          <td><button class="btn-royal" onclick="saveDept({{ d.department_id }})"><i class="fas fa-save"></i> Save</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="portal-panel">
+  <div class="portal-panel-head">
+    <h3><i class="fas fa-diagram-project"></i> Routing Rules (enable / disable)</h3>
+    <span class="meta">{{ rules|length }} rules</span>
+  </div>
+  <div class="table-scroll">
+    <table class="table-pro">
+      <thead><tr><th>Code</th><th>Name</th><th>Priority</th><th>Enabled</th></tr></thead>
+      <tbody>
+        {% for r in rules %}
+        <tr>
+          <td><span class="rule-chip" style="color:var(--primary); background:rgba(201,162,39,.14); border-color:rgba(201,162,39,.5);">{{ r.rule_code }}</span></td>
+          <td>{{ r.name }}</td>
+          <td>{{ r.priority }}</td>
+          <td>
+            <label class="switch-label">
+              <input type="checkbox" id="rule{{ r.rule_id }}" {{ 'checked' if r.is_active else '' }}
+                     onchange="toggleRule({{ r.rule_id }}, this.checked)"> Active
+            </label>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  var CSRF = {{ csrf_token|tojson }};
+
+  function flash(message, isError) {
+    var f = document.getElementById('msg');
+    f.textContent = message;
+    f.style.background = isError ? 'var(--danger)' : 'var(--success)';
+    f.style.display = 'block';
+    setTimeout(function () { f.style.display = 'none'; }, 2600);
+  }
+
+  function post(url, body, cb) {
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ csrf_token: CSRF }, body))
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success) { flash('Saved'); } else { flash(d.message || 'Failed', true); }
+      if (cb) cb(d);
+    }).catch(function () { flash('Connection error', true); });
+  }
+
+  function addDept() {
+    post('/api/admin/departments', {
+      name: document.getElementById('nName').value,
+      operating_hours: document.getElementById('nHours').value,
+      capacity_per_day: document.getElementById('nCap').value,
+      description: document.getElementById('nDesc').value
+    }, function () { setTimeout(function () { location.reload(); }, 700); });
+  }
+
+  function saveDept(id) {
+    post('/api/admin/departments/' + id + '/update', {
+      name: document.getElementById('name' + id).value,
+      operating_hours: document.getElementById('hrs' + id).value,
+      capacity_per_day: document.getElementById('cap' + id).value,
+      description: '',
+      is_active: document.getElementById('act' + id).checked ? 1 : 0
+    });
+  }
+
+  function assignDoctor(deptId, doctorId) {
+    post('/api/admin/departments/' + deptId + '/doctors', {
+      doctor_id: doctorId || null
+    }, function (d) {
+      if (d.success) { setTimeout(function () { location.reload(); }, 700); }
+    });
+  }
+
+  function toggleRule(ruleId, active) {
+    post('/api/admin/rules', { rule_id: ruleId, is_active: active ? 1 : 0 });
+  }
+</script>
+{% endblock %}

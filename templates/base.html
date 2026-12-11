@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{% block title %}MediCare AI{% endblock %} | MediCare AI Hospital</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
+    {% block head_extra %}{% endblock %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+</head>
+<body class="portal-body">
+{% set role = nav_role if nav_role is defined else ('pharmacist' if session.get('pharmacist_id') else 'admin' if session.get('admin_logged_in') else 'doctor' if session.get('doctor_id') else 'patient') %}
+{% set path = request.path %}
+<nav class="navbar portal-navbar">
+    <a href="{% if role == 'admin' %}/admin/analytics{% elif role == 'pharmacist' %}/pharmacy{% elif role == 'patient' %}/dashboard{% elif session.get('doctor_id') %}/doctor{% else %}/reception{% endif %}" class="navbar-brand">
+        <div class="brand-icon"><i class="fas fa-hospital"></i></div>
+        <span>MediCare AI</span>
+        <span class="nav-role-tag">{{ role|capitalize }} Portal</span>
+    </a>
+    <button type="button" class="nav-toggle" onclick="document.body.classList.toggle('nav-open')" aria-label="Toggle menu">
+        <i class="fas fa-bars"></i>
+    </button>
+    <ul class="navbar-nav">
+        {% if role == 'patient' %}
+        <li><a href="/dashboard" class="{{ 'active' if path == '/dashboard' else '' }}"><i class="fas fa-home"></i> Dashboard</a></li>
+        <li><a href="/appointments" class="{{ 'active' if path == '/appointments' else '' }}"><i class="fas fa-calendar-check"></i> Appointments</a></li>
+        <li><a href="/my-queue" class="{{ 'active' if path in ('/my-queue',) else '' }}"><i class="fas fa-ticket-alt"></i> Live Queue</a></li>
+        {% elif role == 'admin' %}
+        <li><a href="/admin/analytics" class="{{ 'active' if path == '/admin/analytics' else '' }}"><i class="fas fa-chart-line"></i> Analytics</a></li>
+        <li><a href="/admin/patients" class="{{ 'active' if path == '/admin/patients' else '' }}"><i class="fas fa-users"></i> Patients</a></li>
+        <li><a href="/admin/departments" class="{{ 'active' if path == '/admin/departments' else '' }}"><i class="fas fa-building"></i> Departments</a></li>
+        <li><a href="/admin/train" class="{{ 'active' if path == '/admin/train' else '' }}"><i class="fas fa-brain"></i> AI Training</a></li>
+        <li><a href="/pharmacy" class="{{ 'active' if path.startswith('/pharmacy') else '' }}"><i class="fas fa-prescription-bottle-medical"></i> Pharmacy</a></li>
+        <li><a href="/admin/pharmacists" class="{{ 'active' if path == '/admin/pharmacists' else '' }}"><i class="fas fa-user-nurse"></i> Pharmacists</a></li>
+        <li><a href="/calls" class="{{ 'active' if path == '/calls' else '' }}"><i class="fas fa-phone"></i> Call Log</a></li>
+        <li><a href="/simulation" class="{{ 'active' if path == '/simulation' else '' }}"><i class="fas fa-cube"></i> Simulation</a></li>
+        <li><a href="/" class=""><i class="fas fa-globe"></i> Public Site</a></li>
+        {% elif role == 'pharmacist' %}
+        <li><a href="/pharmacy" class="{{ 'active' if path == '/pharmacy' else '' }}"><i class="fas fa-chart-pie"></i> Overview</a></li>
+        <li><a href="/pharmacy/prescriptions" class="{{ 'active' if path == '/pharmacy/prescriptions' else '' }}"><i class="fas fa-clipboard-list"></i> Prescriptions</a></li>
+        <li><a href="/pharmacy/collect" class="{{ 'active' if path == '/pharmacy/collect' else '' }}"><i class="fas fa-hand-holding-medical"></i> Patient Collection</a></li>
+        <li><a href="/pharmacy/inventory" class="{{ 'active' if path == '/pharmacy/inventory' else '' }}"><i class="fas fa-boxes-stacked"></i> Inventory</a></li>
+        <li><a href="/pharmacy/history" class="{{ 'active' if path == '/pharmacy/history' else '' }}"><i class="fas fa-clock-rotate-left"></i> Dispensing History</a></li>
+        <li><a href="/pharmacy/reports" class="{{ 'active' if path == '/pharmacy/reports' else '' }}"><i class="fas fa-chart-line"></i> Reports</a></li>
+        {% else %}
+        <li><a href="/reception" class="{{ 'active' if path == '/reception' else '' }}"><i class="fas fa-desktop"></i> Reception</a></li>
+        <li><a href="/department" class="{{ 'active' if path.startswith('/department') else '' }}"><i class="fas fa-building"></i> Queues</a></li>
+        <li><a href="/checkin" class="{{ 'active' if path == '/checkin' else '' }}"><i class="fas fa-qrcode"></i> Check-In</a></li>
+        <li><a href="/find-patient" class="{{ 'active' if path == '/find-patient' else '' }}"><i class="fas fa-search"></i> Find Patient</a></li>
+        {% if session.get('doctor_id') %}
+        <li><a href="/doctor" class="{{ 'active' if path == '/doctor' else '' }}"><i class="fas fa-user-md"></i> My Console</a></li>
+        <li><a href="/calls" class="{{ 'active' if path == '/calls' else '' }}"><i class="fas fa-phone"></i> Call Log</a></li>
+        {% endif %}
+        {% endif %}
+        <li>
+            <div class="user-badge">
+                <div class="avatar">
+                    {% if role == 'admin' %}<i class="fas fa-user-shield"></i>
+                    {% elif role == 'pharmacist' %}<i class="fas fa-prescription-bottle-medical"></i>
+                    {% elif role == 'doctor' %}<i class="fas fa-user-md"></i>
+                    {% else %}{{ (session.get('patient_name') or 'P')[0] }}{% endif %}
+                </div>
+                <span class="user-name">
+                    {% if role == 'admin' %}{{ session.get('admin_username') or 'Administrator' }}
+                    {% elif role == 'pharmacist' %}{{ session.get('pharmacist_name') or 'Pharmacist' }}
+                    {% elif role == 'doctor' %}{{ session.get('doctor_name') or 'Doctor' }}
+                    {% else %}{{ session.get('patient_name') or 'Patient' }}{% endif %}
+                </span>
+            </div>
+        </li>
+        <li>
+            <a class="nav-logout" href="{% if role == 'admin' %}/admin-logout{% elif role == 'pharmacist' %}/pharmacy-logout{% elif role == 'patient' %}/logout{% else %}/doctor-logout{% endif %}">
+                <i class="fas fa-sign-out-alt"></i> Logout
+            </a>
+        </li>
+    </ul>
+</nav>
+
+<main class="portal-main">
+    <div class="{% block container_class %}portal-container{% endblock %}">
+        {% block content %}{% endblock %}
+    </div>
+</main>
+
+<div class="toast-container" id="toastContainer"></div>
+{% block scripts %}{% endblock %}
+</body>
+</html>

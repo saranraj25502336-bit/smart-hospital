@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interactive 3D Hospital</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}html,body{height:100%;overflow:hidden;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;background:#87bfe8;color:#12202e}
+#app{position:fixed;inset:0}canvas{display:block}
+.glass{background:rgba(255,255,255,.86);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.7);box-shadow:0 10px 35px rgba(20,50,80,.20);border-radius:18px}
+#topbar{position:absolute;top:14px;left:16px;right:16px;display:flex;justify-content:flex-end;align-items:flex-start;pointer-events:none;z-index:10}
+#title{pointer-events:auto;padding:12px 18px 12px 14px;display:flex;gap:12px;align-items:center;max-width:520px}
+.logo{width:48px;height:48px;border-radius:14px;background:#e8362d;color:#fff;display:grid;place-items:center;font-size:30px;font-weight:900;box-shadow:inset 0 -6px 0 rgba(0,0,0,.12)}
+#title h1{font-size:19px;letter-spacing:.2px} #title p{font-size:12px;color:#5b7185;margin-top:2px}
+#actions{pointer-events:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:9px 13px;background:rgba(255,255,255,.9);color:#17324a;font-weight:700;font-size:13px;box-shadow:0 4px 14px rgba(20,50,80,.14);transition:.18s}
+button:hover{transform:translateY(-1px);background:#fff}button.active{background:#0e8f83;color:#fff}
+#sidebar{position:absolute;left:16px;top:96px;width:252px;max-height:calc(100vh - 190px);overflow:auto;padding:12px;z-index:9}
+#sidebar h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:#698093;margin:4px 4px 10px}
+.dept{display:flex;gap:11px;align-items:center;width:100%;text-align:left;padding:10px;margin:0 0 8px;background:rgba(255,255,255,.72);box-shadow:none;border:1px solid rgba(30,80,110,.08)}
+.dept:hover{background:#fff}.dept.sel{outline:2px solid var(--c);background:#fff}
+.dot{width:38px;height:38px;border-radius:12px;background:var(--c);color:#fff;display:grid;place-items:center;font-weight:900;font-size:12px;flex:0 0 auto}
+.dept b{font-size:14px;display:block}.dept span{font-size:11px;color:#6b8093;font-weight:500}
+#info{position:absolute;right:16px;top:96px;width:320px;padding:18px;z-index:10;transform:translateX(20px);opacity:0;pointer-events:none;transition:.25s;max-height:calc(100vh - 190px);overflow:auto}
+#info.show{transform:none;opacity:1;pointer-events:auto}
+#info .tag{display:inline-block;padding:5px 9px;border-radius:999px;color:#fff;font-size:11px;font-weight:800;letter-spacing:.6px}
+#info h2{font-size:23px;margin:10px 0 6px}#info p{font-size:13px;line-height:1.55;color:#435b6e}
+#info h4{margin:14px 0 7px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#71879a}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{background:#edf4f7;border-radius:999px;padding:6px 9px;font-size:12px;font-weight:650}
+#closeInfo{position:absolute;top:10px;right:10px;width:32px;height:32px;padding:0;border-radius:50%}
+#views{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;display:flex;gap:7px;padding:9px;z-index:9;max-width:94vw;overflow-x:auto}
+#hint{position:absolute;left:16px;bottom:16px;padding:9px 12px;font-size:12px;color:#526b7f;z-index:8}
+#tooltip{position:absolute;padding:6px 10px;border-radius:9px;background:rgba(10,30,45,.88);color:#fff;font-size:12px;font-weight:700;pointer-events:none;z-index:20;display:none}
+#legend{position:absolute;right:16px;bottom:16px;padding:10px 12px;font-size:12px;z-index:8;color:#40596c}
+#legend b{display:block;margin-bottom:5px;color:#20394e}
+#walkHud{position:absolute;left:50%;transform:translateX(-50%);bottom:76px;padding:9px 16px;font-size:12.5px;color:#33475e;z-index:15;display:none;text-align:center;max-width:92vw}
+body.walking #walkHud{display:block}
+#crosshair{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 0 0 2px rgba(10,30,45,.35);z-index:15;display:none;pointer-events:none}
+body.walking #crosshair{display:block}
+body.walking #sidebar,body.walking #hint,body.walking #legend{display:none}
+#joy{position:absolute;left:18px;bottom:96px;width:104px;height:104px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.65);z-index:16;display:none;touch-action:none}
+#joyKnob{position:absolute;left:32px;top:32px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 4px 12px rgba(10,30,45,.3);pointer-events:none}
+@media(pointer:coarse){body.walking #joy{display:block}body.walking #views{display:none}}
+#loader{position:fixed;inset:0;background:linear-gradient(160deg,#dff3ff,#ffffff);z-index:50;display:grid;place-items:center;transition:.6s}
+#loader .card{text-align:center}.pulse{width:74px;height:74px;margin:auto;border-radius:22px;background:#e8362d;color:white;display:grid;place-items:center;font-size:44px;font-weight:900;animation:p 1s infinite alternate}
+@keyframes p{to{transform:scale(1.08)}}
+@media(max-width:900px){#sidebar{top:auto;bottom:86px;left:10px;right:10px;width:auto;height:84px;overflow-x:auto;overflow-y:hidden;padding:9px}#sidebar h2{display:none}#deptList{display:flex}.dept{width:185px;height:64px;flex:0 0 auto;margin:0 7px 0 0}#info{top:86px;right:10px;left:auto;width:min(92vw,400px);max-height:48vh}#hint,#legend{display:none}#title p{display:none}#title h1{font-size:15px}.logo{width:38px;height:38px}#views{bottom:10px}}
+@media(max-width:600px){#topbar{left:8px;right:8px;top:8px}#actions{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:2px}#actions button{flex:0 0 auto;padding:8px 11px;font-size:12px;min-height:38px}#sidebar{bottom:104px;height:72px}#info{top:64px;right:8px;width:min(94vw,400px);max-height:52vh}#views{bottom:8px;padding:6px}#walkHud{bottom:64px;font-size:11.5px}}
+@media(max-width:380px){#actions button{padding:7px 9px;font-size:11px}.dept{width:160px;margin:0 6px 0 0}}
+</style></head>
+<body>
+<div id="loader"><div class="card"><div class="pulse">+</div><h2 style="margin-top:16px">Building Hospital…</h2><p style="color:#678">Wards, doctors, ambulances &amp; gardens loading</p></div></div>
+<div id="app"></div>
+<header id="topbar">
+ <div id="actions">
+  <button id="btnLive">← Live Simulation</button><button id="btnWalkView">🚶 Walk View</button><button id="btnTour">▶ Cinematic Tour</button><button id="btnOrbit">⟳ Auto-Orbit</button><button id="btnNight">🌙 Night</button><button id="btnLabels" class="active">🏷 Labels</button>
+ </div>
+</header>
+<aside id="sidebar" class="glass"><h2>Departments · Keys 1–9</h2><div id="deptList"></div></aside>
+<section id="info" class="glass"><button id="closeInfo">×</button><span class="tag" id="infoTag">DEPARTMENT</span><h2 id="infoName"></h2><p id="infoDesc"></p><h4 id="infoSub">In charge</h4><p id="infoMeta"></p><h4>Services</h4><div class="chips" id="infoChips"></div><br><button id="infoGo" style="background:#0e8f83;color:#fff;width:100%">🎥 Fly Camera Here</button></section>
+<div id="hint" class="glass">🖱 Drag orbit · Scroll zoom · Right-drag pan · <b>WASD</b> move · <b>V</b> walk view · Click anything</div>
+<div id="legend" class="glass"><b>On campus</b>👨‍⚕️ Doctors &nbsp;👩‍⚕️ Nurses<br>🧑‍🤝‍🧑 Patients &nbsp;🚑 Vehicles</div>
+<nav id="views" class="glass"></nav><div id="tooltip"></div>
+<div id="crosshair"></div>
+<div id="walkHud" class="glass">🚶 <b>Walk View</b> · <b>WASD</b> move · Mouse / drag to look · <b>Shift</b> run · <b>Esc</b> exit</div>
+<div id="joy"><div id="joyKnob"></div></div>
+
+<script type="importmap">{"imports":{"three":"/static/vendor/three160/three.module.js","three/addons/":"/static/vendor/three160/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+/* ---------- Data: 9 departments, all in ONE ground-floor building ----------
+   Bay centres run west→east along the building (front corridor at z=-10..-2,
+   departments behind it at z=-29..-10). pos = bay centre. */
+const DEPTS=[
+{id:'cardiology',name:'Cardiology',code:'♥',color:0xd6336c,css:'#d6336c',pos:[-42,-70],rot:0,bw:36,bd:28,doctor:'Dr. Arjun Mehta · Cardiologist',hours:'Mon–Sat · 09:00–18:00',desc:'ECG labs, echo suites and cardiac rehab. Watch the live heartbeat monitors beside the beds.',services:['ECG & Echo','Stress Test','Cardiac Rehab','Heart Check-ups']},
+{id:'neurology',name:'Neurology',code:'NEURO',color:0x7048c9,css:'#7048c9',pos:[0,-70],rot:0,bw:36,bd:28,doctor:'Dr. Elena Rossi · Neurologist',hours:'Mon–Sat · 09:00–17:00',desc:'Brain & nerve clinic with EEG monitors, reflex testing and dedicated neuro examination beds.',services:['EEG','Migraine Clinic','Neuropathy','Stroke Review']},
+{id:'orthopedics',name:'Orthopedics',code:'ORTHO',color:0xe8590c,css:'#e8590c',pos:[42,-70],rot:0,bw:36,bd:28,doctor:'Dr. James Okafor · Orthopedic Surgeon',hours:'Mon–Sat · 09:00–18:00',desc:'Bones, joints and sports injuries — fracture clinic, plaster room, crutches and bone X-ray reports.',services:['Fracture Clinic','Plaster & Casts','Joint Pain','Sports Injury']},
+{id:'pediatrics',name:'Pediatrics',code:'KID',color:0xff8a3d,css:'#ff8a3d',pos:[50,-36],rot:-Math.PI/2,bw:32,bd:28,doctor:'Dr. Priya Nair · Pediatrician',hours:'Every day · 08:00–22:00',desc:'Colourful child-friendly clinic bays with toy corner and family seating designed to keep little patients smiling.',services:['Child Consults','Vaccination','Growth Checks','Play Corner']},
+{id:'ophthalmology',name:'Ophthalmology',code:'EYE',color:0x1971c2,css:'#1971c2',pos:[50,0],rot:-Math.PI/2,bw:32,bd:28,doctor:'Dr. Kenji Sato · Ophthalmologist',hours:'Mon–Sat · 09:00–17:00',desc:'Eye clinic with Snellen chart wall, slit-lamp microscope, phoropter and vision-testing chairs.',services:['Vision Tests','Slit-Lamp Exam','Glaucoma','Cataract Review']},
+{id:'pharmacy',name:'Pharmacy',code:'Rx',color:0x2f9e44,css:'#2f9e44',pos:[42,30],rot:Math.PI,bw:36,bd:28,doctor:'Pharm. Laila Haddad · Chief Pharmacist',hours:'Open 24 hours',desc:'In-house dispensary off the central courtyard with stocked medicine shelves and a counselling counter.',services:['Dispensing','Counselling','Medicine Stores','Refills']},
+{id:'dermatology',name:'Dermatology',code:'DERM',color:0xe64980,css:'#e64980',pos:[-42,30],rot:Math.PI,bw:36,bd:28,doctor:'Dr. Ana Petrova · Dermatologist',hours:'Mon–Sat · 10:00–18:00',desc:'Skin, hair and nail clinic with dermoscopy imaging, treatment couch and laser therapy unit.',services:['Skin Checks','Dermoscopy','Laser Therapy','Acne & Eczema']},
+{id:'ent',name:'ENT Specialist',code:'ENT',color:0x0ca678,css:'#0ca678',pos:[-50,0],rot:Math.PI/2,bw:32,bd:28,doctor:'Dr. Sarah Chen · ENT Specialist',hours:'Mon–Sat · 09:00–17:00',desc:'Ear, nose and throat clinic with endoscope monitors, ENT examination chair and hearing-test booth.',services:['Ear & Sinus','Endoscopy','Hearing Tests','Throat Clinic']},
+{id:'general',name:'General Physician',code:'GP',color:0x1864ab,css:'#1864ab',pos:[-50,-36],rot:Math.PI/2,bw:32,bd:28,doctor:'Dr. Liam Carter · General Physician',hours:'Every day · 08:00–21:00',desc:'Family medicine and walk-in OPD — consultations, minor procedures and referrals to specialists in this same building.',services:['OPD Consults','Walk-ins','Minor Procedures','Referrals']}];
+
+const app=document.getElementById('app');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x8ec9ee); scene.fog=new THREE.Fog(0x9fd0f2,160,340);
+const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,800); camera.position.set(82,64,98);
+/* Lite mode for slow PCs: embedded panels and low-core machines render at
+   devicePixelRatio 1, without shadow maps, capped at ~30fps (see animate). */
+const EMBEDDED=window.parent!==window;
+const LITE=EMBEDDED||((navigator.hardwareConcurrency||8)<=4);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(LITE?1:Math.min(devicePixelRatio||1,1.75));
+renderer.shadowMap.enabled=!LITE; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.outputColorSpace=THREE.SRGBColorSpace; app.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement); controls.target.set(0,4,2); controls.enableDamping=true; controls.dampingFactor=.06; controls.maxPolarAngle=Math.PI*.495; controls.minDistance=6; controls.maxDistance=240; controls.autoRotateSpeed=.7;
+window.__hosp={camera,controls,scene,flyTo}; // test/debug hook (tour fns attached below)
+
+const hemi=new THREE.HemisphereLight(0xcfeaff,0x6fae6a,.95); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffffff,2.2); sun.position.set(70,105,55); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-120;sun.shadow.camera.right=120;sun.shadow.camera.top=110;sun.shadow.camera.bottom=-110;sun.shadow.camera.far=320;sun.shadow.bias=-.0004; scene.add(sun);
+const amb=new THREE.AmbientLight(0xffffff,.25); scene.add(amb);
+
+/* helpers */
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:o.r??.85,metalness:o.m??0,emissive:o.e??0x000000,emissiveIntensity:o.ei??1,transparent:o.t??false,opacity:o.o??1});
+function box(w,h,d,c,x=0,y=0,z=0,o={}){const ms=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),o.mat||M(c,o));ms.position.set(x,y,z);ms.castShadow=o.cast??true;ms.receiveShadow=true;if(o.ry)ms.rotation.y=o.ry;if(o.rx)ms.rotation.x=o.rx;if(o.rz)ms.rotation.z=o.rz;return ms;}
+function cyl(rt,rb,h,c,x=0,y=0,z=0,o={}){const ms=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,o.seg??20),o.mat||M(c,o));ms.position.set(x,y,z);ms.castShadow=o.cast??true;ms.receiveShadow=true;if(o.rx)ms.rotation.x=o.rx;if(o.rz)ms.rotation.z=o.rz;return ms;}
+function sph(r,c,x=0,y=0,z=0,o={}){const ms=new THREE.Mesh(new THREE.SphereGeometry(r,o.w??20,o.h??14),o.mat||M(c,o));ms.position.set(x,y,z);ms.castShadow=o.cast??true;if(o.sx||o.sy||o.sz)ms.scale.set(o.sx||1,o.sy||1,o.sz||1);return ms;}
+function plane(w,d,c,x,y,z,o={}){const ms=new THREE.Mesh(new THREE.PlaneGeometry(w,d),o.mat||M(c,o));ms.rotation.x=-Math.PI/2;if(o.ry)ms.rotation.z=o.ry;ms.position.set(x,y,z);ms.receiveShadow=true;return ms;}
+function canvasTex(w,h,draw){const cv=document.createElement('canvas');cv.width=w;cv.height=h;draw(cv.getContext('2d'),w,h);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
+function signTex(main,sub,bg){return canvasTex(1024,256,(g,w,h)=>{g.fillStyle=bg;g.beginPath();g.roundRect(0,0,w,h,28);g.fill();g.fillStyle='#fff';g.font='900 92px Arial';g.textAlign='center';g.fillText(main,w/2,sub?112:150);if(sub){g.font='600 54px Arial';g.fillStyle='rgba(255,255,255,.85)';g.fillText(sub,w/2,195);}});}
+function ecgTex(){return canvasTex(512,256,(g,w,h)=>{g.fillStyle='#06131f';g.fillRect(0,0,w,h);g.strokeStyle='rgba(0,255,170,.18)';for(let x=0;x<w;x+=32){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke();}for(let y=0;y<h;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}g.strokeStyle='#39ff9a';g.lineWidth=7;g.beginPath();let y=h/2;g.moveTo(0,y);for(let x=0;x<=w;x+=8){const p=x%128;let v=0;if(p>52&&p<62)v=-72;else if(p>62&&p<74)v=42;else if(p>18&&p<30)v=-14;g.lineTo(x,h/2+v);}g.stroke();g.fillStyle='#9dffd0';g.font='700 34px Arial';g.fillText('HR 72 bpm',24,46);});}
+function xrayTex(){return canvasTex(512,512,(g,w,h)=>{g.fillStyle='#0a1420';g.fillRect(0,0,w,h);g.strokeStyle='rgba(150,210,255,.8)';g.lineWidth=10;g.strokeRect(20,20,w-40,h-40);g.fillStyle='#bfe6ff';g.beginPath();g.ellipse(256,270,105,140,0,0,7);g.fill();g.fillStyle='#0a1420';g.beginPath();g.ellipse(222,280,38,88,-.2,0,7);g.ellipse(292,280,38,88,.2,0,7);g.fill();g.strokeStyle='#dff4ff';g.lineWidth=16;g.beginPath();g.moveTo(256,150);g.lineTo(256,410);g.stroke();g.fillStyle='#fff';g.font='700 34px Arial';g.fillText('CHEST X-RAY',30,58);});}
+function crossTex(){return canvasTex(256,256,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);g.fillStyle='#e23b3b';g.fillRect(102,28,52,200);g.fillRect(28,102,200,52);});}
+function padTex(){return canvasTex(512,512,(g,w,h)=>{g.fillStyle='#334155';g.beginPath();g.arc(256,256,250,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=12;g.beginPath();g.arc(256,256,225,0,7);g.stroke();g.fillStyle='#fff';g.font='900 230px Arial';g.textAlign='center';g.fillText('H',256,335);});}
+const rnd=(a,b)=>a+Math.random()*(b-a); const pick=a=>a[Math.floor(Math.random()*a.length)];
+const pickables=[], labels=[], walkers=[], animated=[], lampLights=[], lampGlobes=[];
+
+/* register selectable root */
+function makePickable(obj,info){obj.userData.info=info;obj.traverse?.(o=>o.userData.pickRoot=obj);pickables.push(obj);return obj;}
+function labelSprite(text,sub,color,x,y,z,scale=1){const tex=canvasTex(640,160,(g,w,h)=>{g.fillStyle=color;g.beginPath();g.roundRect(8,8,w-16,h-16,70);g.fill();g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=6;g.stroke();g.fillStyle='#fff';g.textAlign='center';g.font='900 58px Arial';g.fillText(text,w/2,sub?72:100);if(sub){g.font='600 36px Arial';g.fillStyle='rgba(255,255,255,.88)';g.fillText(sub,w/2,122);}});const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));s.scale.set(17*scale,4.25*scale,1);s.position.set(x,y,z);scene.add(s);labels.push(s);return s;}
+
+/* ---------- Ground, roads, gardens ---------- */
+const world=new THREE.Group(); scene.add(world);
+function buildGround(){
+ const grass=plane(230,190,0x67b85c,0,-.05,0); world.add(grass);
+ // subtle grass patches
+ for(let i=0;i<26;i++){const p=plane(rnd(4,11),rnd(3,8),pick([0x74c466,0x5da854,0x82cc72]),rnd(-105,105),-.02,rnd(-85,85));world.add(p);}
+ // perimeter road loop
+ const roadC=0x41474f;
+ world.add(plane(176,10,roadC,0,-.01,-88)); world.add(plane(176,10,roadC,0,-.01,62));
+ world.add(plane(10,160,roadC,-84,-.01,-13)); world.add(plane(10,160,roadC,84,-.01,-13));
+ world.add(plane(11,20,roadC,0,0,72)); // entrance spur
+ // dashed lane lines on loop
+ const dashC=0xf5f5e8;
+ for(let x=-80;x<=80;x+=8){world.add(plane(3.4,.45,dashC,x,.02,-88));world.add(plane(3.4,.45,dashC,x,.02,62));}
+ for(let z=-82;z<=56;z+=8){const a=plane(.45,3.4,dashC,-84,.02,z);const b=plane(.45,3.4,dashC,84,.02,z);world.add(a,b);}
+ // entrance drive markings H red cross on ground near gate via small boxes
+ // pedestrian plaza + corridors
+ world.add(plane(48,42,0xd8d3c4,0,.015,8));                 // central plaza
+ world.add(plane(150,9,0xd8d3c4,0,.015,-2));                // ER/Surgery ↔ ICU/Cardio corridor
+ world.add(plane(150,9,0xd8d3c4,0,.015,27));                // south corridor
+ world.add(plane(12,52,0xd8d3c4,0,.015,34));                // gate↔plaza axis (split around pharmacy)
+ world.add(plane(66,10,0xd8d3c4,0,.015,-23));                // main entrance patio
+ // parking lots SW + SE
+ [[-66,54],[66,54]].forEach(([x,z])=>{world.add(plane(30,17,0x9aa0a6,x,.02,z));for(let i=-12;i<=12;i+=6){world.add(plane(.35,4.5,0xffffff,x+i,.035,z-3));world.add(plane(.35,4.5,0xffffff,x+i,.035,z+3));}});
+ // helipad NW
+ const pad=new THREE.Mesh(new THREE.CircleGeometry(8,40),new THREE.MeshStandardMaterial({map:padTex(),roughness:.9}));pad.rotation.x=-Math.PI/2;pad.position.set(-71,.03,-20);pad.receiveShadow=true;world.add(pad);
+ world.add(cyl(1.1,1.4,1.2,0xffd23f,-78,.6,-28)); // pad light post base near
+}
+/* ---------- Furniture helpers ---------- */
+function makeBed(blanket=0x5aa7d6,small=false){
+ const g=new THREE.Group();const L=small?1.9:3.1,W=small?.95:1.35;
+ g.add(box(W,.45,L,0xf1f5f7,0,.55,0)); g.add(box(W+.06,.18,L+.06,0xffffff,0,.82,0));
+ g.add(box(W-.12,.16,L*.62,blanket,0,.98,L*.15)); g.add(box(W-.3,.16,.55,0xffffff,0,.97,-L/2+.38));
+ // headboard + legs
+ g.add(box(W,.95,.12,0x8b9aa8,0,.85,-L/2-.02)); [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>g.add(box(.1,.55,.1,0x64748b,sx*(W/2-.1),.27,sz*(L/2-.15))));
+ return g;}
+function makeChair(c=0x3a7bd5){const g=new THREE.Group();g.add(box(.62,.12,.6,c,0,.55,0));g.add(box(.62,.75,.12,c,0,1.02,-.26));[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([x,z])=>g.add(box(.08,.55,.08,0x555f6b,x*.24,.27,z*.22)));return g;}
+function makeDesk(c=0xe8e2d4,w=2.6){const g=new THREE.Group();g.add(box(w,.14,1,c,0,.95,0));g.add(box(w*.92,.8,.85,c,0,.48,0));return g;}
+function makeMonitor(texOrColor=0x123a4d,w=1.1,h=.68){const g=new THREE.Group();const scr=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:texOrColor&&texOrColor.isTexture?texOrColor:undefined,color:texOrColor&&texOrColor.isTexture?0xffffff:texOrColor,emissive:0xffffff,emissiveMap:texOrColor&&texOrColor.isTexture?texOrColor:null,emissiveIntensity:.75,roughness:.4}));scr.position.z=.03;g.add(box(w+.12,h+.12,.09,0x151a20,0,0,0));g.add(scr);g.add(box(.12,.5,.12,0x333c46,0,-h/2-.22,-.02));g.add(box(.5,.07,.34,0x333c46,0,-h/2-.48,0));return g;}
+function makeIVstand(){const g=new THREE.Group();g.add(cyl(.05,.05,2.2,0xb8c2cc,0,1.1,0));g.add(box(.62,.06,.1,0xb8c2cc,0,2.18,0));g.add(sph(.16,0xd9f2ff,.22,1.98,0,{t:true,o:.65}));g.add(box(.03,1.15,.03,0xd9f2ff,.22,1.35,0,{t:true,o:.55,cast:false}));for(let i=0;i<4;i++){const a=i*Math.PI/2+.4;g.add(box(.5,.05,.05,0x8a97a3,Math.sin(a)*.24,.05,Math.cos(a)*.24,{ry:-a}));}return g;}
+function shelfUnit(w=3){const g=new THREE.Group();g.add(box(.12,2.4,.55,0x9db2c2,-w/2,1.2,0));g.add(box(.12,2.4,.55,0x9db2c2,w/2,1.2,0));for(let s=0;s<4;s++){const y=.45+s*.55;g.add(box(w,.09,.55,0xbfd2df,0,y,0));for(let x=-w/2+.35;x<w/2-.2;x+=.42){if(Math.random()<.88)g.add(box(.26,rnd(.28,.44),.3,pick([0xff6b6b,0xffd93d,0x6bcbef,0x95e06c,0xff9f45,0xc39bff,0xffffff]),x,y+.24,0,{cast:false}));}}return g;}
+function plant(s=1){const g=new THREE.Group();g.add(cyl(.32*s,.24*s,.5*s,0xb56545,0,.25*s,0));for(let i=0;i<6;i++){const a=i/6*Math.PI*2;const leaf=sph(.3*s,0x3f9142,Math.sin(a)*.35*s,.75*s+rnd(0,.2),Math.cos(a)*.35*s,{sy:1.5});leaf.rotation.z=Math.sin(a)*.5;leaf.rotation.x=-Math.cos(a)*.5;g.add(leaf);}return g;}
+function tree(x,z,s=1){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);g.add(cyl(.22,.34,2.4,0x7a4a2b,0,1.2,0));g.add(sph(1.7,0x3e8e41,0,3.4,0));g.add(sph(1.25,0x4da653,-1.1,2.8,.3));g.add(sph(1.15,0x35793a,1.15,2.9,-.3));g.add(sph(1,0x5cb85e,.2,4.3,.5));for(let i=0;i<5;i++)g.add(sph(.13,pick([0xff8a8a,0xffd93d,0xff9f45]),rnd(-1.4,1.4),rnd(2.6,4.1),rnd(-1.2,1.2),{cast:false}));world.add(g);return g;}
+function lamp(x,z){const g=new THREE.Group();g.position.set(x,0,z);g.add(cyl(.07,.11,4.4,0x2f3b47,0,2.2,0));g.add(sph(.3,0xfff2c4,0,4.55,0,{e:0xffdf9a,ei:.7,t:true,o:.95}));const l=new THREE.PointLight(0xffd9a0,0,26,1.6);l.position.set(0,4.5,0);g.add(l);lampLights.push(l);lampGlobes.push(g.children[1]);world.add(g);return g;}
+function bench(x,z,ry=0){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;g.add(box(2.2,.12,.55,0x9a6a44,0,.55,0));g.add(box(2.2,.5,.1,0x9a6a44,0,.95,-.28));[-.9,.9].forEach(xx=>g.add(box(.12,.55,.5,0x44505c,xx,.27,0)));world.add(g);return g;}
+
+function buildGreenery(){
+ const spots=[[-72,18],[72,20],[-74,-58],[74,-58],[-40,-90],[30,-90],[66,-46],[70,-40],[72,34],[-18,58],[22,58],[-44,56],[48,56],[-80,14],[80,14],[-72,-44],[72,-20],[-16,52],[16,52]];
+ spots.forEach(([x,z])=>tree(x,z,rnd(.85,1.3)));
+ for(let i=0;i<70;i++){const x=rnd(-108,108),z=rnd(-95,85);if(Math.abs(x)<66&&z>-86&&z<46)continue;if(Math.abs(x)<84&&Math.abs(z-2)<64&&Math.random()<.6)continue;const b=sph(rnd(.4,.8),pick([0x4da653,0x3e8e41,0x66bb6a]),x,.4,z,{sy:.7});world.add(b);}
+ [[-14,16],[14,16],[-14,-8],[14,-8],[-8,34],[8,34],[-40,22],[40,22],[-16,-20],[16,-20]].forEach(([x,z])=>lamp(x,z));
+ [[-6,20,0],[6,20,0],[-8,2,Math.PI/2],[8,2,Math.PI/2],[-18,30,0],[18,30,0],[-20,-20,0],[20,-20,0]].forEach(([x,z,r])=>bench(x,z,r));
+ for(let i=0;i<90;i++){const x=rnd(-100,100),z=rnd(-92,82);if(Math.abs(x)<66&&z>-86&&z<46)continue;if(Math.abs(x)<80&&z>-52&&z<58&&Math.random()<.75)continue;world.add(sph(.09,pick([0xff6b81,0xffd93d,0xffffff,0xff9f45,0xc39bff]),x,.18,z,{cast:false}));}
+ // entrance gate arch
+ const gate=new THREE.Group();gate.position.set(0,0,74);
+ const sign=new THREE.Mesh(new THREE.BoxGeometry(15,2.4,.6),new THREE.MeshStandardMaterial({map:signTex('MEDICARE HOSPITAL','GENERAL · TRAUMA · TEACHING','#c62828'),roughness:.7}));sign.position.y=6.4;sign.castShadow=true;gate.add(sign);
+ [-7.2,7.2].forEach(x=>{gate.add(box(1,6.8,1,0xe8e2d4,x,3.4,0));gate.add(box(1.5,.5,1.5,0xc62828,x,7.1,0));});
+ gate.add(box(2,2,.3,0xffffff,0,8.6,0));gate.add(box(.65,1.45,.34,0xe23b3b,0,8.6,0));gate.add(box(1.45,.65,.34,0xe23b3b,0,8.6,0));
+ world.add(gate);
+}
+
+/* fountain at plaza */
+let fountainDrops;
+function buildFountain(){
+ const g=new THREE.Group();g.position.set(0,0,-18);
+ g.add(cyl(5.4,5.9,.9,0xb9c4ce,0,.45,0,{seg:36}));g.add(cyl(4.7,4.7,.18,0x7fd4f2,0,.88,0,{seg:36,t:true,o:.8}));
+ g.add(cyl(.5,.8,2.4,0xaebbc7,0,1.9,0));g.add(cyl(1.7,1.1,.45,0xaebbc7,0,3.15,0,{seg:28}));g.add(cyl(1.4,1.4,.12,0x7fd4f2,0,3.35,0,{seg:28,t:true,o:.85}));
+ g.add(sph(.38,0x7fd4f2,0,3.85,0,{t:true,o:.85}));
+ const N=110,pos=new Float32Array(N*3),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const pts=new THREE.Points(geo,new THREE.PointsMaterial({color:0xbfeaff,size:.22,transparent:true,opacity:.9}));g.add(pts);
+ fountainDrops={pts,pos,seeds:Array.from({length:N},()=>({a:rnd(0,Math.PI*2),r:rnd(1.2,3.4),p:rnd(0,1),s:rnd(.55,.95)}))};
+ world.add(g);
+}
+
+// building shell: open-front dollhouse pavilion facing +z (south)
+function pavilionShell(w,d,h,wallC,trimC){
+ const g=new THREE.Group();
+ g.add(box(w,.5,d,0xd7dde2,0,.25,0)); // plinth/floor
+ g.add(box(w,h,.5,wallC,0,h/2+.5,-d/2)); // back wall
+ g.add(box(.5,h,d,wallC,-w/2,h/2+.5,0)); g.add(box(.5,h,d,wallC,w/2,h/2+.5,0)); // sides
+ // windows on back wall interior (glowing panels)
+ for(let x=-w/2+3;x<w/2-1;x+=4.2){const win=box(2.4,2.2,.08,0x9fd8f5,x,h-1.4,-d/2+.29,{e:0x86c5e8,ei:.35,cast:false});g.add(win);}
+ // front columns + fascia + roof
+ [-w/2+.4,-w/6,w/6,w/2-.4].forEach(x=>g.add(box(.55,h,.55,trimC,x,h/2+.5,d/2-.2)));
+ g.add(box(w,.9,.7,trimC,0,h+.35,d/2-.1));
+ g.add(box(w+1.2,.45,d+1.2,trimC,0,h+.85,0));
+ g.add(box(w+1.6,.28,d+1.6,0x455465,0,h+1.18,0));
+ // glass strips front sides (see-through hints) partial
+ const gl=new THREE.Mesh(new THREE.PlaneGeometry(w*.22,h*.55),new THREE.MeshStandardMaterial({color:0xbfe6f7,transparent:true,opacity:.22,roughness:.15,metalness:.1,side:THREE.DoubleSide}));
+ gl.position.set(-w*.36,h*.45,d/2-.05);g.add(gl);const gl2=gl.clone();gl2.position.x=w*.36;g.add(gl2);
+ // ceiling light panels
+ for(let x=-w/3;x<=w/3+.1;x+=w/3)g.add(box(2.4,.1,1,0xffffff,x,h+.35,0,{e:0xfff6d8,ei:1.4,cast:false}));
+ return g;
+}
+function deptSign(parent,dept,w,y,z){
+ const s=new THREE.Mesh(new THREE.BoxGeometry(Math.min(w-3,17),2,.3),new THREE.MeshStandardMaterial({map:signTex(dept.name.toUpperCase(),dept.code==='Rx'?'OPEN 24 HOURS':dept.hours.toUpperCase(),dept.css),roughness:.65}));
+ s.position.set(0,y,z);s.castShadow=true;parent.add(s);
+ // red-cross style square left of sign for all depts use dept color square with white +
+ const sq=box(1.1,1.1,.36,0xffffff,-(Math.min(w-3,17)/2+.9),y,z);parent.add(sq);
+ parent.add(box(.28,.78,.4,dept.color,sq.position.x,y,z));parent.add(box(.78,.28,.4,dept.color,sq.position.x,y,z));
+}
+
+/* ---------- Main hospital (3 floors, open-front dollhouse) ---------- */
+let elevatorCab=null; const flags=[];
+function buildMainHospital(){
+ const g=new THREE.Group(); g.position.set(0,0,-36);
+ const W=66,D=18,FH=6;
+ g.add(box(W,.6,D,0xd7dde2,0,.3,0));
+ g.add(box(W,FH*3,.6,0xf2ede2,0,FH*1.5+.6,-D/2));
+ g.add(box(.6,FH*3,D,0xf2ede2,-W/2,FH*1.5+.6,0)); g.add(box(.6,FH*3,D,0xf2ede2,W/2,FH*1.5+.6,0));
+ [FH,FH*2].forEach(y=>g.add(box(W,.5,D,0xe9eef2,0,y+.35,0)));
+ g.add(box(W+1.4,1.1,D+1.4,0x24507a,0,FH*3+1.1,0));
+ g.add(box(W+2,.4,D+2,0x33475e,0,FH*3+1.85,0));
+ // front columns + glass balustrades on upper floors
+ for(let x=-W/2+1;x<=W/2-1;x+=5.5){g.add(box(.55,FH*3,.55,0x24507a,x,FH*1.5+.6,D/2-.2));}
+ [FH,FH*2].forEach(y=>{const gl=box(W-.8,1.15,.08,0x9fd4ee,0,y+1.35,D/2-.45,{t:true,o:.3,cast:false});g.add(gl);g.add(box(W-.8,.18,.14,0x24507a,0,y+1.98,D/2-.45));});
+ // windows on back wall each floor
+ for(let f=0;f<3;f++)for(let x=-W/2+4;x<W/2-3;x+=6){g.add(box(3,2.4,.1,0xa8dcf7,x,f*FH+3.4,-D/2+.36,{e:0x86c5e8,ei:.3,cast:false}));}
+ // rooftop sign + cross
+ const sign=new THREE.Mesh(new THREE.BoxGeometry(34,2.6,.35),new THREE.MeshStandardMaterial({map:signTex('MEDICARE GENERAL HOSPITAL','EMERGENCY · SURGERY · ICU · 24×7 CARE','#1d4e79'),roughness:.6}));
+ sign.position.set(0,FH*3+1.1,D/2+.75);g.add(sign);
+ const cr=new THREE.Group();cr.position.set(-26,FH*3+3.2,0);cr.add(box(1.1,3.6,.5,0xffffff,0,0,0));cr.add(box(3.6,1.1,.5,0xffffff,0,0,0));cr.add(box(.62,2.6,.56,0xe23b3b,0,0,0));cr.add(box(2.6,.62,.56,0xe23b3b,0,0,0));g.add(cr);
+ // antenna + water tank on roof
+ g.add(cyl(.08,.12,5,0x8a97a3,26,FH*3+4,-4));g.add(sph(.28,0xff4444,26,FH*3+6.6,-4,{e:0xff2222,ei:2}));
+ g.add(cyl(2.2,2.2,2.6,0xb9c6d2,-18,FH*3+3,3));g.add(cyl(2.4,2.4,.4,0x5b7185,-18,FH*3+4.5,3));
+ // entrance canopy + steps
+ g.add(box(18,.35,4,0xe23b3b,0,4.6,D/2+1.8));[-7.5,7.5].forEach(x=>g.add(cyl(.14,.14,4.6,0x8a97a3,x,2.3,D/2+3.4)));
+ g.add(box(14,.35,3,0xcbd5dd,0,.18,D/2+1.6));g.add(box(12,.35,2,0xd7dee6,0,.4,D/2+1.1));
+ const esign=new THREE.Mesh(new THREE.PlaneGeometry(11,1.5),new THREE.MeshStandardMaterial({map:signTex('MAIN ENTRANCE · EMERGENCY 24×7','','#c62828')}));esign.position.set(0,5.35,D/2+.4);g.add(esign);
+ // --- Ground floor: lobby / reception ---
+ const lobbyFloor=plane(W-2,D-2,0xe8f0f2,0,.62,0);g.add(lobbyFloor);
+ const desk=makeDesk(0x24507a,7);desk.position.set(0,.6,-3);g.add(desk);
+ const dtop=box(7.2,.18,1.3,0xf5f0e1,0,1.68,-3);g.add(dtop);
+ [-2,0,2].forEach(x=>{const m=makeMonitor(0x9fd8f5,.9,.55);m.position.set(x,2.15,-3.2);g.add(m);});
+ // waiting chairs rows
+ [-14,-9,9,14].forEach(x=>{for(let i=0;i<4;i++){const c=makeChair(pick([0x3a7bd5,0x0e9a8b,0xe23b3b]));c.position.set(x+(i%2)*.95,.6,2.5+Math.floor(i/2)*1.3);c.rotation.y=Math.PI;g.add(c);}});
+ [-24,24].forEach(x=>{const p=plant(1.2);p.position.set(x,.6,4);g.add(p);});
+ // information board + pharmacy window right lobby
+ const board=new THREE.Mesh(new THREE.PlaneGeometry(7,3.4),new THREE.MeshStandardMaterial({map:ecgTex()}));board.position.set(-18,3.2,-D/2+1);g.add(board);
+ // --- Ward floors ---
+ [FH,FH*2].forEach((fy,fi)=>{
+   const fl=plane(W-2,D-2,fi?0xdfe9e4:0xe9e4da,0,fy+.62,0);g.add(fl);
+   for(let x=-27;x<=-9;x+=6){const b=makeBed(pick([0x5aa7d6,0x7bc47f,0xffa26b]));b.position.set(x,fy+.6,-3.5);g.add(b);const iv=makeIVstand();iv.position.set(x+1.15,fy+.6,-4.2);g.add(iv);}
+   for(let x=10;x<=27;x+=5.6){const b=makeBed(pick([0xd66bb0,0x5aa7d6,0x8fd0c5]));b.position.set(x,fy+.6,2.5);b.rotation.y=Math.PI;g.add(b);}
+   const nurseStation=makeDesk(0x8fb8a8,5);nurseStation.position.set(0,fy+.6,-4.5);g.add(nurseStation);
+   const m=makeMonitor(ecgTex(),1.4,.9);m.position.set(0,fy+2.1,-4.8);g.add(m);
+   const p=plant();p.position.set(-30,fy+.6,5);g.add(p);const p2=plant();p2.position.set(30,fy+.6,-5);g.add(p2);
+ });
+ // stairs left interior (steps)
+ for(let i=0;i<10;i++)g.add(box(3,.32,1.05,0xaebbc7,-29.5,.8+i*.58,4.5-i*.95));
+ // glass elevator shaft right + moving cab
+ const shaft=box(3.4,FH*3,3.4,0xbfe6f7,W/2-3.2,FH*1.5+.6,3,{t:true,o:.25,cast:false});g.add(shaft);
+ elevatorCab=new THREE.Group();elevatorCab.add(box(2.8,3.4,2.8,0xe23b3b,0,0,0));elevatorCab.add(box(2.9,.4,2.9,0xffffff,0,1.85,0));elevatorCab.position.set(W/2-3.2,2.6,3);g.add(elevatorCab);
+ animated.push((t)=>{if(elevatorCab)elevatorCab.position.y=2.6+ (Math.sin(t*.25)*.5+.5)*(FH*2-1);});
+ world.add(g);
+ makePickable(g,{kind:'main',name:'Main Hospital',tag:'MAIN BUILDING',css:'#1d4e79',desc:'Three-storey main tower: lobby & reception on the ground floor, with general wards and nurse stations on floors 2 and 3, glass elevator and rooftop helipad sign.',meta:'Reception staffed 24×7 · Wards F2–F3',chips:['Reception','General Wards','Nurse Stations','Elevator'],pos:[0,-24],cam:[0,9,26]});
+ labelSprite('MAIN HOSPITAL','Reception · Wards · 24×7','#1d4e79',0,25,-36,1.15);
+}
+
+/* ---------- Department pavilions ---------- */
+function flagPole(x,z,color){const g=new THREE.Group();g.position.set(x,0,z);g.add(cyl(.07,.1,7,0xb8c2cc,0,3.5,0));const f=box(2,.95,.06,color,1.1,6.3,0);g.add(f);flags.push(f);world.add(g);}
+function buildDepartment(dept){
+ const [x,z]=dept.pos, W=dept.id==='pharmacy'?24:27, D=dept.id==='pharmacy'?14:16, H=6.8;
+ const g=new THREE.Group(); g.position.set(x,0,z);
+ const shell=pavilionShell(W,D,H,0xf4f0e6,dept.color); g.add(shell);
+ // interior floor tint
+ g.add(plane(W-1.2,D-1.2,new THREE.Color(dept.color).lerp(new THREE.Color(0xffffff),.8),0,.53,0));
+ deptSign(g,dept,W,H+.35,D/2+1.0);
+ // entrance steps + door mat
+ g.add(box(6,.3,2.4,0xcbd5dd,0,.15,D/2+1.1));g.add(box(4.6,.08,1.2,dept.color,0,.56,D/2+.7,{cast:false}));
+ const ep=makePerson; // hoisted factory (defined below) used in interiors fn
+ interiorFor(dept,g,W,D,H);
+ // exterior plants + bench
+ [-W/2+1.2,W/2-1.2].forEach(xx=>{const p=plant(1.1);p.position.set(xx,.1,D/2+1.6);g.add(p);});
+ world.add(g);
+ makePickable(g,{kind:'dept',dept});
+ labelSprite(dept.name,dept.code+' · '+dept.hours.split('·')[1]?.trim()||'',dept.css,x,H+5.2,z,.72);
+ flagPole(x-W/2-2.2,z+D/2+1.5,dept.color);
+ return g;
+}
+function wallPoster(parent,tex,w,h,x,y,z){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:tex,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:.55,roughness:.5}));p.position.set(x,y,z);parent.add(p);return p;}
+function interiorFor(dept,g,W,D,H){
+ const back=-D/2+.6, fl=.55;
+ if(dept.id==='emergency'){
+   [-8,0,8].forEach((x,i)=>{const b=makeBed(0xff8a5c);b.position.set(x,fl,back+2.6);g.add(b);const iv=makeIVstand();iv.position.set(x+1.3,fl,back+1.6);g.add(iv);const m=makeMonitor(ecgTex());m.position.set(x-1.5,fl+1.7,back+1.2);m.rotation.y=.25;g.add(m);});
+   // crash cart
+   const cart=new THREE.Group();cart.position.set(W/2-2.6,fl,-1);cart.add(box(1.4,1.5,1,0xe23b3b,0,.75,0));for(let i=0;i<3;i++)cart.add(box(1.25,.06,.06,0xffffff,0,.5+i*.42,.53));cart.add(box(1.3,.16,.9,0xffffff,0,1.58,0));g.add(cart);
+   // oxygen cylinders
+   [-W/2+1.2,-W/2+2.1].forEach(x=>{g.add(cyl(.32,.32,1.7,0x2f9e44,x,fl+.85,back+1));g.add(cyl(.12,.12,.35,0xb8c2cc,x,fl+1.85,back+1));});
+   // triage desk
+   const d=makeDesk(0xf3d9d7,4);d.position.set(-W/2+3.4,fl,3.5);g.add(d);
+   // red bay marking outside handled by canopy light
+   g.add(box(3.2,.18,1.1,0xe23b3b,0,H-.4,D/2-.4,{e:0xe23b3b,ei:1.2,cast:false}));
+ }
+ if(dept.id==='surgery'){
+   // operating table centre
+   const ot=new THREE.Group();ot.position.set(0,fl,-1);ot.add(box(1.5,.9,3.4,0x8a97a3,0,.45,0));ot.add(box(1.7,.28,3.6,0x22303e,0,1.05,0));ot.add(box(1.5,.22,2.2,0x2f9e7e,0,1.28,.35));g.add(ot);
+   // surgical light from ceiling
+   const arm=new THREE.Group();arm.position.set(0,H+.3,-1);arm.add(cyl(.12,.12,2.2,0x8a97a3,0,-1.1,0));arm.add(box(2.6,.18,.18,0x8a97a3,0,-2.1,0));const shade=cyl(.45,1.15,1,0xdfe7ee,1.2,-2.7,0);arm.add(shade);const bulb=cyl(.95,.95,.12,0xfff6c9,1.2,-3.15,0,{e:0xfff2b0,ei:2.4,cast:false});arm.add(bulb);const spot=new THREE.PointLight(0xfff3c0,18,12,1.4);spot.position.set(1.2,-3.2,0);arm.add(spot);g.add(arm);animated.push((t)=>{arm.rotation.y=Math.sin(t*.4)*.35;});
+   const tower=makeMonitor(xrayTex(),1.6,1.6);tower.position.set(-4.4,fl+2.2,back+2);g.add(tower);
+   const m2=makeMonitor(ecgTex());m2.position.set(4.4,fl+1.9,back+2);g.add(m2);
+   // instrument trolley + mayo stand
+   const tr=new THREE.Group();tr.position.set(-3,fl,1.5);tr.add(box(1.8,.1,1,0xb8c2cc,0,1,0));for(let i=0;i<5;i++)tr.add(box(.5,.08,.22,0xd7dee6,rnd(-.6,.6),1.1,rnd(-.3,.3),{cast:false}));[[-.8,-.4],[.8,-.4],[-.8,.4],[.8,.4]].forEach(([xx,zz])=>tr.add(box(.08,1,.08,0x8a97a3,xx,.5,zz)));g.add(tr);
+   [-9,9].forEach(x=>{const s=shelfUnit(4);s.position.set(x,fl,back+1);g.add(s);});
+ }
+ if(dept.id==='pediatrics'){
+   const cols=[0xffd93d,0xff8fab,0x6bcbef,0x95e06c];
+   cols.forEach((c,i)=>{const b=makeBed(c,true);b.position.set(-9+i*4.6,fl,back+2.6);b.rotation.y=(i%2?.16:-.16);g.add(b);const ch=makeChair(c);ch.position.set(-8.2+i*4.6,fl,back+4.6);ch.rotation.y=Math.PI;g.add(ch);});
+   // toy blocks scattered
+   for(let i=0;i<16;i++)g.add(box(.5,.5,.5,pick([0xe23b3b,0xffd93d,0x3a7bd5,0x2f9e44,0xff9f45]),rnd(-W/2+2,W/2-2),fl+.25,rnd(1.5,D/2-2),{ry:rnd(0,3)}));
+   // teddy on a bed
+   const ted=new THREE.Group();ted.position.set(-4.4,fl+1.15,back+2.2);ted.add(sph(.38,0xb07a4a,0,.32,0));ted.add(sph(.3,0xb07a4a,0,.85,0));ted.add(sph(.13,0xb07a4a,-.28,1.12,0));ted.add(sph(.13,0xb07a4a,.28,1.12,0));ted.add(sph(.16,0xd9b48a,0,.8,.24));g.add(ted);
+   // rainbow poster
+   const rb=canvasTex(512,320,(gc,w,h)=>{gc.fillStyle='#fff8ec';gc.fillRect(0,0,w,h);const cols2=['#e23b3b','#ff9f45','#ffd93d','#2f9e44','#2477d3','#7048c9'];cols2.forEach((c,i)=>{gc.strokeStyle=c;gc.lineWidth=34;gc.beginPath();gc.arc(w/2,290,190-i*34,Math.PI,0);gc.stroke();});gc.fillStyle='#ffb3c7';gc.beginPath();gc.arc(80,70,34,0,7);gc.arc(440,60,28,0,7);gc.fill();gc.font='900 44px Arial';gc.textAlign='center';gc.fillStyle='#e06a1d';gc.fillText('KIDS ZONE',w/2,300);});
+   wallPoster(g,rb,7,4.4,7,H-1.6,back+.35);
+   // small table + stools
+   g.add(cyl(1.1,1.1,.14,0xffd93d,8.5,fl+1.05,2.5));g.add(cyl(.14,.2,1,0xffffff,8.5,fl+.5,2.5));
+ }
+ if(dept.id==='cardiology'){
+   [-6.5,0,6.5].forEach((x,i)=>{const b=makeBed(0xd6336c);b.position.set(x,fl,back+2.8);g.add(b);const m=makeMonitor(ecgTex());m.position.set(x+1.6,fl+1.8,back+1.4);m.rotation.y=-.2;g.add(m);const iv=makeIVstand();iv.position.set(x-1.4,fl,back+2);g.add(iv);});
+   wallPoster(g,ecgTex(),9,3.2,0,H-1.5,back+.35);
+   // treadmill / stress test
+   const tm=new THREE.Group();tm.position.set(W/2-3.4,fl,2.5);tm.rotation.y=-.5;tm.add(box(1.3,.3,3.2,0x2b3644,0,.35,0));tm.add(box(1.1,.1,2.9,0x11181f,0,.55,0));const belt=box(1.25,1.5,.18,0x445465,0,1.25,-1.65,{rx:-.35});tm.add(belt);g.add(tm);
+   // heart model on desk
+   const hd=makeDesk(0xf3d9e4,4);hd.position.set(-W/2+3.2,fl,3);g.add(hd);
+   const heart=sph(.55,0xe23b3b,-W/2+3.2,fl+1.7,3,{e:0xe23b3b,ei:.35});heart.scale.set(1,1.15,.9);g.add(heart);animated.push((t)=>{const s=1+Math.sin(t*4.4)*.09;heart.scale.set(s,s*1.15,s);});
+ }
+ if(dept.id==='icu'){
+   [-8,0,8].forEach((x,i)=>{
+     const b=makeBed(0x8a6fd6);b.position.set(x,fl,back+2.8);g.add(b);
+     // ventilator box + screen
+     const vent=new THREE.Group();vent.position.set(x+1.7,fl,back+1.7);vent.add(box(.95,1.5,.8,0xe8edf1,0,.95,0));const vs=makeMonitor(0x7048c9,.75,.5);vs.position.set(0,1.95,.45);vent.add(vs);vent.add(cyl(.09,.09,1.6,0xbfe6f7,.3,1.9,-.2,{rz:.5,t:true,o:.6,cast:false}));g.add(vent);
+     const iv=makeIVstand();iv.position.set(x-1.4,fl,back+2.1);g.add(iv);
+     // curtain divider
+     const cur=box(.08,3.1,4.6,0x7fd4c0,x+ (i<2?2.3:-2.3),fl+2.1,back+3,{t:true,o:.45,cast:false});g.add(cur);g.add(box(.1,.12,4.8,0x8a97a3,cur.position.x,fl+3.75,back+3));
+   });
+   wallPoster(g,ecgTex(),8,2.8,0,H-1.6,back+.35);
+ }
+ if(dept.id==='radiology'){
+   // MRI torus scanner centre-back
+   const mri=new THREE.Group();mri.position.set(-3.5,fl,back+3.4);
+   const ring=new THREE.Mesh(new THREE.TorusGeometry(2.15,.82,18,36),M(0xf2f5f7,{r:.35}));ring.position.y=2.5;ring.castShadow=true;mri.add(ring);
+   const inner=new THREE.Mesh(new THREE.TorusGeometry(1.55,.28,12,32),M(0x2477d3,{r:.4,e:0x2477d3,ei:.5}));inner.position.y=2.5;mri.add(inner);
+   mri.add(box(1.5,.85,.7,0xd7dee6,0,.75,1.4));const bedTop=box(1.3,.22,4.6,0xffffff,0,1.5,.6);mri.add(bedTop);
+   mri.add(box(4.4,.5,1,0x9fb4c6,0,.25,0));g.add(mri);
+   // x-ray lightboxes on back wall
+   [-1,0,1].forEach(i=>wallPoster(g,xrayTex(),3.1,3.1,7.5+i*3.4,H-1.9,back+.35));
+   const desk=makeDesk(0xdcecf7,5);desk.position.set(8,fl,3);g.add(desk);
+   [-.9,.9].forEach(dx=>{const m=makeMonitor(xrayTex(),1.1,.8);m.position.set(8+dx,fl+1.85,2.7);m.rotation.y=Math.PI;g.add(m);});
+   // warning sign
+   const ws=new THREE.Mesh(new THREE.PlaneGeometry(3,1),new THREE.MeshStandardMaterial({map:signTex('MRI ZONE','NO METAL BEYOND THIS POINT','#b7791f')}));ws.position.set(-3.5,H-.6,back+.4);g.add(ws);
+ }
+ if(dept.id==='pharmacy'){
+   [-7.5,0,7.5].forEach(x=>{const s=shelfUnit(6);s.position.set(x,fl,back+1.2);g.add(s);});
+   // counter front
+   const cnt=new THREE.Group();cnt.position.set(0,fl,2.8);cnt.add(box(11,1.15,1.2,0xe8f5e9,0,.57,0));cnt.add(box(11.3,.14,1.5,0xffffff,0,1.22,0));const gl=box(10.6,.75,.06,0xbfe6f7,0,.75,.62,{t:true,o:.3,cast:false});cnt.add(gl);
+   for(let x=-4.6;x<=4.6;x+=1.15){g.add(cyl(.16,.16,.45,pick([0xff6b6b,0xffd93d,0x6bcbef,0x95e06c,0xffffff]),x,fl+1.55,2.8,{cast:false}));}
+   g.add(cnt);
+   // green cross hanging + counselling chairs
+   const cr=new THREE.Group();cr.position.set(0,H-.9,1);cr.add(box(.35,1.3,.15,0x2f9e44,0,0,0));cr.add(box(1.3,.35,.15,0x2f9e44,0,0,0));g.add(cr);animated.push((t)=>{cr.rotation.y=Math.sin(t*.8)*.4;});
+   [-3,3].forEach(x=>{const c=makeChair(0x2f9e44);c.position.set(x,fl,4.6);c.rotation.y=Math.PI;g.add(c);});
+   const d=makeDesk(0xe8f5e9,4);d.position.set(W/2-3,fl,back+2);d.rotation.y=Math.PI/2;g.add(d);
+ }
+}
+/* ---------- People factory ---------- */
+const SKINS=[0xffd9b3,0xf1b989,0xc68850,0x8a5a34,0xffc9a3,0xa66a3f];
+const HAIRS=[0x2b211c,0x5a3a22,0x111111,0x8a6a3a,0x3a3a3a,0xd9c08a];
+function limb(parent,x,y,z,w,len,c){const p=new THREE.Group();p.position.set(x,y,z);const m=box(w,len,w+.03,c,0,-len/2,0);p.add(m);parent.add(p);return p;}
+// two-segment limb: returns {group (at joint), joint (group at far end, for child segment)}
+function limb2(parent,x,y,z,w,len,c){
+ const g=new THREE.Group();g.position.set(x,y,z);
+ const m=box(w,len,w*.9,c,0,-len/2,0);g.add(m);
+ const j=new THREE.Group();j.position.set(0,-len,0);g.add(j);
+ parent.add(g);return {group:g,joint:j};
+}
+function makePerson(o={}){
+ const type=o.type||'doctor', skin=o.skin||pick(SKINS), hair=o.hair||pick(HAIRS);
+ const g=new THREE.Group();
+ let torsoC=o.shirt, sleeveC=o.shirt, legC=o.pants||0x2c3e57, shoeC=0x2b2b2b;
+ if(type==='doctor'){torsoC=0xffffff;sleeveC=0xffffff;legC=0x24425e;shoeC=0x3a2a1c;}
+ if(type==='surgeon'){torsoC=o.shirt||0x189a7c;sleeveC=torsoC;legC=0x14705c;shoeC=0x9fd8f5;}
+ if(type==='nurse'){torsoC=o.shirt||0x2a9db8;sleeveC=torsoC;legC=o.pants||0xffffff;shoeC=0xffffff;}
+ if(type==='patient'){torsoC=o.shirt||0xa9d6e8;sleeveC=torsoC;legC=0xe8eef2;shoeC=0x8ab6cc;}
+ if(type==='kid'){torsoC=o.shirt||0xffd93d;legC=o.pants||0x3a7bd5;shoeC=0xffffff;}
+ if(type==='visitor'){torsoC=torsoC||pick([0xff6b81,0x6bcbef,0xff9f45,0x95e06c,0xc39bff]);legC=legC||pick([0x34495e,0x7a5230,0x2c3e50]);}
+ if(!torsoC)torsoC=0xcccccc;
+ // legs: hip -> thigh -> knee -> shin -> foot (realistic ~1.78m adult proportions)
+ const legLC=limb2(g,-.10,.98,0,.15,.46,legC), legRC=limb2(g,.10,.98,0,.15,.46,legC);
+ const shinC=type==='patient'?0xffffff:legC;
+ const shinL=limb2(legLC.joint,0,0,0,.115,.44,shinC), shinR=limb2(legRC.joint,0,0,0,.115,.44,shinC);
+ const footL=new THREE.Group();footL.position.set(0,-.44,0);footL.add(box(.095,.06,.25,shoeC,0,-.025,.055));shinL.joint.add(footL);
+ const footR=new THREE.Group();footR.position.set(0,-.44,0);footR.add(box(.095,.06,.25,shoeC,0,-.025,.055));shinR.joint.add(footR);
+ // pelvis
+ g.add(box(.34,.24,.23,legC,0,.98,0));
+ // torso: chest group pivots at the waist so lean/breathing move shoulders+head together
+ const torso=new THREE.Group();torso.position.set(0,1.06,0);g.add(torso);
+ torso.add(box(.42,.46,.25,torsoC,0,.23,0));
+ torso.add(box(.44,.12,.26,torsoC,0,.44,0)); // shoulder line
+ if(type==='doctor'){
+   torso.add(box(.46,.52,.28,0xffffff,0,.22,0));            // white coat body
+   torso.add(box(.2,.4,.03,0x2a9db8,0,.26,.15));             // scrubs V under coat
+   torso.add(box(.44,.34,.27,0xffffff,0,-.12,0));            // coat skirt below waist
+   const st=new THREE.Mesh(new THREE.TorusGeometry(.13,.018,8,20),M(0x1c2733,{r:.5}));st.position.set(0,.38,.15);torso.add(st);
+   torso.add(cyl(.018,.018,.3,0x1c2733,.09,.22,.16,{rx:.3}));torso.add(cyl(.05,.05,.03,0xc0ccd8,.12,.12,.18,{rx:Math.PI/2}));
+   torso.add(box(.11,.07,.02,0xffd93d,-.12,.34,.15));        // ID badge
+ }
+ if(type==='nurse'){torso.add(box(.34,.4,.03,0xffffff,0,.2,.14));torso.add(box(.1,.06,.02,0xe23b3b,.11,.36,.15));}
+ if(type==='patient'){torso.add(box(.44,.6,.26,gownC(),0,.1,.005));for(let i=0;i<6;i++)torso.add(sph(.02,0xffffff,rnd(-.16,.16),rnd(-.08,.34),.14,{cast:false}));}
+ function gownC(){return o.shirt||0xa9d6e8;}
+ // arms on the chest group: shoulder -> upper arm -> elbow -> forearm -> hand
+ const foreC=(type==='patient'||type==='nurse')?skin:sleeveC;
+ const armLC=limb2(torso,-.26,.44,0,.105,.30,sleeveC), armRC=limb2(torso,.26,.44,0,.105,.30,sleeveC);
+ const foreL=limb2(armLC.joint,0,0,0,.085,.27,foreC), foreR=limb2(armRC.joint,0,0,0,.085,.27,foreC);
+ [foreL,foreR].forEach(f=>{const hd=sph(.05,skin,0,-.30,.005,{sx:.85,sy:1.35,sz:.55});f.joint.add(hd);});
+ // neck + head (head group pivots at the base of the skull)
+ torso.add(cyl(.05,.06,.12,skin,0,.52,0));
+ const head=new THREE.Group();head.position.set(0,.56,.01);torso.add(head);
+ const hs=type==='kid'?1.18:1;
+ head.scale.setScalar(hs);
+ head.add(sph(.125,skin,0,.10,0,{sx:.88,sy:1.12,sz:.95}));                    // skull
+ [-1,1].forEach(s=>head.add(sph(.032,skin,s*.105,.09,0,{cast:false})));      // ears
+ [-1,1].forEach(s=>{head.add(sph(.015,0x201812,s*.045,.115,.105,{cast:false}));head.add(box(.045,.012,.01,hair,s*.045,.15,.108,{cast:false}));}); // eyes + brows
+ head.add(box(.03,.045,.03,skin,0,.075,.118,{cast:false}));                   // nose
+ head.add(box(.05,.012,.012,0x9a5a52,0,.032,.108,{cast:false}));              // mouth
+ if(Math.random()<.18&&type!=='kid'&&type!=='nurse')head.add(box(.13,.07,.05,hair,0,.045,.085,{cast:false})); // beard
+ // hairstyles: 0 short crop · 1 long back · 2 bun · 3 bald
+ const hstyle=o.hairStyle!==undefined?o.hairStyle:(Math.random()<.3?1:Math.random()<.25?2:(Math.random()<.12?3:0));
+ if(hstyle===0){head.add(sph(.132,hair,0,.135,-.022,{sx:.9,sy:.85,sz:.98}));}
+ if(hstyle===1){head.add(sph(.132,hair,0,.135,-.022,{sx:.9,sy:.85,sz:.98}));head.add(box(.17,.3,.07,hair,0,-.02,-.1));}
+ if(hstyle===2){head.add(sph(.132,hair,0,.135,-.022,{sx:.9,sy:.85,sz:.98}));head.add(sph(.055,hair,0,.22,-.09));}
+ if(type==='surgeon'){head.add(sph(.135,o.shirt||0x189a7c,0,.14,-.015,{sx:.92,sy:.62,sz:1}));head.add(box(.15,.1,.02,0xbfe6f7,0,.045,.125));}
+ if(type==='nurse'&&hstyle!==3){head.add(box(.15,.035,.13,0xffffff,0,.235,.03,{rx:-.18}));}
+ if(type==='doctor'&&o.glasses){[-1,1].forEach(s=>{const t=new THREE.Mesh(new THREE.TorusGeometry(.032,.006,6,14),M(0x222222));t.position.set(s*.045,.115,.115);head.add(t);});head.add(box(.03,.006,.006,0x222222,0,.12,.115,{cast:false}));}
+ if(o.cap){head.add(sph(.135,o.cap,0,.15,-.01,{sx:.92,sy:.55,sz:1}));head.add(box(.15,.02,.1,o.cap,0,.13,.13));}
+ if(o.chart){const ch=box(.3,.04,.4,0xffffff,0,-.02,.1);ch.rotation.x=-.5;foreR.joint.add(ch);foreR.joint.add(box(.26,.05,.06,0x3a7bd5,0,0,.12));}
+ if(o.scale)g.scale.setScalar(o.scale);
+ g.userData.parts={armL:armLC.group,armR:armRC.group,foreL:foreL.group,foreR:foreR.group,legL:legLC.group,legR:legRC.group,shinL:shinL.group,shinR:shinR.group,footL,footR,head,torso};
+ return g;
+}
+function poseSeated(p){const q=p.userData.parts;q.legL.rotation.x=q.legR.rotation.x=-Math.PI/2;q.legL.rotation.z=q.legR.rotation.z=0;q.shinL.rotation.x=q.shinR.rotation.x=Math.PI/2;q.footL.rotation.x=q.footR.rotation.x=0;if(q.foreL)q.foreL.rotation.x=-.25;if(q.foreR)q.foreR.rotation.x=-.25;return p;}
+function posePoint(p){const q=p.userData.parts;q.armR.rotation.x=-1.25;q.armR.rotation.z=-.25;if(q.foreR)q.foreR.rotation.x=-.12;return p;}
+function poseChart(p){const q=p.userData.parts;q.armR.rotation.x=-.85;q.armL.rotation.x=-.55;if(q.foreR)q.foreR.rotation.x=-.5;if(q.foreL)q.foreL.rotation.x=-.45;return p;}
+// Idle life for standing/seated people: breathing, head looking around, subtle arm sway (on top of their base pose)
+function addIdle(p){
+ const q=p.userData.parts;if(!q||!q.torso)return;
+ const ph=rnd(0,6.28);
+ const b={tx:q.torso.rotation.x,hy:q.head.rotation.y,hx:q.head.rotation.x,ax:q.armR.rotation.x,az:q.armR.rotation.z,al:q.armL.rotation.x};
+ animated.push((t)=>{
+  if(p.userData.moving)return; // bay patrol movers drive their own animation
+  const br=Math.sin(t*1.45+ph);
+  q.torso.rotation.x=b.tx+br*.022;
+  const bs=1+br*.018;q.torso.scale.set(bs,1,1+br*.022);
+  q.head.rotation.y=b.hy+Math.sin(t*.42+ph*2.1)*.2;
+  q.head.rotation.x=b.hx+Math.sin(t*.31+ph)*.07+br*.015;
+  q.armR.rotation.x=b.ax+Math.sin(t*1.45+ph)*.035;
+  q.armL.rotation.x=b.al+Math.sin(t*1.45+ph+1.2)*.035;
+ });
+}
+function makeLying(o={}){
+ const g=new THREE.Group();const skin=o.skin||pick(SKINS),gown=o.gown||0xa9d6e8,blanket=o.blanket||0x5aa7d6,hairC=o.hair||pick(HAIRS);
+ // life-size (~1.75m) patient lying along -z..+z on the bed
+ const headG=new THREE.Group();headG.position.set(0,.1,-.82);g.add(headG);
+ headG.add(sph(.125,skin,0,0,0,{sx:.88,sy:.8,sz:1.12}));
+ headG.add(sph(.132,hairC,0,.045,-.03,{sx:.9,sy:.6,sz:1}));
+ [-1,1].forEach(s=>headG.add(box(.045,.012,.012,0x4a3428,s*.045,.01,.11,{cast:false}))); // closed eyes
+ headG.add(box(.05,.012,.012,0x9a5a52,0,-.055,.105,{cast:false}));                          // mouth
+ g.add(box(.4,.14,.18,0xffffff,0,.04,-.82));                                                  // pillow
+ g.add(box(.44,.17,.66,gown,0,.09,-.38));                                                     // gown torso
+ const bl=box(.47,.16,1.0,blanket,0,.1,.42);g.add(bl);g.userData.blanketM=bl;                 // blanket (breathes)
+ g.add(box(.09,.09,.55,skin,-.28,.08,-.3,{rz:.1}));g.add(box(.09,.09,.55,skin,.28,.08,-.3,{rz:-.1})); // arms at sides
+ g.add(sph(.055,skin,-.3,.07,-.62));g.add(sph(.055,skin,.3,.07,-.62));                        // hands
+ g.userData.headG=headG;const ph=rnd(0,6.28);
+ animated.push((t)=>{const br=Math.sin(t*1.3+ph);bl.scale.y=1+br*.07;headG.rotation.y=Math.sin(t*.4+ph)*.1;});
+ return g;
+}
+function makeWheelchair(){
+ const g=new THREE.Group();
+ g.add(box(.95,.12,.9,0x33475e,0,.78,0));g.add(box(.95,1.05,.12,0x33475e,0,1.35,-.48));
+ g.add(box(.9,.08,.5,0x8ab6cc,0,.86,.15)); // cushion/blanket
+ [-1,1].forEach(s=>{
+   const wheel=new THREE.Group();wheel.position.set(s*.55,.58,-.15);
+   const tire=new THREE.Mesh(new THREE.TorusGeometry(.56,.07,10,28),M(0x1c2733,{r:.6}));tire.rotation.y=Math.PI/2;wheel.add(tire);
+   for(let i=0;i<3;i++){const sp=cyl(.025,.025,1.05,0xb8c2cc,0,0,0,{rx:i*Math.PI/3});const holder=new THREE.Group();holder.rotation.x=0; // spokes in yz plane
+     const sm=box(.04,1.05,.04,0xb8c2cc,0,0,0);sm.rotation.x=i*Math.PI/3;wheel.add(sm);}
+   g.add(wheel);
+   g.add(box(.08,.7,.08,0x8a97a3,s*.5,1.25,-.55,{rx:.35})); // push handles
+   const fw=new THREE.Mesh(new THREE.TorusGeometry(.2,.05,8,18),M(0x1c2733));fw.rotation.y=Math.PI/2;fw.position.set(s*.42,.2,.55);g.add(fw);
+ });
+ g.add(box(.7,.06,.3,0x8a97a3,0,.28,.62)); // footrest
+ return g;
+}
+function charInfo(name,role,desc){return {kind:'person',name,tag:role.toUpperCase(),css:'#0e8f83',desc,meta:role,chips:[role,'On duty in MediCare'],cam:null};}
+function placePerson(parent,type,x,y,z,ry,o={},pose=null,name='',role='',desc=''){
+ const p=makePerson({type,...(o&&typeof o==='object'?o:{})});p.position.set(x,y,z);p.rotation.y=ry;if(typeof pose==='function')pose(p);parent.add(p);addIdle(p);
+ makePickable(p,charInfo(name||type.toUpperCase(),role||type,desc||'A member of our care team on the MediCare campus. Click a department card or press 1–7 to fly there.'));
+ return p;
+}
+function placeLying(parent,x,y,z,ry,o={},name='Patient',desc='Resting comfortably under the care of our team.'){
+ const p=makeLying(o);p.position.set(x,y,z);p.rotation.y=ry;parent.add(p);makePickable(p,charInfo(name,'PATIENT',desc));return p;
+}
+function seatOnChair(parent,type,x,floorY,z,ry,o={},name=''){
+ const p=makePerson({type,...o});poseSeated(p);p.position.set(x,floorY+.58-.98*(o.scale||1),z);p.rotation.y=ry;parent.add(p);addIdle(p);
+ makePickable(p,charInfo(name||'Patient','WAITING PATIENT','Seated in the waiting area. Our triage team will call them shortly.'));return p;
+}
+
+/* ---------- Populate: static characters in buildings ---------- */
+let deptGroups={};
+function populatePeople(){
+ // ---- courtyard reception (world coords, desk at (0,9) facing the open front) ----
+ placePerson(world,'nurse',-1.2,.07,7.6,0,{shirt:0x2a9db8,chart:true},poseChart,'Nurse Amara','RECEPTION NURSE','Reception & triage nurse in the central courtyard — first point of contact for every visitor.');
+ placePerson(world,'doctor',3.6,.07,11.8,-2.2,{glasses:true},posePoint,'Dr. Liam Carter','GENERAL PHYSICIAN','Directing a visitor to the right department bay around the courtyard.');
+ placePerson(world,'visitor',4.6,.07,12.8,.7,{shirt:0xff9f45},null,'Visitor','FAMILY VISITOR','Just arrived through the open front — all nine departments face this courtyard.');
+ seatOnChair(world,'patient',-14,.07,1,Math.PI,{},'Patient · Waiting');
+ seatOnChair(world,'visitor',-13.15,.07,1,Math.PI,{shirt:0xc39bff},'Visitor');
+ seatOnChair(world,'patient',14.85,.07,1,Math.PI,{shirt:0xa9d6e8},'Patient · Waiting');
+ // departments: each deptGroup stored
+ const D=deptGroups, fl=.1; // bay-local floor (bay origin = bay centre, front is +z)
+ // Cardiology (Bay 1)
+ placeLying(D.cardiology,9,fl+1.02,-10,0,{blanket:0xd6336c},'Cardiac Patient','On bed rest after a stress test — continuous ECG monitoring.');
+ placePerson(D.cardiology,'doctor',7,fl,-9,Math.PI/2,{chart:true,glasses:true},poseChart,'Dr. Arjun Mehta','CARDIOLOGIST','Reviewing the live ECG trace with the patient.');
+ placePerson(D.cardiology,'nurse',-11,fl,-8.5,Math.PI/2,{shirt:0xd6336c},null,'Nurse Rosa','CARDIAC NURSE','Checking heart rhythms at the monitor.');
+ // Neurology (Bay 2)
+ placeLying(D.neurology,0,fl+1.02,-10,0,{blanket:0x8a6fd6,gown:0xd8d0f0},'Neurology Patient','In for EEG monitoring and reflex testing.');
+ placePerson(D.neurology,'doctor',0,fl,-4,Math.PI,{chart:true,glasses:true},poseChart,'Dr. Elena Rossi','NEUROLOGIST','Reviewing the EEG traces at the foot of the bed.');
+ placePerson(D.neurology,'nurse',-4,fl,-8,1.1,{shirt:0x7048c9},p=>{p.userData.parts.armR.rotation.x=-.8;},'Nurse Ivan','NEURO NURSE','Watching the brain-wave monitors.');
+ // Orthopedics (Bay 3)
+ placeLying(D.orthopedics,9,fl+1.02,-10,0,{blanket:0xe8590c},'Fracture Patient','Resting with a fresh plaster cast on the leg.');
+ placePerson(D.orthopedics,'doctor',9,fl,-5.5,Math.PI,{glasses:true},posePoint,'Dr. James Okafor','ORTHOPEDIC SURGEON','Examining the fracture alignment after plastering.');
+ placePerson(D.orthopedics,'nurse',-12.5,fl,8,-Math.PI/2,{shirt:0xe8590c},poseChart,'Nurse Tim','ORTHO NURSE','Preparing crutches and the plaster cart.');
+ // Pediatrics (Bay 4)
+ placePerson(D.pediatrics,'doctor',-2,fl,6,.5,{glasses:true},posePoint,'Dr. Priya Nair','PEDIATRICIAN','Reassuring a young patient in the colourful kids zone.');
+ placePerson(D.pediatrics,'kid',-1,fl,7.6,Math.PI-.4,{shirt:0xff6b81,scale:.62,cap:0x3a7bd5},p=>{p.userData.parts.armR.rotation.x=-.6;},'Leo, 6','KID PATIENT','Here for a vaccination — brave and smiling for the teddy!');
+ placePerson(D.pediatrics,'visitor',.2,fl,8.8,Math.PI,{shirt:0x6bcbef},null,"Leo's Mum",'PARENT','Staying close by in the family-friendly kids zone.');
+ placePerson(D.pediatrics,'nurse',8,fl,-6,-.6,{shirt:0xffb3c7},null,'Nurse Zoe','PEDIATRIC NURSE','Doing the rounds of the little beds.');
+ seatOnChair(D.pediatrics,'visitor',-9.5,fl,-7.4,Math.PI,{shirt:0xffd93d},'Parent · Waiting');
+ // Ophthalmology (Bay 5)
+ placePerson(D.ophthalmology,'patient',2,fl-.03,-2,0,{shirt:0xa9d6e8},poseSeated,'Eye Patient','Seated at the slit lamp for a dilated eye examination.');
+ placePerson(D.ophthalmology,'doctor',4,fl,-.4,-Math.PI/2,{glasses:true},p=>{p.userData.parts.armR.rotation.x=-.95;p.userData.parts.armL.rotation.x=-.5;},'Dr. Kenji Sato','OPHTHALMOLOGIST','Examining the retina through the slit lamp.');
+ placePerson(D.ophthalmology,'nurse',-12,fl,-2,-Math.PI/2,{shirt:0x1971c2},p=>{p.userData.parts.armR.rotation.x=-1.1;},'Nurse Fay','EYE CLINIC NURSE','Selecting trial lenses from the cabinet.');
+ // Pharmacy (Bay 6)
+ placePerson(D.pharmacy,'nurse',-2,fl,6.2,0,{shirt:0x2f9e44,chart:true},poseChart,'Pharm. Laila Haddad','CHIEF PHARMACIST','Dispensing and counselling at the counter.');
+ placePerson(D.pharmacy,'patient',-2,fl,10.8,Math.PI,{shirt:0xa9d6e8},p=>{p.userData.parts.armR.rotation.x=-.9;},'Patient','Collecting a prescription at the pharmacy counter.');
+ placePerson(D.pharmacy,'nurse',5,fl,-9.5,Math.PI,{shirt:0x2f9e44},p=>{p.userData.parts.armR.rotation.x=-1.1;},'Nurse Grace','PHARMACY NURSE','Restocking shelves from the medicine store.');
+ // Dermatology (Bay 7)
+ placeLying(D.dermatology,-2,fl+1.05,-9,0,{blanket:0x4dc3b8},'Skin Patient','Under dermoscopy examination of a mole.');
+ placePerson(D.dermatology,'doctor',1.2,fl,-8.6,-Math.PI/2,{glasses:true},p=>{p.userData.parts.armR.rotation.x=-1;},'Dr. Ana Petrova','DERMATOLOGIST','Checking the dermoscope image on the monitor.');
+ placePerson(D.dermatology,'nurse',-12,fl,-2,Math.PI/2,{shirt:0xe64980},p=>{p.userData.parts.armR.rotation.x=-.7;},'Nurse Rosa','DERM NURSE','Preparing the laser treatment unit.');
+ // ENT Specialist (Bay 8)
+ placePerson(D.ent,'patient',0,fl-.03,-1,0,{shirt:0xa9d6e8},poseSeated,'ENT Patient','Seated in the ENT examination chair for a nasal endoscopy.');
+ placePerson(D.ent,'doctor',2.2,fl,1,-2.5,{glasses:true},p=>{p.userData.parts.armR.rotation.x=-1;},'Dr. Sarah Chen','ENT SPECIALIST','Performing a nasal endoscopy — watch the scope monitor.');
+ placePerson(D.ent,'nurse',-3.2,fl,-.8,Math.PI/2,{shirt:0x0ca678},p=>{p.userData.parts.armL.rotation.x=-.8;},'Nurse Ivan','ENT NURSE','Holding the instrument tray.');
+ // General Physician (Bay 9)
+ placeLying(D.general,-9,fl+1.02,-10,0,{blanket:0x5aa7d6},'GP Patient','Being examined after a fever work-up.');
+ placePerson(D.general,'doctor',-6.8,fl,-9,-Math.PI/2,{chart:true,glasses:true},poseChart,'Dr. Liam Carter','GENERAL PHYSICIAN','Taking a history and checking vitals at the bedside.');
+ placePerson(D.general,'nurse',13.5,fl,7.8,0,{shirt:0x1864ab,chart:true},poseChart,'Nurse Amara','GP CLINIC NURSE','Booking follow-ups at the consultation desk.');
+ seatOnChair(D.general,'patient',-13.5,fl,8,Math.PI,{shirt:0xffd93d},'Patient · Waiting for GP');
+}
+function placePatientWard(mainG){
+ // floor 2 (y=6) bed at x=-15,z=-3.5 patient lying + nurse
+ placeLying(mainG,-15,6+.6+1.0,-3.5,0,{blanket:0x5aa7d6},'Ward Patient','Recovering on floor 2 with IV fluids.');
+ placePerson(mainG,'nurse',-16.6,6.6,-2.2,Math.PI/2,{shirt:0x2a9db8},p=>{p.userData.parts.armR.rotation.x=-.7;},'Nurse Mia','WARD NURSE','Checking the morning observations.');
+ placeLying(mainG,15.4,12+.6+1.0,2.5,Math.PI,{blanket:0xffa26b},'Ward Patient','Resting on floor 3 after surgery.');
+}
+
+/* ---------- Walking characters ---------- */
+function addWalker(type,route,o={},speed=2.2,name=''){
+ const p=makePerson({type,...o});world.add(p);
+ makePickable(p,charInfo(name||type.toUpperCase(),type.toUpperCase()+' · ON THE MOVE','Walking the campus paths between departments.'));
+ const w={g:p,parts:p.userData.parts,route:route.map(([x,z])=>new THREE.Vector3(x,0,z)),seg:0,speed,phase:rnd(0,6),yaw:0};
+ p.position.copy(w.route[0]); p.rotation.y=Math.atan2(w.route[1].x-w.route[0].x,w.route[1].z-w.route[0].z); w.yaw=p.rotation.y;
+ walkers.push(w);return w;
+}
+function buildWalkers(){
+ // Routes loop AROUND the central courtyard (fountain at (0,-18), reception desk at (0,9)):
+ // east lane x=31, west lane x=-31, north lane z=-50, south lane z=10 — never through a bay.
+ const loop=[[-31,10],[31,10],[31,-50],[-31,-50]];
+ const loopRev=[[-31,-50],[31,-50],[31,10],[-31,10]];
+ const toPeds=[[31,10],[34,-10],[34,-36],[31,-50],[-31,-50],[-34,-36],[-34,-10],[-31,10]]; // past GP (west) & Pediatrics (east)
+ addWalker('doctor',[[7,14],...loop,[7,14]],{glasses:true},2.5,'Dr. Noah · Courtyard Round');
+ addWalker('nurse',[[...loopRev[0]],...loopRev,[...loopRev[0]]],{shirt:0x2a9db8},2.3,'Nurse Amara · Rounds');
+ addWalker('patient',[[7,52],[7,30],[7,14],[14,11],[31,10],[31,-20],[24,-32],[10,-33],[10,-26],[10,-20],[10,-8],[8,6],[7,14],[7,30],[7,52]],{shirt:0xa9d6e8},1.5,'Patient · Entrance → Reception');
+ addWalker('visitor',[[-7,52],[-7,30],[-7,14],[-20,11],[-31,10],[-31,-36],[-28,-50],[0,-50],[28,-50],[31,-36],[31,10],[14,11],[7,14],[-7,14],[-7,30],[-7,52]],{shirt:0xff8a5c},2,'Visitor · Family Tour');
+ addWalker('nurse',[[7,14],[31,10],[34,-20],[31,-50],[0,-52],[-31,-50],[-34,-20],[-31,10],[-14,11],[7,14]],{shirt:0x7048c9},2.4,'Nurse Ivan · Neuro↔ENT');
+ addWalker('doctor',[[...toPeds[0]],...toPeds,[...toPeds[0]]],{glasses:true},2.5,'Dr. Chen · Specialist Call');
+ addWalker('kid',[[7,14],[20,11],[31,10],[34,-16],[34,-36],[28,-44],[12,-40],[10,-30],[12,-22],[22,-28],[31,-36],[31,10],[14,11],[-7,14]],{shirt:0x95e06c,scale:.62,cap:0xe23b3b},2.4,'Mia, 7 · To Pediatrics');
+ addWalker('visitor',[[-7,14],[-20,11],[-31,10],[-33,-20],[-28,-40],[-12,-32],[-9,-24],[-18,-30],[-31,-36],[-31,10],[-14,11],[7,14]],{shirt:0xc39bff},2,'Parent · With Mia');
+ // nurse pushing wheelchair patient (special walker)
+ const nurse=makePerson({type:'nurse',shirt:0xe8799b});world.add(nurse);
+ makePickable(nurse,charInfo('Nurse Joy','NURSE · WARD TRANSPORT','Pushing a patient toward Reception in a wheelchair.'));
+ const chair=makeWheelchair();world.add(chair);
+ const patient=makePerson({type:'patient',shirt:0xa9d6e8});poseSeated(patient);
+ patient.position.set(0,.78-.95,-.12);patient.userData.parts.armL.rotation.x=patient.userData.parts.armR.rotation.x=-.45;chair.add(patient);
+ makePickable(chair,charInfo('Wheelchair Patient','PATIENT · IN TRANSIT','Being wheeled to Reception for a follow-up appointment.'));
+ nurse.position.set(8,0,52);
+ walkers.push({g:nurse,parts:nurse.userData.parts,route:[[8,52],[8,30],[8,15],[20,11],[31,10],[31,-30],[20,-44],[0,-50],[-20,-44],[-31,-30],[-31,10],[-20,11],[-8,15],[-8,30],[-8,52]].map(([x,z])=>new THREE.Vector3(x,0,z)),seg:0,speed:1.9,phase:0,yaw:0,wheelchair:chair});
+}
+/* ---------- In-department character movement (bay-local patrols) ----------
+   Doctors/nurses inside the bays walk real routes between beds, monitors and desks,
+   pause to attend (breathing, looking around), then move on — same gait as walkers. */
+const localMovers=[];
+function addLocalMover(p,route,speed=1.4,waitAvg=2){
+ const q=p.userData.parts;if(!q)return;
+ p.userData.moving=true;
+ localMovers.push({g:p,parts:q,route:route.map(([x,z])=>({x,z})),seg:0,speed,vel:new THREE.Vector3(),yaw:p.rotation.y,phase:rnd(0,6),wait:rnd(.5,2),waitAvg,baseY:p.position.y,ph:rnd(0,6.28)});
+}
+function updateLocalMovers(t,dt){
+ for(const m of localMovers){
+  const pos=m.g.position,q=m.parts,wp=m.route[m.seg];
+  const dx=wp.x-pos.x,dz=wp.z-pos.z,dist=Math.hypot(dx,dz);
+  let amp=0,spd=0;
+  if(m.wait>0){m.wait-=dt;m.vel.multiplyScalar(Math.max(0,1-dt*3));}
+  else if(dist<.55){m.seg=(m.seg+1)%m.route.length;m.wait=m.waitAvg*rnd(.6,1.4);}
+  else{
+   _v1.set(dx/dist*m.speed,0,dz/dist*m.speed);
+   m.vel.lerp(_v1,Math.min(1,dt*3));
+   spd=m.vel.length();amp=Math.min(1,spd/Math.max(.3,m.speed*.8));
+   pos.x+=m.vel.x*dt;pos.z+=m.vel.z*dt;
+   m.yaw=angLerp(m.yaw,Math.atan2(m.vel.x,m.vel.z),Math.min(1,dt*5));
+  }
+  m.g.rotation.y=m.yaw;
+  const sc=m.g.scale.x||1;
+  m.phase+=dt*spd*(4.4/Math.max(.55,sc));
+  const ph=m.phase,s=Math.sin(ph);
+  if(m.wait>0){ // paused at a bed/desk: stand, breathe, look around, settle legs
+   q.torso.scale.set(1+Math.sin(t*1.45+m.ph)*.018,1,1+Math.sin(t*1.45+m.ph)*.022);
+   q.torso.rotation.x=.03+Math.sin(t*1.45+m.ph)*.02;q.torso.rotation.y*=.8;q.torso.rotation.z*=.8;
+   q.head.rotation.y=Math.sin(t*.45+m.ph*2)*.22;q.head.rotation.x=Math.sin(t*.31+m.ph)*.06;
+   q.armL.rotation.x=Math.sin(t*1.45+m.ph)*.04;q.armR.rotation.x=Math.sin(t*1.45+m.ph+1)*.04;
+   q.armL.rotation.z=.07;q.armR.rotation.z=-.07;
+   q.foreL.rotation.x=-.3;q.foreR.rotation.x=-.3;
+   q.legL.rotation.x*=.8;q.legR.rotation.x*=.8;q.shinL.rotation.x*=.8;q.shinR.rotation.x*=.8;
+   q.footL.rotation.x*=.8;q.footR.rotation.x*=.8;
+  }else{
+   q.legL.rotation.x=s*.55*amp;q.legR.rotation.x=-s*.55*amp;
+   q.shinL.rotation.x=(Math.pow(Math.max(0,-Math.cos(ph)),1.4)*.95+.06)*amp+.03;
+   q.shinR.rotation.x=(Math.pow(Math.max(0,Math.cos(ph)),1.4)*.95+.06)*amp+.03;
+   q.footL.rotation.x=-(q.legL.rotation.x+q.shinL.rotation.x)*.55+Math.max(0,s)*.35*amp;
+   q.footR.rotation.x=-(q.legR.rotation.x+q.shinR.rotation.x)*.55+Math.max(0,-s)*.35*amp;
+   q.armL.rotation.x=-s*.5*amp-.04;q.armR.rotation.x=s*.5*amp-.04;
+   q.armL.rotation.z=.07;q.armR.rotation.z=-.07;
+   q.foreL.rotation.x=-.42-Math.max(0,-s)*.4*amp;q.foreR.rotation.x=-.42-Math.max(0,s)*.4*amp;
+   q.torso.rotation.y=-s*.09*amp;q.torso.rotation.x=.04+amp*.06;q.torso.rotation.z=Math.sin(ph)*.03*amp;
+   q.head.rotation.y=-q.torso.rotation.y*.7;q.head.rotation.x=-.02;
+   q.torso.scale.set(1,1,1);
+  }
+  pos.y=m.baseY+Math.abs(Math.cos(ph))*.045*sc*amp;
+ }
+}
+function animateDeptPeople(){
+ const byName={
+  'Dr. Arjun Mehta':     {s:1.6,w:2.2,r:[[7,-9],[11,-5],[6,2],[-8,4],[-13,8],[-9,-2],[-3,-7]]},
+  'Dr. Elena Rossi':     {s:1.5,w:2.4,r:[[0,-4],[2,-8],[-2,-11],[-8,-4],[-13,4],[-10,9],[-4,2]]},
+  'Dr. James Okafor':    {s:1.6,w:2.2,r:[[9,-5.5],[13,0],[13.5,8],[6,4],[-8,6],[-13,8],[-6,-2],[4,-7]]},
+  'Dr. Priya Nair':      {s:1.3,w:2.0,r:[[-2,6],[3,8],[8,2],[4,-4],[-4,-2],[-8,4]]},
+  'Leo, 6':              {s:1.9,w:1.2,r:[[-1,7.6],[3,9],[6,5],[2,1],[-3,2],[-5,6]]},
+  'Dr. Kenji Sato':      {s:1.4,w:2.6,r:[[4,-.4],[5.2,1],[8,5],[11,9],[4,6],[-2,2]]},
+  'Pharm. Laila Haddad': {s:1.3,w:1.8,r:[[-2,6.2],[4,7],[5,-2],[3,-9],[0,-11],[-4,-8],[-5,-1]]},
+  'Patient':             {s:.8, w:3.0,r:[[-2,10.8],[-4.5,11.2],[3,11.2],[-2,10.8]]},
+  'Dr. Ana Petrova':     {s:1.5,w:2.4,r:[[1.2,-8.6],[6,-7],[12,-9],[14,-6],[8,-2],[0,-4]]},
+  'Dr. Sarah Chen':      {s:1.4,w:2.8,r:[[2.2,1],[3.5,-2],[0,-3.5],[-4,-2],[-6,2]]},
+  'Dr. Liam Carter':     {s:1.6,w:2.2,r:[[-6.8,-9],[-9,-5],[-13,4],[-13.5,9],[0,9],[10,8],[13,9.5],[8,2],[0,-4],[-5,-8]]}
+ };
+ const byTag={
+  'CARDIAC NURSE':    {s:1.4,w:1.6,r:[[-11,-8.5],[-13,-3],[-6,-2],[2,-7],[9,-8]]},
+  'NEURO NURSE':      {s:1.4,w:1.8,r:[[-4,-8],[5,-9],[8,-4],[2,-2],[-6,-4]]},
+  'ORTHO NURSE':      {s:1.4,w:1.6,r:[[-12.5,8],[-14,0],[-9,-6],[-3,-3],[4,3],[10,8]]},
+  'PEDIATRIC NURSE':  {s:1.4,w:1.6,r:[[8,-6],[2,-8],[-6,-7],[-10,-2],[-4,3],[4,1]]},
+  'EYE CLINIC NURSE': {s:1.2,w:2.2,r:[[-12,-2],[-8,-4],[-2,-5],[2,-3]]},
+  'PHARMACY NURSE':   {s:1.4,w:1.6,r:[[5,-9.5],[0,-11],[-5,-10],[-5,-4],[0,-2],[5,-5]]},
+  'DERM NURSE':       {s:1.4,w:1.8,r:[[-12,-2],[-14,2],[-8,5],[-2,2],[-8,-4]]},
+  'ENT NURSE':        {s:1.3,w:2.2,r:[[-3.2,-.8],[-5,1],[-3,4],[2,3]]},
+  'GP CLINIC NURSE':  {s:1.4,w:2.0,r:[[13.5,7.8],[9,9],[2,8],[-4,9],[-10,7]]}
+ };
+ scene.traverse(o=>{
+  const inf=o.userData.info,q=o.userData.parts;
+  if(!inf||inf.kind!=='person'||!q)return;
+  if(o.parent===world)return; // courtyard crew stays put (the walkers cover them)
+  if(q.shinL&&q.shinL.rotation.x>1){ // seated patient: swing both legs gently
+   const ph=rnd(0,6.28),bl=q.shinL.rotation.x,br=q.shinR.rotation.x;
+   animated.push((t)=>{q.shinL.rotation.x=bl+Math.sin(t*1.7+ph)*.16;q.shinR.rotation.x=br+Math.sin(t*1.7+ph+Math.PI)*.16;});
+   return;
+  }
+  const mv=byTag[inf.tag]||byName[inf.name];
+  if(mv)addLocalMover(o,mv.r,mv.s,mv.w);
+ });
+}
+/* ---------- Vehicles ---------- */
+const vehicles=[], heliParts={};
+function makeWheel(r=.5,w=.32){const g=new THREE.Group();const tire=cyl(r,r,w,0x171d24,0,0,0,{rz:Math.PI/2,seg:22});g.add(tire);g.add(cyl(r*.5,r*.5,w+.06,0xc7d0d9,0,0,0,{rz:Math.PI/2,seg:14}));return g;}
+function addWheels(g,list,r,w,halfW,frontZ,backZ){[[ -halfW,frontZ],[halfW,frontZ],[-halfW,backZ],[halfW,backZ]].forEach(([x,z])=>{const wh=makeWheel(r,w);wh.position.set(x,r,z);g.add(wh);list.push(wh);});}
+function makeCar(color=0x3a7bd5,label='Family Car'){
+ const g=new THREE.Group();const wheels=[];
+ const bodyMat=M(color,{r:.35,m:.35});
+ g.add(box(2,.72,4.5,0,0,.85,0,{mat:bodyMat}));g.add(box(1.85,.62,2.3,0x14202e,0,1.45,-.15,{r:.15,m:.2}));
+ g.add(box(1.9,.14,1.9,color,0,1.82,-.2,{mat:bodyMat}));
+ g.add(box(2.05,.28,.35,0x2b3644,0,.55,2.3));g.add(box(2.05,.28,.35,0x2b3644,0,.55,-2.3));
+ [-.62,.62].forEach(x=>{g.add(sph(.16,0xfff6c9,x,.95,2.26,{e:0xfff2b0,ei:1.6,cast:false}));g.add(box(.42,.16,.06,0xff2a2a,x,.95,-2.26,{e:0xff2222,ei:1.2,cast:false}));});
+ addWheels(g,wheels,.5,.34,.98,1.5,-1.5);
+ g.userData.wheels=wheels;
+ makePickable(g,{kind:'vehicle',name:label,tag:'VEHICLE',css:'#3a7bd5',desc:'A hospital shuttle / visitor car circulating the campus ring road. Parked cars fill the staff & visitor lots.',meta:label,chips:['Ring road','Visitor parking'],cam:null});
+ return g;
+}
+function makeAmbulance(label='Ambulance · Unit 12'){
+ const g=new THREE.Group();const wheels=[];
+ g.add(box(2.45,2.15,4.3,0xffffff,0,1.95,-1.05,{r:.45,m:.1}));
+ g.add(box(2.35,1.15,1.9,0xf4f7f9,0,1.25,1.95,{r:.45,m:.1}));
+ g.add(box(2.1,.85,.12,0x18344a,0,1.78,2.93,{rx:-.12,r:.15,m:.3})); // windshield
+ g.add(box(2.2,.5,.5,0xdde5ec,0,.68,2.75));
+ // red stripes + side crosses/text
+ [-1,1].forEach(s=>{g.add(box(.06,.5,4.34,0xe23b3b,s*1.24,1.55,-1.05,{cast:false}));
+   const t=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.15),new THREE.MeshStandardMaterial({map:crossTex(),roughness:.5}));t.rotation.y=s*Math.PI/2;t.position.set(s*1.28,2.35,-1.05);g.add(t);
+   const tx=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.7),new THREE.MeshStandardMaterial({map:signTex(s>0?'AMBULANCE':'AMBULANCE','','#e23b3b'),transparent:false}));tx.rotation.y=s*Math.PI/2;tx.position.set(s*1.28,1.12,-1.05);g.add(tx);});
+ // light bar (flashing)
+ const barM=box(1.9,.22,.5,0x1c2733,0,3.15,1.75);g.add(barM);
+ const redMat=M(0xff2222,{e:0xff1111,ei:2});const blueMat=M(0x2266ff,{e:0x2266ff,ei:.2});
+ const rl=box(.8,.3,.44,0xff2222,-.5,3.32,1.75,{mat:redMat,cast:false});const bl=box(.8,.3,.44,0x2266ff,.5,3.32,1.75,{mat:blueMat,cast:false});g.add(rl,bl);
+ const redLight=new THREE.PointLight(0xff3333,0,30,1.5);redLight.position.set(-.5,3.7,1.75);g.add(redLight);
+ const blueLight=new THREE.PointLight(0x3366ff,0,30,1.5);blueLight.position.set(.5,3.7,1.75);g.add(blueLight);
+ // rear + headlights
+ [-.7,.7].forEach(x=>{g.add(sph(.17,0xfff6c9,x,.95,2.92,{e:0xfff2b0,ei:2,cast:false}));g.add(box(.35,.5,.06,0xff2a2a,x,1.3,-3.22,{e:0xff2222,ei:1,cast:false}));});
+ addWheels(g,wheels,.56,.38,1.07,1.85,-1.9);
+ g.userData={wheels,redMat,blueMat,redLight,blueLight};
+ makePickable(g,{kind:'vehicle',name:label,tag:'EMERGENCY VEHICLE',css:'#e23b3b',desc:'Emergency ambulance with flashing light bar, serving the Emergency Department bay and the campus ring road.',meta:'24×7 emergency response',chips:['Ambulance','24×7 Response','Trauma Team'],cam:null});
+ return g;
+}
+function loopRoute(inset=0){const x=84-inset,zS=62-inset,zN=-88+inset;return [[-x,zS],[x,zS],[x,zN],[-x,zN]].map(([a,b])=>new THREE.Vector3(a,0,b));}
+function addMover(g,route,speed,seg=0){g.position.copy(route[seg]);vehicles.push({g,route,seg,speed,wheels:g.userData.wheels||g.userData.parts?.wheels||[],amb:g.userData.redMat?g:null});}
+function buildVehicles(){
+ // moving cars on ring road
+ const c1=makeCar(0x3a7bd5,'Visitor Car · Blue');world.add(c1);addMover(c1,loopRoute(0),9,0);
+ const c2=makeCar(0xe23b3b,'Staff Car · Red');world.add(c2);addMover(c2,loopRoute(2),7,1);
+ const c3=makeCar(0xf2f4f6,'Hospital Shuttle Van');world.add(c3);c3.scale.set(1.08,1.15,1.25);addMover(c3,loopRoute(4),6,2);
+ const amb=makeAmbulance();world.add(amb);addMover(amb,loopRoute(1),11,3);
+ // parked ambulance under ER west canopy
+ const bay=new THREE.Group();bay.position.set(27,0,51);bay.rotation.y=Math.PI/2;
+ bay.add(box(6.5,.35,17,0xe23b3b,0,4.9,0));bay.add(box(6.9,.18,17.4,0x8f1d1d,0,5.15,0));
+ [[-3,-8],[3,-8],[-3,8],[3,8]].forEach(([x,z])=>bay.add(cyl(.13,.16,4.9,0x8a97a3,x,2.45,z)));
+ const bs=new THREE.Mesh(new THREE.PlaneGeometry(7,1.3),new THREE.MeshStandardMaterial({map:signTex('AMBULANCE BAY','EMERGENCY ENTRANCE','#c62828'),side:THREE.DoubleSide}));bs.rotation.y=Math.PI/2;bs.position.set(-3.3,4.2,0);bay.add(bs);
+ world.add(bay);
+ const parked=makeAmbulance('Ambulance · Bay 1 (Parked)');parked.position.set(27,0,51);parked.rotation.y=Math.PI/2;world.add(parked);vehicles.push({g:parked,parked:true,amb:parked});
+ // parked cars in the visitor/staff lots OUTSIDE the building (south, z>46)
+ [[-70,52,0],[-62,56,0],[-66,49,1],[58,52,0],[66,57,0],[62,49,1],[54,55,0]].forEach(([x,z,flip],i)=>{
+  const c=makeCar(pick([0x8a97a3,0x3a7bd5,0xe23b3b,0xf2f4f6,0x2f9e44]),'Parked Car · Visitor Lot');
+  c.position.set(x,0,z);c.rotation.y=flip?Math.PI:0;world.add(c);
+ });
+ // traffic cones by bay (entrance drive)
+ for(let i=0;i<5;i++){world.add(cyl(.05,.32,.85,0xff7a1a,14+i*3,.42,56));world.add(box(.55,.08,.55,0xffffff,14+i*3,.22,56));}
+ // parked cars in lots
+ const lotCols=[0x3a7bd5,0xe23b3b,0x95e06c,0xf5c542,0xf2f4f6,0x8a97a3,0xff9f45,0x7048c9];
+ [[-66,54],[66,54]].forEach(([lx,lz],li)=>{
+   for(let i=0;i<4;i++){const car=makeCar(lotCols[(li*4+i)%lotCols.length],'Parked Car');car.position.set(lx-10.5+i*7,0,lz+(i%2?4.2:-4.2));car.rotation.y=(i%2?Math.PI:0)+ (Math.PI/2)*(li?0:0);world.add(car);}
+ });
+ // shuttle parked by entrance
+ const sh=makeCar(0xffffff,'Entrance Shuttle');sh.position.set(9,0,57);sh.rotation.y=-.4;world.add(sh);
+}
+function buildHelicopter(){
+ const g=new THREE.Group();g.position.set(-71,3,-20);
+ const red=M(0xe23b3b,{r:.35,m:.25}),white=M(0xf5f7f9,{r:.45,m:.15});
+ const body=sph(1.55,0,0,0,0,{mat:red});body.scale.set(1,.95,1.75);g.add(body);
+ const belly=sph(1.35,0,0,-.35,.45,{mat:white});belly.scale.set(.92,.75,1.5);g.add(belly);
+ const cock=sph(1.05,0x142635,0,.25,1.75,{r:.12,m:.4});cock.scale.set(.95,.8,1);g.add(cock);
+ g.add(box(1.7,.35,.5,0xffffff,0,.85,1.15)); // stripe
+ // tail
+ const tail=cyl(.16,.5,5.2,0xe23b3b,0,.35,-4.4,{rx:Math.PI/2-.06});g.add(tail);
+ g.add(box(.18,1.7,1,0xe23b3b,0,.75,-6.9));g.add(box(.18,.8,.7,0xffffff,0,.45,-6.9));
+ g.add(box(2.4,.14,.7,0xdde5ec,0,.45,-6.5));
+ // skids
+ [-1,1].forEach(s=>{g.add(cyl(.09,.09,3.6,0x8a97a3,s*1.15,-1.85,.4,{rx:Math.PI/2}));g.add(box(.12,.9,.12,0x8a97a3,s*1.05,-1.35,1.3,{rz:s*.3}));g.add(box(.12,.9,.12,0x8a97a3,s*1.05,-1.35,-.8,{rz:s*.3}));});
+ // rotors
+ g.add(cyl(.22,.3,.7,0x2b3644,0,1.75,-.2));
+ const main=new THREE.Group();main.position.set(0,2.15,-.2);
+ const b1=box(11,.07,.55,0x1c2733,0,0,0);const b2=box(.55,.07,11,0x1c2733,0,0,0);b1.castShadow=b2.castShadow=false;main.add(b1,b2);main.add(sph(.4,0xe23b3b,0,.05,0));g.add(main);
+ const tailR=new THREE.Group();tailR.position.set(.28,.8,-6.9);
+ tailR.add(box(.06,1.7,.22,0x1c2733,0,0,0));tailR.add(box(.06,.22,1.2,0x1c2733,0,0,0));g.add(tailR);
+ // beacon
+ const beacon=sph(.16,0xff2222,0,1.35,-5.5,{e:0xff2222,ei:2.5,cast:false});g.add(beacon);
+ heliParts.g=g;heliParts.main=main;heliParts.tail=tailR;heliParts.beacon=beacon;
+ world.add(g);
+ makePickable(g,{kind:'vehicle',name:'Rescue Helicopter Helix-1',tag:'AIR AMBULANCE',css:'#e23b3b',desc:'Twin-engine air ambulance hovering over the rooftop-grade helipad. Rotor wash, beacon lights and stretcher winch on board.',meta:'Helipad NW · 24×7 transfers',chips:['Air Ambulance','Helipad','Critical Transfers'],cam:[-42,13,6]});
+}
+/* ---------- ONE ground-floor building with 9 department bays ---------- */
+function eyeChartTex(){return canvasTex(512,640,(g,w,h)=>{g.fillStyle='#ffffff';g.fillRect(0,0,w,h);g.fillStyle='#111';g.textAlign='center';const rows=[['E',90],['F','P',64],['T','O','Z',48],['P','E','C',38],['L','E','F','P',30],['D','E','F','P','O',24]];let y=95;rows.forEach(r=>{const size=r[r.length-1];g.font='900 '+size+'px Arial';g.fillText(r.slice(0,-1).join('  '),w/2,y);y+=size+34;});g.fillStyle='#c62828';g.font='700 30px Arial';g.fillText('VISION CHART',w/2,30);});}
+function brainTex(){return canvasTex(512,384,(g,w,h)=>{g.fillStyle='#17102e';g.fillRect(0,0,w,h);g.strokeStyle='#c39bff';g.lineWidth=8;g.beginPath();g.ellipse(256,190,150,110,0,0,7);g.stroke();g.lineWidth=4;for(let i=0;i<9;i++){g.beginPath();g.arc(180+Math.random()*150,130+Math.random()*120,18+Math.random()*26,0,7);g.stroke();}g.fillStyle='#e2d4ff';g.font='900 36px Arial';g.textAlign='center';g.fillText('NEUROLOGY',256,52);});}
+function boneTex(){return canvasTex(512,512,(g,w,h)=>{g.fillStyle='#101820';g.fillRect(0,0,w,h);g.fillStyle='#f2f6fa';g.save();g.translate(256,256);g.rotate(-.5);g.fillRect(-28,-170,56,340);g.beginPath();g.arc(-38,-175,42,0,7);g.arc(38,-175,42,0,7);g.arc(-38,178,42,0,7);g.arc(38,178,42,0,7);g.fill();g.restore();g.fillStyle='#fff';g.font='700 32px Arial';g.fillText('BONE X-RAY',28,48);});}
+function skinTex(){return canvasTex(512,384,(g,w,h)=>{g.fillStyle='#f6d7c3';g.fillRect(0,0,w,h);for(let i=0;i<40;i++){g.fillStyle='rgba(190,110,80,'+rnd(.15,.5)+')';g.beginPath();g.arc(rnd(0,w),rnd(0,h),rnd(4,20),0,7);g.fill();}g.strokeStyle='#8a4a2b';g.lineWidth=6;g.beginPath();g.arc(256,190,95,0,7);g.stroke();g.fillStyle='#5a2d18';g.font='900 34px Arial';g.textAlign='center';g.fillText('DERMOSCOPY',256,44);});}
+
+function bayInterior(dept,g){
+ const W=dept.bw,D=dept.bd,fl=.1,back=-D/2+.6,bz=back+3.4,fz=D/2-4.5;
+ if(dept.id==='cardiology'){
+  [-W/4,W/4].forEach(x=>{const b=makeBed(0xd6336c);b.position.set(x,fl,bz);g.add(b);const iv=makeIVstand();iv.position.set(x+(x<0?1.8:-1.8),fl,bz-.8);g.add(iv);const m=makeMonitor(ecgTex());m.position.set(x+(x<0?-2:2),fl+1.8,bz-1.6);g.add(m);});
+  wallPoster(g,ecgTex(),9,3,0,3.1,back+.25);
+  const tm=new THREE.Group();tm.position.set(W/2-4,fl,fz);tm.rotation.y=-.6;tm.add(box(1.3,.3,3.2,0x2b3644,0,.35,0));tm.add(box(1.1,.1,2.9,0x11181f,0,.55,0));tm.add(box(1.25,1.5,.18,0x445465,0,1.25,-1.65,{rx:-.35}));g.add(tm);
+  const hd=makeDesk(0xf3d9e4,4);hd.position.set(-W/2+4.5,fl,fz);g.add(hd);
+  const heart=sph(.55,0xe23b3b,-W/2+4.5,fl+1.7,fz,{e:0xe23b3b,ei:.35});g.add(heart);animated.push((t)=>{const s=1+Math.sin(t*4.4)*.09;heart.scale.set(s,s*1.12,s);});
+  const echo=makeMonitor(0x3d0a24,1.5,1);echo.position.set(0,fl+2.1,bz-2);g.add(echo);
+ }
+ if(dept.id==='neurology'){
+  const b=makeBed(0x8a6fd6);b.position.set(0,fl,bz);g.add(b);
+  [-7,7].forEach(x=>{const m=makeMonitor(ecgTex(),1.4,.9);m.position.set(x,fl+2,bz-1.4);g.add(m);const st=makeIVstand();st.position.set(x*.55,fl,bz+1.2);g.add(st);});
+  wallPoster(g,brainTex(),8,5,0,2.9,back+.25);
+  const d=makeDesk(0xe2d8f5,4);d.position.set(-W/2+4.5,fl,fz);g.add(d);
+  const hammer=new THREE.Group();hammer.position.set(W/2-4.5,fl+1.1,fz);hammer.add(box(.08,.08,1.2,0x8a5a34,0,0,0));hammer.add(box(.34,.2,.24,0x444f5c,0,.05,.62));g.add(hammer);
+  g.add(box(4,1.1,1.6,0xd8d2e8,W/2-4,fl+.55,-1)); // neuro test bench
+  const b2=makeBed(0x9d86e0);b2.position.set(-W/4,fl,bz);b2.rotation.y=.12;g.add(b2);
+ }
+ if(dept.id==='orthopedics'){
+  [-W/4,W/4].forEach(x=>{const b=makeBed(0xe8590c);b.position.set(x,fl,bz);g.add(b);});
+  g.add(cyl(.3,.34,1.7,0xffffff,W/4,fl+1.3,bz+1.3,{rx:Math.PI/2})); // plaster cast on right bed
+  wallPoster(g,boneTex(),5.4,5.4,-6,2.9,back+.25); wallPoster(g,xrayTex(),5,5,6,2.9,back+.25);
+  [-W/4-2.2,-W/4-1.6].forEach(x=>{const c=new THREE.Group();c.position.set(x,fl,bz+2.4);c.rotation.z=.18;c.add(box(.08,2.4,.08,0xb0894a,0,1.2,0));c.add(box(.5,.09,.12,0x8a97a3,0,2.25,0));c.add(box(.07,.07,.5,0x33475e,0,1.15,.1));g.add(c);});
+  const cart=new THREE.Group();cart.position.set(-W/2+4,fl,fz);cart.add(box(2.4,1.2,1.1,0xf1f5f7,0,.6,0));for(let i=0;i<4;i++)cart.add(cyl(.2,.2,.7,0xffffff,-.7+i*.45,1.35,0));g.add(cart);
+  const d=makeDesk(0xfde8d8,4);d.position.set(W/2-4.5,fl,fz);g.add(d);
+  const wheel=makeWheelchair();wheel.position.set(W/2-4,fl,-2);wheel.rotation.y=-.7;g.add(wheel);
+ }
+ if(dept.id==='pediatrics'){
+  const cols=[0xffd93d,0xff8fab,0x6bcbef];
+  cols.forEach((c,i)=>{const b=makeBed(c,true);b.position.set(-W/3+i*(W/3),fl,bz);g.add(b);});
+  for(let i=0;i<16;i++)g.add(box(.5,.5,.5,pick([0xe23b3b,0xffd93d,0x3a7bd5,0x2f9e44,0xff9f45]),rnd(-W/2+2,W/2-2),fl+.25,rnd(-2,fz+1),{ry:rnd(0,3)}));
+  const ted=new THREE.Group();ted.position.set(0,fl+1.12,bz-.5);ted.add(sph(.36,0xb07a4a,0,.3,0));ted.add(sph(.29,0xb07a4a,0,.8,0));ted.add(sph(.12,0xb07a4a,-.26,1.02,0));ted.add(sph(.12,0xb07a4a,.26,1.02,0));ted.add(sph(.15,0xd9b48a,0,.74,.23));g.add(ted);
+  const rb=canvasTex(512,320,(gc,w,h)=>{gc.fillStyle='#fff8ec';gc.fillRect(0,0,w,h);const cs=['#e23b3b','#ff9f45','#ffd93d','#2f9e44','#2477d3','#7048c9'];cs.forEach((c,i)=>{gc.strokeStyle=c;gc.lineWidth=30;gc.beginPath();gc.arc(w/2,285,175-i*30,Math.PI,0);gc.stroke();});gc.font='900 42px Arial';gc.textAlign='center';gc.fillStyle='#e06a1d';gc.fillText('KIDS ZONE',w/2,298);});
+  wallPoster(g,rb,7,4.2,W/4,2.9,back+.25);
+  g.add(cyl(1.1,1.1,.14,0xffd93d,W/2-4.5,fl+1,fz));g.add(cyl(.13,.18,.95,0xffffff,W/2-4.5,fl+.48,fz));
+  const ch=makeChair(0xff8fab);ch.position.set(-W/4-1.5,fl,bz+2.6);ch.rotation.y=Math.PI;g.add(ch);
+  const p2=makeChair(0x6bcbef);p2.position.set(W/4+1.6,fl,bz+2.6);p2.rotation.y=Math.PI;g.add(p2);
+ }
+ if(dept.id==='ophthalmology'){
+  wallPoster(g,eyeChartTex(),5.2,4.2,-6,2.8,back+.25);
+  const ec=new THREE.Group();ec.position.set(2,fl,-2);ec.add(box(1.6,.35,1.5,0x24507a,0,.75,0));ec.add(box(1.6,1.7,.3,0x24507a,0,1.6,-.66));ec.add(box(1.05,.3,.24,0x1d4e79,0,2.55,-.66));ec.add(cyl(.18,.24,.8,0x8a97a3,0,.4,.3));g.add(ec);
+  const sl=new THREE.Group();sl.position.set(2,fl,1.4);sl.add(box(1.2,1.5,1,0xe8edf1,0,.75,0));sl.add(cyl(.16,.22,.7,0x2b3644,-.24,1.85,.1,{rx:1.1}));sl.add(cyl(.16,.22,.7,0x2b3644,.24,1.85,.1,{rx:1.1}));sl.add(box(1.5,.12,.8,0x445465,0,1.12,-.2));g.add(sl);
+  const ph=new THREE.Group();ph.position.set(5.2,fl,.2);ph.add(cyl(.07,.09,2.6,0x8a97a3,0,1.3,0));const ring=new THREE.Mesh(new THREE.TorusGeometry(.55,.11,10,24),M(0x22303e,{r:.35,m:.4}));ring.position.y=2.7;ph.add(ring);ph.add(box(.9,.5,.7,0xd7dee6,0,.25,0));g.add(ph);
+  const cab=shelfUnit(6);cab.position.set(-W/2+2,fl,-2);cab.rotation.y=Math.PI/2;g.add(cab);
+  const d=makeDesk(0xdcecf7,3.6);d.position.set(W/2-4.5,fl,fz);g.add(d);
+  const ch2=makeChair(0x1971c2);ch2.position.set(-2,fl,fz);ch2.rotation.y=Math.PI;g.add(ch2);
+ }
+ if(dept.id==='pharmacy'){
+  [-5.5,5.5].forEach(x=>{const s=shelfUnit(7);s.position.set(x,fl,back+2.4);g.add(s);});
+  const cnt=new THREE.Group();cnt.position.set(0,fl,fz-1);cnt.add(box(13,1.15,1.4,0xe8f5e9,0,.57,0));cnt.add(box(13.3,.14,1.7,0xffffff,0,1.22,0));cnt.add(box(12.6,.7,.06,0xbfe6f7,0,.72,.72,{t:true,o:.3,cast:false}));g.add(cnt);
+  for(let x=-5.2;x<=5.2;x+=1.3)g.add(cyl(.16,.16,.45,pick([0xff6b6b,0xffd93d,0x6bcbef,0x95e06c,0xffffff]),x,fl+1.55,fz-1,{cast:false}));
+  for(let x=-3.5;x<=3.5;x+=1.4)g.add(cyl(.14,.14,.4,pick([0xff9f45,0xc39bff,0xffffff]),x,fl+1.5,fz-2.1,{cast:false}));
+  const pole=new THREE.Group();pole.position.set(0,fl,fz-3);pole.add(cyl(.07,.09,3.8,0x8a97a3,0,1.9,0));const cr=new THREE.Group();cr.position.y=3.4;cr.add(box(.28,1.1,.14,0x2f9e44,0,0,0));cr.add(box(1.1,.28,.14,0x2f9e44,0,0,0));pole.add(cr);g.add(pole);animated.push((t)=>{cr.rotation.y=Math.sin(t*.8)*.5;});
+  [-4,4].forEach(x=>{const c=makeChair(0x2f9e44);c.position.set(x,fl,fz+1.4);c.rotation.y=Math.PI;g.add(c);});
+ }
+ if(dept.id==='dermatology'){
+  const couch=makeBed(0x4dc3b8);couch.scale.set(1.1,1,1.15);couch.position.set(-2,fl,bz+1);g.add(couch);
+  const lampArm=new THREE.Group();lampArm.position.set(2.6,fl,bz-1);lampArm.add(cyl(.08,.1,3.2,0x8a97a3,0,1.6,0));lampArm.add(box(2,.12,.12,0x8a97a3,-.8,3.1,0));const mag=new THREE.Mesh(new THREE.TorusGeometry(.5,.09,10,24),M(0x22303e,{r:.3,m:.4}));mag.position.set(-1.7,2.75,.2);mag.rotation.x=.7;lampArm.add(mag);lampArm.add(cyl(.42,.42,.1,0xfff2b0,-1.7,2.8,.25,{rx:.7,e:0xfff2b0,ei:1.6,cast:false}));g.add(lampArm);
+  const mon=makeMonitor(skinTex(),1.5,1);mon.position.set(W/2-4,fl+2,bz-.5);g.add(mon);
+  const laser=new THREE.Group();laser.position.set(-W/2+4,fl,-1);laser.add(box(1.7,2.1,1.3,0x7048c9,0,1.05,0));laser.add(box(1.4,.5,.9,0x2b3644,0,1.85,0));laser.add(cyl(.07,.07,1.6,0xb8c2cc,.95,2.2,.2,{rz:-.7}));laser.add(box(.3,.18,.44,0xffd23f,1,2.9,.2));g.add(laser);
+  for(let i=0;i<6;i++)g.add(cyl(.17,.17,.42,pick([0xffb3c7,0xffffff,0x9be7d8]),W/2-1.8,fl+1.15,-4+i*.9,{cast:false}));
+  g.add(box(2.8,.08,.7,0xffffff,W/2-1.8,fl+.95,-1.8));
+ }
+ if(dept.id==='ent'){
+  const ec=new THREE.Group();ec.position.set(0,fl,-1);ec.add(box(1.7,.35,1.6,0x0ca678,0,.78,0));ec.add(box(1.7,1.8,.32,0x0ca678,0,1.7,-.7));ec.add(box(1.1,.34,.26,0x087f5e,0,2.68,-.7));ec.add(cyl(.2,.26,.85,0x8a97a3,0,.4,.35));g.add(ec);
+  const lamp2=new THREE.Group();lamp2.position.set(3.2,fl,-3);lamp2.add(cyl(.08,.1,3.4,0x8a97a3,0,1.7,0));lamp2.add(box(2.2,.12,.12,0x8a97a3,-.9,3.3,0));lamp2.add(cyl(.16,.55,.7,0xdfe7ee,-1.9,2.9,.3,{rz:.5}));lamp2.add(cyl(.42,.42,.1,0xfff6c9,-2,2.62,.34,{rz:.5,e:0xfff2b0,ei:2,cast:false}));g.add(lamp2);
+  const tr=new THREE.Group();tr.position.set(-5,fl,-.5);tr.add(box(2.2,.1,1.2,0xb8c2cc,0,1.05,0));for(let i=0;i<4;i++)tr.add(cyl(.06,.06,.7,0x9fb4c6,-.6+i*.4,1.2,rnd(-.25,.25),{rx:Math.PI/2,cast:false}));[[-.95,-.5],[.95,-.5],[-.95,.5],[.95,.5]].forEach(([x,z])=>tr.add(box(.08,1.05,.08,0x8a97a3,x,.52,z)));g.add(tr);
+  const mon=makeMonitor(0x0b3b34,1.5,1);mon.position.set(-6,fl+2,bz+.5);g.add(mon);
+  const booth=new THREE.Group();booth.position.set(W/2-4.5,fl,bz+2.5);booth.add(box(3.6,3.4,.5,0xd7dee6,0,1.7,-1.7));booth.add(box(.5,3.4,3.6,0xd7dee6,-1.6,1.7,0));booth.add(box(.5,3.4,3.6,0xd7dee6,1.6,1.7,0));booth.add(box(3.6,.3,3.6,0x0ca678,0,3.55,0));booth.add(box(1.7,1.7,.08,0xbfe6f7,0,2.1,1.82,{t:true,o:.35,cast:false}));const bs=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.85),new THREE.MeshStandardMaterial({map:signTex('HEARING TESTS','','#0ca678')}));bs.position.set(0,3,1.86);booth.add(bs);g.add(booth);
+ }
+ if(dept.id==='general'){
+  [-W/4,W/4].forEach(x=>{const b=makeBed(0x5aa7d6);b.position.set(x,fl,bz);g.add(b);const iv=makeIVstand();iv.position.set(x+(x<0?1.8:-1.8),fl,bz-.8);g.add(iv);});
+  [-W/2+4.5,W/2-4.5].forEach(x=>{const d=makeDesk(0xdce9f5,4);d.position.set(x,fl,fz);d.rotation.y=Math.PI;g.add(d);const m=makeMonitor(0x9fd8f5,1,.65);m.position.set(x,fl+1.75,fz+.55);m.rotation.y=Math.PI;g.add(m);const c=makeChair(0x1864ab);c.position.set(x,fl,fz-1.5);c.rotation.y=Math.PI;g.add(c);});
+  wallPoster(g,ecgTex(),7,2.6,0,3,back+.25);
+  const p=plant();p.position.set(0,fl,fz+1.5);g.add(p);
+ }
+}
+function buildSingleBuilding(){
+ const outer=new THREE.Group();world.add(outer);
+ const W=128,H=4.4; // SQUARE footprint 128×128 centred (0,-20); SOUTH FRONT IS OPEN (no front wall, no roof)
+ outer.add(box(W+.6,.5,W+.6,0xdfe5ea,0,-.18,-20));                  // square floor slab (top y≈.07)
+ // perimeter cutaway walls on north / west / east only (front south side left completely open)
+ outer.add(box(W,H,.6,0xf2ede2,0,H/2,-84));
+ outer.add(box(.6,H,W,0xf2ede2,-64,H/2,-20)); outer.add(box(.6,H,W,0xf2ede2,64,H/2,-20));
+ outer.add(box(W,.55,.9,0x24507a,0,H+.25,-84));                     // top beams (no roof)
+ outer.add(box(.9,.55,W,0x24507a,-64,H+.25,-20)); outer.add(box(.9,.55,W,0x24507a,64,H+.25,-20));
+ // open-front colonnade along the south edge (columns only, no wall)
+ for(let x=-64;x<=64;x+=16)outer.add(box(.65,H,.65,0x24507a,x,H/2,44));
+ outer.add(box(W,.5,.6,0x24507a,0,H+.2,44));
+ // entrance portal sign over the open front + canopy + steps (south plaza)
+ [-15,15].forEach(x=>outer.add(box(1.2,7.6,1.2,0x24507a,x,3.8,46)));
+ const msign=new THREE.Mesh(new THREE.BoxGeometry(32,2.6,.35),new THREE.MeshStandardMaterial({map:signTex('MEDICARE GENERAL HOSPITAL','24×7 · ALL DEPARTMENTS ON THE GROUND FLOOR','#1d4e79'),roughness:.6}));
+ msign.position.set(0,7.2,46);msign.castShadow=true;outer.add(msign);
+ outer.add(box(20,.3,5,0xe23b3b,0,5.1,48));[-9,9].forEach(x=>outer.add(cyl(.15,.17,5.1,0x8a97a3,x,2.55,50)));
+ outer.add(box(26,.22,3.4,0xcbd5dd,0,.04,45.8));
+ // water tank + antenna outside NE corner
+ outer.add(cyl(2,2,2.6,0xb9c6d2,70,1.3,-76)); outer.add(cyl(.1,.14,5,0x8a97a3,72,2.5,-82)); outer.add(sph(.26,0xff4444,72,5.1,-82,{e:0xff2222,ei:2}));
+ // central courtyard (between the department bays)
+ outer.add(plane(72,72,0xe9e3cf,0,.085,-20));
+ outer.add(plane(72,9,0xd8d3c4,0,.095,-20)); outer.add(plane(9,72,0xd8d3c4,0,.105,-20));
+ // reception desk in courtyard (south-centre, facing the open front entrance)
+ const rec=makeDesk(0x24507a,7.5);rec.position.set(0,.07,9);outer.add(rec);outer.add(box(7.7,.16,1.3,0xf5f0e1,0,1.2,9));
+ [-2,0,2].forEach(x=>{const m=makeMonitor(0x9fd8f5,.9,.55);m.position.set(x,1.68,8.6);m.rotation.y=Math.PI;outer.add(m);});
+ // waiting chairs facing the fountain / bays + directory board + plants
+ [[-14,1],[-20,1],[14,1],[20,1],[-14,-34],[14,-34]].forEach(([x,z])=>{for(let i=0;i<3;i++){const c=makeChair(pick([0x3a7bd5,0x0e9a8b,0xe23b3b]));c.position.set(x+i*.85,.07,z);c.rotation.y=Math.PI;outer.add(c);}});
+ const dir=new THREE.Mesh(new THREE.BoxGeometry(10,4.4,.25),new THREE.MeshStandardMaterial({map:signTex('DEPARTMENTS','1 CARDIOLOGY · 2 NEUROLOGY · 3 ORTHOPEDICS · 4 PEDIATRICS · 5 EYE · 6 PHARMACY · 7 SKIN · 8 ENT · 9 GENERAL','#1d4e79')}));dir.position.set(11,3.4,17);dir.rotation.y=.35;outer.add(dir);
+ [-11,11].forEach(x=>outer.add(cyl(.14,.18,3.6,0x8a97a3,x+.4,1.8,17)));
+ [[-30,10],[30,10],[-30,-50],[30,-50]].forEach(([x,z])=>{const p=plant(1.3);p.position.set(x,.07,z);outer.add(p);});
+ // ---- the 9 department bays ----
+ DEPTS.forEach(dept=>{
+  const [cx,cz]=dept.pos, BW=dept.bw, BD=dept.bd, g=new THREE.Group(); g.position.set(cx,0,cz); g.rotation.y=dept.rot;
+  g.add(plane(BW-.4,BD-.4,new THREE.Color(dept.color).lerp(new THREE.Color(0xffffff),.82),0,.1,0));
+  // back wall (outer side) with accent band + side partition walls — FRONT (+z local) IS OPEN, no wall
+  g.add(box(BW,H,.45,0xf4f0e6,0,H/2,-BD/2+.2));
+  g.add(box(BW,.85,.5,dept.color,0,H-.45,-BD/2+.22));
+  [-1,1].forEach(s=>g.add(box(.45,H,BD,0xe9e2d2,s*(BW/2-.22),H/2,0)));
+  // open front: corner columns + header beam only
+  [-1,1].forEach(s=>g.add(box(.6,H,.6,dept.color,s*(BW/2-.4),H/2,BD/2-.25)));
+  g.add(box(BW,.55,.5,dept.color,0,H-.28,BD/2-.2));
+  // hanging department sign on the open front
+  const sg=new THREE.Mesh(new THREE.BoxGeometry(15,1.7,.22),new THREE.MeshStandardMaterial({map:signTex(dept.name.toUpperCase(),dept.code+' · '+dept.hours.toUpperCase(),dept.css),roughness:.6}));
+  sg.position.set(0,H-1.15,BD/2+.05);sg.castShadow=true;g.add(sg);
+  [-5,5].forEach(x=>g.add(cyl(.05,.05,.8,0x8a97a3,x,H-.45,BD/2)));
+  // courtyard lamp posts inside the bay corners
+  [-1,1].forEach(s=>{const lp=new THREE.Group();lp.position.set(s*(BW/2-2),0,-BD/2+3);lp.add(cyl(.07,.1,3.8,0x2f3b47,0,1.9,0));const gb=sph(.26,0xfff2c4,0,3.95,0,{e:0xffdf9a,ei:.9,t:true,o:.95});lp.add(gb);lampGlobes.push(gb);g.add(lp);});
+  bayInterior(dept,g);
+  world.add(g); deptGroups[dept.id]=g;
+  makePickable(g,{kind:'dept',dept});
+  labelSprite(dept.name,dept.code+' · Bay 0'+(DEPTS.indexOf(dept)+1),dept.css,cx,9.5,cz,.78);
+ });
+ flagPole(-66,48,0x24507a); flagPole(66,48,0xe23b3b);
+ makePickable(outer,{kind:'main',name:'Main Hospital Building',tag:'SQUARE GROUND-FLOOR BUILDING',css:'#1d4e79',desc:'One square, single-storey building with an open front (no front wall, no roof) — nine spacious department bays arranged around a central courtyard with reception and fountain: Cardiology, Neurology, Orthopedics, Pediatrics, Ophthalmology, Pharmacy, Dermatology, ENT and General Physician.',meta:'Open-front square building · Reception in the courtyard · Keys 1–9',chips:['9 Departments','Square Building','Open Front','Central Courtyard'],cam:null});
+}
+
+/* ---------- Build the campus ---------- */
+
+buildGround(); buildGreenery(); buildFountain();
+buildSingleBuilding();
+populatePeople(); animateDeptPeople(); buildWalkers(); buildVehicles(); buildHelicopter();
+
+/* ---------- Camera flights & presets ---------- */
+let fly=null;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function flyTo(pos,target,dur=1.9){if(walkMode)exitWalk();camTour=null;fly={t:0,dur,fp:camera.position.clone(),tp:new THREE.Vector3(...pos),ft:controls.target.clone(),tt:new THREE.Vector3(...target)};}
+const VIEWS={
+ 'Overview':[[94,72,116],[0,3,-20]],'Aerial':[[.1,175,8],[0,0,-14]],'Entrance':[[0,9,92],[0,4,20]],
+ 'Courtyard':[[0,26,64],[0,1,-24]],'Fountain':[[14,5,4],[0,3,-18]],'Helipad':[[-38,15,14],[-71,3,-20]],'Hospital Building':[[0,34,108],[0,2,-20]]};
+// Department front direction (local +z in world) and side direction (local +x in world)
+function deptDir(d){return {f:new THREE.Vector3(Math.sin(d.rot),0,Math.cos(d.rot)),s:new THREE.Vector3(Math.cos(d.rot),0,-Math.sin(d.rot))};}
+function deptCam(d,close=false){
+ const [x,z]=d.pos,{f,s}=deptDir(d),c=new THREE.Vector3(x,0,z);
+ const off=close?f.clone().multiplyScalar(21).add(s.clone().multiplyScalar(5)):f.clone().multiplyScalar(40).add(s.clone().multiplyScalar(13));
+ const pos=c.clone().add(off); pos.y=close?5.5:15;
+ const tgt=c.clone().add(f.clone().multiplyScalar(close?-4:0)); tgt.y=close?2.2:3;
+ return [pos.toArray(),tgt.toArray()];
+}
+function angLerp(a,b,t){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;}
+
+/* ---------- All-sides orbit camera tour ----------
+   Clicking any person/department orbits a full 360° around it, then sweeps
+   through EVERY department (360° around each bay) and pulls back to Overview.
+   The building has no roof and low walls, so elevated orbits pass cleanly over
+   neighbouring bays and show every side. Dragging cancels the tour. */
+let camTour=null;
+function tourCenter(step){
+ if(step.follow){const p=step.follow.getWorldPosition(new THREE.Vector3());return new THREE.Vector3(p.x,p.y+(step.yOff||1.2),p.z);}
+ return step.center.clone();
+}
+function beginTourStep(){
+ const s=camTour.steps[camTour.i]; camTour.t=0;
+ const c=tourCenter(s);
+ camTour.startAngle=Math.atan2(camera.position.x-c.x,camera.position.z-c.z);
+ camTour.startR=Math.max(6,Math.hypot(camera.position.x-c.x,camera.position.z-c.z));
+ camTour.startH=camera.position.y;
+ camTour.startTgt=controls.target.clone();
+ if(s.dept)selectDept(s.dept,false);
+}
+function startCamTour(steps){ if(!steps.length)return; if(walkMode)exitWalk(); fly=null; camTour={steps,i:0,t:0}; beginTourStep(); }
+function stopCamTour(){camTour=null; if(tourOn)stopTour();}
+function deptOrbitStep(d){return {center:new THREE.Vector3(d.pos[0],3,d.pos[1]),radius:31,height:14,dur:4.2,dept:d};}
+function startPersonTour(root){
+ const steps=[];
+ if(root)steps.push({follow:root,yOff:1.3,radius:7.5,height:4,dur:4});
+ DEPTS.forEach(d=>steps.push(deptOrbitStep(d)));
+ steps.push({center:new THREE.Vector3(0,4,-20),radius:100,height:58,dur:4});
+ startCamTour(steps);
+}
+function startDeptTour(d){
+ const ordered=[d,...DEPTS.filter(x=>x!==d)];
+ startCamTour([...ordered.map(deptOrbitStep),{center:new THREE.Vector3(0,4,-20),radius:100,height:58,dur:4}]);
+}
+window.__hosp.startPersonTour=startPersonTour;window.__hosp.startDeptTour=startDeptTour;window.__hosp.deptCam=deptCam;window.__hosp.DEPTS=DEPTS;window.__hosp.tourState=()=>camTour?{i:camTour.i,t:+camTour.t.toFixed(2),n:camTour.steps.length,hasDept:!!(camTour.steps[camTour.i]&&camTour.steps[camTour.i].dept),follow:!!(camTour.steps[camTour.i]&&camTour.steps[camTour.i].follow)}:null;
+window.__hosp.stepMovers=(n)=>{for(let i=0;i<n;i++)updateLocalMovers(i*0.016,1/60);};window.__hosp.moverCount=()=>localMovers.length;
+function updateCamTour(dt){
+ const s=camTour.steps[camTour.i]; if(!s){stopCamTour();return;}
+ camTour.t+=dt/s.dur; const k=ease(Math.min(1,camTour.t));
+ const c=tourCenter(s);
+ // keep the start angle locked to the (possibly moving) centre on the first frames
+ const ang=camTour.startAngle+k*Math.PI*2;
+ const r=camTour.startR+(s.radius-camTour.startR)*k;
+ const h=camTour.startH+(s.height-camTour.startH)*k;
+ camera.position.set(c.x+Math.sin(ang)*r,Math.max(2.2,h),c.z+Math.cos(ang)*r);
+ const tgt=s.follow?c.clone():c.clone().lerp(camTour.startTgt,1-k);
+ controls.target.copy(tgt);
+ if(camTour.t>=1){camTour.i++; if(camTour.i>=camTour.steps.length){stopCamTour();}else beginTourStep();}
+}
+
+/* ---------- UI: sidebar, views, info ---------- */
+const deptList=document.getElementById('deptList'), infoEl=document.getElementById('info');
+let lastSel=null, lastDept=null;
+const halo=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),new THREE.LineBasicMaterial({color:0xffd23f,transparent:true,opacity:.95}));
+halo.visible=false;scene.add(halo);
+function setHalo(root,color=0xffd23f){if(!root){halo.visible=false;return;}const b=new THREE.Box3().setFromObject(root),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3());halo.position.copy(c);halo.scale.set(s.x+1.2,s.y+.8,s.z+1.2);halo.material.color.set(color);halo.visible=true;}
+function showInfo(p,root=null){ // p={tag,css,name,desc,meta,chips}
+ document.getElementById('infoTag').textContent=p.tag;document.getElementById('infoTag').style.background=p.css||'#0e8f83';
+ document.getElementById('infoName').textContent=p.name;document.getElementById('infoDesc').textContent=p.desc;
+ document.getElementById('infoMeta').textContent=p.meta||'';
+ const chips=document.getElementById('infoChips');chips.innerHTML='';(p.chips||[]).forEach(c=>{const s=document.createElement('span');s.className='chip';s.textContent=c;chips.appendChild(s);});
+ infoEl.classList.add('show');lastSel={p,root};setHalo(root,p.css?p.css:0xffd23f);
+ const gb=document.getElementById('infoGo');
+ gb.textContent=p.kind==='person'?'🎥 Orbit This Person + Tour All 9 Departments':(p.kind==='dept'?'🎥 Orbit Department — All Sides + Tour All 9':'🎥 Fly Camera Here · Orbit All Sides');
+}
+function hideInfo(){infoEl.classList.remove('show');lastSel=null;halo.visible=false;document.querySelectorAll('.dept').forEach(b=>b.classList.remove('sel'));}
+document.getElementById('closeInfo').onclick=hideInfo;
+document.getElementById('infoGo').onclick=()=>{
+ if(!lastSel)return;
+ // Person: orbit the person (360°, all sides), then sweep every department the same way
+ if(lastSel.p.kind==='person'){startPersonTour(lastSel.root);return;}
+ // Department: 360° orbit of that bay first, then the remaining departments in order
+ if(lastDept&&lastSel.root===deptGroups[lastDept.id]){startDeptTour(lastDept);return;}
+ if(lastSel.p.kind==='main'){flyTo([0,34,108],[0,2,-20],2);return;}
+ if(lastSel.p.cam){flyTo(lastSel.p.cam,[lastSel.root?new THREE.Box3().setFromObject(lastSel.root).getCenter(new THREE.Vector3()).toArray()[0]:0,3,lastSel.root?new THREE.Box3().setFromObject(lastSel.root).getCenter(new THREE.Vector3()).toArray()[2]:0],1.7);return;}
+ // Vehicles & anything else: full 360° orbit around the object
+ if(lastSel.root){const b=new THREE.Box3().setFromObject(lastSel.root),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3());const r=Math.max(9,s.length()*.85);startCamTour([{center:new THREE.Vector3(c.x,c.y,c.z),radius:r,height:c.y+r*.55,dur:4}]);}
+};
+function selectDept(d,flyCam=true){
+ lastDept=d;
+ document.querySelectorAll('.dept').forEach(b=>b.classList.toggle('sel',b.dataset.id===d.id));
+ showInfo({kind:'dept',tag:d.code+' DEPARTMENT',css:d.css,name:d.name,desc:d.desc,meta:d.doctor+'\n🕐 '+d.hours,chips:d.services},deptGroups[d.id]);
+ if(flyCam){const [pos,tgt]=deptCam(d);flyTo(pos,tgt,1.9);}
+}
+DEPTS.forEach((d,i)=>{
+ const b=document.createElement('button');b.className='dept';b.dataset.id=d.id;b.style.setProperty('--c',d.css);
+ b.innerHTML=`<span class="dot">${d.code}</span><span><b>${d.name}</b><span>${d.hours}</span></span><span style="margin-left:auto;color:#9db2c2">${i+1}</span>`;
+ b.onclick=()=>{stopTour();selectDept(d);};deptList.appendChild(b);
+});
+const viewsEl=document.getElementById('views');
+Object.keys(VIEWS).forEach(name=>{
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>{stopTour();hideInfo();const [p,t]=VIEWS[name];flyTo(p,t,2);};viewsEl.appendChild(b);
+});
+
+/* ---------- Picking (click people / vehicles / buildings) ---------- */
+const ray=new THREE.Raycaster(), mouse=new THREE.Vector2(); const tip=document.getElementById('tooltip');
+function rootOf(obj){let o=obj;while(o&&!o.userData.info)o=o.parent;return o;}
+function castAt(e){
+ mouse.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mouse,camera);
+ const hits=ray.intersectObjects(pickables,true);if(!hits.length)return null;
+ const root=rootOf(hits[0].object);return root?root:null;
+}
+let downX=0,downY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{downX=e.clientX;downY=e.clientY;});
+renderer.domElement.addEventListener('pointerup',e=>{
+ if(walkMode)return;
+ if(Math.hypot(e.clientX-downX,e.clientY-downY)>6)return;
+ const root=castAt(e);if(!root){hideInfo();return;}
+ const inf=root.userData.info;
+ if(inf.dept){stopTour();selectDept(inf.dept);}else{
+   stopTour();lastDept=null;document.querySelectorAll('.dept').forEach(b=>b.classList.remove('sel'));
+   showInfo({...inf,meta:inf.meta||''},root);
+   // Clicking any PERSON starts the all-sides orbit: 360° around them, then every department
+   if(inf.kind==='person')startPersonTour(root);
+ }
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(walkMode){tip.style.display='none';return;}
+ const root=castAt(e);
+ if(root){const inf=root.userData.info;tip.style.display='block';tip.textContent=inf.dept?inf.dept.name+' · '+inf.dept.code:(inf.name||'');tip.style.left=(e.clientX+14)+'px';tip.style.top=(e.clientY+12)+'px';renderer.domElement.style.cursor='pointer';}
+ else{tip.style.display='none';renderer.domElement.style.cursor='grab';}
+});
+
+/* ---------- Toggles: tour / orbit / night / labels ---------- */
+let tourOn=false,tourIdx=-1,tourTimer=0;
+const btnTour=document.getElementById('btnTour'),btnOrbit=document.getElementById('btnOrbit'),btnNight=document.getElementById('btnNight'),btnLabels=document.getElementById('btnLabels');
+function stopTour(){camTour=null;if(tourOn){tourOn=false;btnTour.classList.remove('active');btnTour.textContent='▶ Cinematic Tour';}}
+btnTour.onclick=()=>{ if(tourOn){stopTour();return;} tourOn=true;btnTour.classList.add('active');btnTour.textContent='⏹ Stop Tour'; startPersonTour(null); };
+btnOrbit.onclick=()=>{controls.autoRotate=!controls.autoRotate;btnOrbit.classList.toggle('active',controls.autoRotate);};
+let night=false;
+function setNight(v){night=v;btnNight.classList.toggle('active',v);btnNight.textContent=v?'☀️ Day':'🌙 Night';
+ scene.background.set(v?0x0c1a2e:0x8ec9ee);scene.fog.color.set(v?0x10233c:0x9fd0f2);
+ hemi.intensity=v?.32:.95;sun.intensity=v?.35:2.2;sun.color.set(v?0x9db8ff:0xffffff);sun.position.set(v?-50:70,v?90:105,v?-40:55);amb.intensity=v?.14:.25;
+ lampLights.forEach(l=>l.intensity=v?55:0);lampGlobes.forEach(g=>g.material.emissiveIntensity=v?2.6:.7);
+ renderer.domElement.style.cursor='grab';}
+btnNight.onclick=()=>setNight(!night);
+btnLabels.onclick=()=>{const v=!labels[0]?.visible;labels.forEach(s=>s.visible=v);btnLabels.classList.toggle('active',v);};
+controls.addEventListener('start',()=>{fly=null;camTour=null;if(tourOn)stopTour();});
+
+/* ---------- Keyboard: WASD + shortcuts ---------- */
+const keys=new Set();
+addEventListener('keydown',e=>{
+ if(e.code==='Escape'&&walkMode){exitWalk();return;}
+ if(e.code==='KeyV'&&!e.repeat){toggleWalk();return;}
+ if(e.code==='Space'&&!walkMode&&e.target===document.body){e.preventDefault();btnOrbit.onclick();}
+ keys.add(e.code);
+ if(e.code.startsWith('Digit')){const n=+e.code.slice(5);if(n>=1&&n<=9){stopTour();selectDept(DEPTS[n-1]);}if(n===0){stopTour();hideInfo();flyTo(VIEWS['Overview'][0],VIEWS['Overview'][1],2);}}
+ if(e.code==='KeyR'){stopTour();hideInfo();flyTo(VIEWS['Overview'][0],VIEWS['Overview'][1],2);}
+ if(e.code==='KeyT')btnTour.onclick(); if(e.code==='KeyN')btnNight.onclick();
+});
+addEventListener('keyup',e=>keys.delete(e.code));
+function keyboardMove(dt){
+ const fwd=new THREE.Vector3();camera.getWorldDirection(fwd);fwd.y=0;fwd.normalize();
+ const right=new THREE.Vector3().crossVectors(fwd,new THREE.Vector3(0,1,0)).negate(); // camera right
+ const mv=new THREE.Vector3();
+ if(keys.has('KeyW')||keys.has('ArrowUp'))mv.add(fwd);
+ if(keys.has('KeyS')||keys.has('ArrowDown'))mv.sub(fwd);
+ if(keys.has('KeyD')||keys.has('ArrowRight'))mv.sub(right);
+ if(keys.has('KeyA')||keys.has('ArrowLeft'))mv.add(right);
+ if(mv.lengthSq()>0){mv.normalize().multiplyScalar((keys.has('ShiftLeft')?55:26)*dt);camera.position.add(mv);controls.target.add(mv);fly=null;camTour=null;}
+}
+
+/* ---------- Walk View (first-person) ----------
+   Eye-level walking: WASD/arrows (or the touch joystick) move you, the mouse
+   (pointer lock) or a drag looks around. You spawn at the entrance gate and
+   can walk the courtyard, corridors and straight into the open-front bays;
+   walls, the fountain and the reception desk block you (player radius .45m). */
+let walkMode=false;
+const walk={yaw:0,pitch:0,vel:new THREE.Vector3(),saved:null,lockWanted:false,bob:0};
+const joyVec={x:0,y:0};
+const btnWalkView=document.getElementById('btnWalkView');
+const walkColliders=[];
+function addWalkCollider(cx,cz,w,d){walkColliders.push({minX:cx-w/2,maxX:cx+w/2,minZ:cz-d/2,maxZ:cz+d/2});}
+// Outer square building (128×128 centred 0,-20): north/west/east walls — the south front is open.
+addWalkCollider(0,-84,128,.9); addWalkCollider(-64,-20,.9,128); addWalkCollider(64,-20,.9,128);
+// Each department bay: back wall + two side partitions (front stays open). Bay rotations are
+// multiples of 90°, so transforming the rect corners gives an exact world AABB.
+DEPTS.forEach(d=>{
+ const [bx,bz]=d.pos,cs=Math.cos(d.rot),sn=Math.sin(d.rot);
+ const rect=(lx,lz,w,dd)=>{
+  const xs=[],zs=[];
+  [[-w/2,-dd/2],[w/2,-dd/2],[-w/2,dd/2],[w/2,dd/2]].forEach(([px,pz])=>{const a=lx+px,b=lz+pz;xs.push(bx+a*cs+b*sn);zs.push(bz-a*sn+b*cs);});
+  walkColliders.push({minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)});
+ };
+ rect(0,-d.bd/2+.2,d.bw,.5);
+ rect(-d.bw/2+.22,0,.5,d.bd); rect(d.bw/2-.22,0,.5,d.bd);
+});
+addWalkCollider(0,9,8.2,1.8); // courtyard reception desk
+function resolveWalkCollisions(pos){
+ const R=.45;
+ pos.x=Math.max(-82,Math.min(82,pos.x)); pos.z=Math.max(-88,Math.min(70,pos.z));
+ for(const c of walkColliders){
+  if(pos.x>c.minX-R&&pos.x<c.maxX+R&&pos.z>c.minZ-R&&pos.z<c.maxZ+R){
+   const dl=pos.x-(c.minX-R),dr=(c.maxX+R)-pos.x,dn=pos.z-(c.minZ-R),df=(c.maxZ+R)-pos.z,m=Math.min(dl,dr,dn,df);
+   if(m===dl)pos.x=c.minX-R; else if(m===dr)pos.x=c.maxX+R; else if(m===dn)pos.z=c.minZ-R; else pos.z=c.maxZ+R;
+  }
+ }
+ const fx=pos.x,fz=pos.z+18,fl=Math.hypot(fx,fz); // fountain basin (centre 0,-18, r≈6)
+ if(fl>0.001&&fl<6.4){pos.x=fx/fl*6.4;pos.z=-18+fz/fl*6.4;}
+}
+function enterWalk(){
+ if(walkMode){exitWalk();return;}
+ stopTour(); fly=null; camTour=null;
+ controls.autoRotate=false; btnOrbit.classList.remove('active');
+ walk.saved={pos:camera.position.clone(),tgt:controls.target.clone()};
+ walkMode=true; document.body.classList.add('walking');
+ btnWalkView.classList.add('active'); btnWalkView.textContent='🚶 Exit Walk (Esc)';
+ controls.enabled=false; keys.clear();
+ walk.yaw=0; walk.pitch=-.02; walk.vel.set(0,0,0); walk.bob=0;
+ camera.position.set(0,groundYAt(0,40)+1.7,40); // just inside the open front, looking north over the courtyard
+ camera.rotation.order='YXZ'; camera.rotation.set(walk.pitch,0,0);
+ renderer.domElement.style.cursor='crosshair';
+ walk.lockWanted=true;
+ try{
+  const p=renderer.domElement.requestPointerLock&&renderer.domElement.requestPointerLock({unadjustedMovement:true});
+  if(p&&p.catch)p.catch(()=>{try{renderer.domElement.requestPointerLock();}catch(e){}});
+ }catch(e){try{renderer.domElement.requestPointerLock();}catch(e2){}}
+}
+function exitWalk(){
+ if(!walkMode)return;
+ walkMode=false; document.body.classList.remove('walking');
+ btnWalkView.classList.remove('active'); btnWalkView.textContent='🚶 Walk View';
+ controls.enabled=true; keys.clear(); joyVec.x=joyVec.y=0;
+ const knob=document.getElementById('joyKnob'); if(knob)knob.style.transform='';
+ if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
+ renderer.domElement.style.cursor='grab';
+ if(walk.saved){camera.position.copy(walk.saved.pos);controls.target.copy(walk.saved.tgt);controls.update();}
+}
+function toggleWalk(){walkMode?exitWalk():enterWalk();}
+btnWalkView.onclick=toggleWalk;
+document.getElementById('btnLive').onclick=()=>{
+ try{ // embedded in the live simulation page: hand back to its Campus toggle
+  if(window.parent!==window&&window.parent.document.getElementById('btnCampus')){window.parent.document.getElementById('btnCampus').click();return;}
+ }catch(e){}
+ location.href='/simulation-live';
+};
+document.addEventListener('pointerlockchange',()=>{
+ if(walkMode&&walk.lockWanted&&document.pointerLockElement!==renderer.domElement)exitWalk(); // Esc left pointer lock
+});
+document.addEventListener('mousemove',e=>{
+ if(!walkMode||document.pointerLockElement!==renderer.domElement)return;
+ walk.yaw-=e.movementX*.0022;
+ walk.pitch=Math.max(-1.35,Math.min(1.35,walk.pitch-e.movementY*.0022));
+});
+let dragLook=null;
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(!walkMode||document.pointerLockElement===renderer.domElement)return;
+ dragLook={x:e.clientX,y:e.clientY};
+});
+addEventListener('pointermove',e=>{
+ if(!walkMode||!dragLook||document.pointerLockElement===renderer.domElement)return;
+ walk.yaw-=(e.clientX-dragLook.x)*.0045;
+ walk.pitch=Math.max(-1.35,Math.min(1.35,walk.pitch-(e.clientY-dragLook.y)*.0045));
+ dragLook={x:e.clientX,y:e.clientY};
+});
+addEventListener('pointerup',()=>{dragLook=null;});
+addEventListener('pointercancel',()=>{dragLook=null;});
+{ // touch joystick (coarse pointers): drag to walk, drag elsewhere to look
+ const joy=document.getElementById('joy'),knob=document.getElementById('joyKnob');let joyId=null;
+ const setJoy=e=>{
+  const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=e.clientX-cx,dy=e.clientY-cy;const l=Math.hypot(dx,dy),max=34;
+  if(l>max){dx=dx/l*max;dy=dy/l*max;}
+  knob.style.transform=`translate(${dx}px,${dy}px)`;joyVec.x=dx/max;joyVec.y=dy/max;
+ };
+ joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(e.pointerId);setJoy(e);});
+ joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)setJoy(e);});
+ const endJoy=e=>{if(e.pointerId!==joyId)return;joyId=null;joyVec.x=joyVec.y=0;knob.style.transform='';};
+ joy.addEventListener('pointerup',endJoy);joy.addEventListener('pointercancel',endJoy);
+}
+function updateWalk(dt){
+ const run=keys.has('ShiftLeft')||keys.has('ShiftRight');
+ const sp=run?12:5.5;
+ const f=((keys.has('KeyW')||keys.has('ArrowUp'))?1:0)-((keys.has('KeyS')||keys.has('ArrowDown'))?1:0)-joyVec.y;
+ const s=((keys.has('KeyD')||keys.has('ArrowRight'))?1:0)-((keys.has('KeyA')||keys.has('ArrowLeft'))?1:0)+joyVec.x;
+ _v1.set(-Math.sin(walk.yaw)*f+Math.cos(walk.yaw)*s,0,-Math.cos(walk.yaw)*f-Math.sin(walk.yaw)*s);
+ const mag=Math.hypot(f,s);
+ if(mag>0.01)_v1.normalize().multiplyScalar(sp*Math.min(1,mag)); else _v1.set(0,0,0);
+ walk.vel.lerp(_v1,Math.min(1,dt*8));
+ camera.position.addScaledVector(walk.vel,dt);
+ resolveWalkCollisions(camera.position);
+ const spd=walk.vel.length(); walk.bob+=dt*spd*1.7;
+ camera.position.y=groundYAt(camera.position.x,camera.position.z)+1.7+Math.sin(walk.bob*2)*.025*Math.min(1,spd/4);
+ camera.rotation.order='YXZ'; camera.rotation.set(walk.pitch,walk.yaw,0);
+}
+
+/* ---------- Animation ---------- */
+const clock=new THREE.Clock();let firstFrame=true,elapsed=0;
+function flashAmbulance(g,t){
+ const u=g.userData;if(!u.redMat)return;const ph=Math.sin(t*9)>0;
+ u.redMat.emissiveIntensity=ph?3:.15;u.blueMat.emissiveIntensity=ph?.15:3;
+ if(u.redLight){u.redLight.intensity=ph?70:0;u.blueLight.intensity=ph?0:70;}
+}
+const _v1=new THREE.Vector3(),_v2=new THREE.Vector3(),_v3=new THREE.Vector3();
+function groundYAt(x,z){ // building slab top vs outdoor ground (smooth at the open front z=44)
+ let gy=(Math.abs(x)<64.5&&z>-84.5&&z<44)?0.1:0;
+ if(z>=43&&z<47)gy*=Math.max(0,1-(z-43)/4);
+ return gy;
+}
+function updateWalkers(t,dt){
+ walkers.forEach(w=>{
+  const pos=w.g.position,q=w.parts;
+  if(!w.vel)w.vel=new THREE.Vector3();
+  // steer to the current waypoint (advance when close)
+  _v1.subVectors(w.route[w.seg],pos);_v1.y=0;
+  if(_v1.length()<(w.wheelchair?1.5:.95)){w.seg=(w.seg+1)%w.route.length;_v1.subVectors(w.route[w.seg],pos);_v1.y=0;}
+  // repulsion from other walkers (personal space ~1.7 m)
+  _v2.set(0,0,0);
+  for(const o of walkers){if(o===w)continue;_v3.subVectors(pos,o.g.position);_v3.y=0;const l=_v3.length();if(l>0.01&&l<1.7)_v2.addScaledVector(_v3.normalize(),(1.7-l)*2.4);}
+  _v1.normalize().multiplyScalar(w.speed).add(_v2);
+  // inertia: velocity eases toward desired (acceleration / deceleration, not teleporting)
+  w.vel.lerp(_v1,Math.min(1,dt*(w.wheelchair?1.5:2.6)));
+  const spd=w.vel.length(),sc=w.g.scale.x||1;
+  // heading turns smoothly; lean into the turn like a real body
+  const targetYaw=Math.atan2(w.vel.x,w.vel.z);
+  let dy=((targetYaw-w.yaw+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
+  const yawRate=THREE.MathUtils.clamp(dy/Math.max(dt,.001),-2.2,2.2);
+  w.yaw=angLerp(w.yaw,targetYaw,Math.min(1,dt*5));
+  pos.addScaledVector(w.vel,dt);
+  w.g.rotation.y=w.yaw;
+  // ---- gait: phase driven by actual travelled speed (kids take quicker steps) ----
+  const amp=Math.min(1,spd/Math.max(.4,w.speed*.85));
+  w.phase+=dt*spd*(w.wheelchair?3.4:4.4/Math.max(.55,sc));
+  const ph=w.phase,s=Math.sin(ph),push=w.wheelchair?0.55:1;
+  q.legL.rotation.x=s*.55*amp*push;q.legR.rotation.x=-s*.55*amp*push;
+  const kneeL=(Math.pow(Math.max(0,-Math.cos(ph)),1.4)*.95+.06)*amp*push+.03;
+  const kneeR=(Math.pow(Math.max(0,Math.cos(ph)),1.4)*.95+.06)*amp*push+.03;
+  q.shinL.rotation.x=kneeL;q.shinR.rotation.x=kneeR;
+  q.footL.rotation.x=-(q.legL.rotation.x+q.shinL.rotation.x)*.55+Math.max(0,s)*.35*amp;
+  q.footR.rotation.x=-(q.legR.rotation.x+q.shinR.rotation.x)*.55+Math.max(0,-s)*.35*amp;
+  // arms swing opposite the legs with bent elbows — or reach forward to push the wheelchair
+  if(w.wheelchair){
+   q.armL.rotation.x=q.armR.rotation.x=-.62;
+   q.foreL.rotation.x=q.foreR.rotation.x=-.32+Math.sin(ph)*.05;
+  }else{
+   q.armL.rotation.x=-s*.5*amp-.04;q.armR.rotation.x=s*.5*amp-.04;
+   q.armL.rotation.z=.07+Math.sin(ph)*.03;q.armR.rotation.z=-.07-Math.sin(ph)*.03;
+   q.foreL.rotation.x=-.42-Math.max(0,-s)*.4*amp;q.foreR.rotation.x=-.42-Math.max(0,s)*.4*amp;
+  }
+  // torso: counter-rotation, forward lean grows with speed, roll into turns, head stabilises
+  q.torso.rotation.y=-s*.09*amp;
+  q.torso.rotation.x=.04+amp*.06;
+  q.torso.rotation.z=THREE.MathUtils.clamp(yawRate*.09,-.16,.16)+Math.sin(ph)*.03*amp;
+  q.head.rotation.y=-q.torso.rotation.y*.7+Math.sin(t*.5+ph*.05)*.08;
+  q.head.rotation.x=-.02+Math.sin(ph*2)*.015;
+  // vertical bob synced to steps, on the correct ground height
+  pos.y=groundYAt(pos.x,pos.z)+(Math.abs(Math.cos(ph))*.045+Math.sin(ph*2)*.008)*sc*amp;
+  if(w.wheelchair){
+   const fwd=_v3.set(Math.sin(w.yaw),0,Math.cos(w.yaw));
+   w.wheelchair.position.copy(pos).addScaledVector(fwd,1.45);
+   w.wheelchair.position.y=groundYAt(w.wheelchair.position.x,w.wheelchair.position.z);
+   w.wheelchair.rotation.y=w.yaw;
+  }
+ });
+ // hard body separation so nobody walks through anybody else
+ for(let i=0;i<walkers.length;i++)for(let j=i+1;j<walkers.length;j++){
+  const a=walkers[i].g.position,b=walkers[j].g.position;
+  _v1.subVectors(b,a);_v1.y=0;const l=_v1.length();
+  if(l>0.001&&l<.72){_v1.normalize().multiplyScalar((.72-l)/2);a.addScaledVector(_v1,-1);b.addScaledVector(_v1,1);}
+ }
+}
+function updateVehicles(t,dt){
+ vehicles.forEach(v=>{
+  if(v.parked){flashAmbulance(v.g,t);return;}
+  const pos=v.g.position,target=v.route[v.seg];
+  const to=new THREE.Vector3().subVectors(target,pos);to.y=0;
+  if(to.length()<3.2)v.seg=(v.seg+1)%v.route.length;
+  else{const dir=to.clone().normalize();v.cur=(v.cur===undefined?v.speed:v.cur);v.cur+=(v.speed-v.cur)*Math.min(1,dt*1.4);pos.addScaledVector(dir,v.cur*dt);
+   v.g.rotation.y=angLerp(v.g.rotation.y,Math.atan2(dir.x,dir.z),Math.min(1,dt*1.8));
+   (v.wheels||v.g.userData.wheels||[]).forEach(wh=>wh.rotation.x+=(v.cur||v.speed)*dt/.5);}
+  pos.y=Math.abs(Math.sin(t*7+v.speed))*.03;
+  if(v.amb)flashAmbulance(v.g,t);
+ });
+}
+function updateHelicopter(t,dt){
+ if(!heliParts.g)return;
+ heliParts.main.rotation.y+=dt*16;heliParts.tail.rotation.x+=dt*26;
+ heliParts.g.position.y=3.1+Math.sin(t*.9)*.5;
+ heliParts.g.rotation.z=Math.sin(t*.55)*.035;heliParts.g.rotation.x=Math.sin(t*.7)*.025;
+ heliParts.beacon.material.emissiveIntensity=(Math.sin(t*5)>0)?3:.2;
+}
+function updateFountain(t){
+ if(!fountainDrops)return;const{pos,seeds,pts}=fountainDrops;
+ seeds.forEach((s,i)=>{const p=(t*s.s*.55+s.p)%1;const r=s.r*p;
+  pos[i*3]=Math.cos(s.a)*r;pos[i*3+2]=Math.sin(s.a)*r;
+  pos[i*3+1]=3.7+(1-Math.pow(2*p-1,2))*1.7-p*2.7;});
+ pts.geometry.attributes.position.needsUpdate=true;
+}
+/* Pause rendering when the tab is hidden so the scene does not burn CPU in
+   the background; resume cleanly (clock reset) when visible again. */
+let sceneOnScreen=true,liteAcc=0;
+if('IntersectionObserver' in window){new IntersectionObserver(es=>{es.forEach(e=>{sceneOnScreen=e.isIntersecting;});},{threshold:0}).observe(app);}
+function animate(){
+ requestAnimationFrame(animate);
+ const rawDt=clock.getDelta();
+ if(document.hidden||!sceneOnScreen)return;
+ let dt=Math.min(rawDt,.05);
+ if(LITE){liteAcc+=dt;if(liteAcc<1/30)return;dt=Math.min(liteAcc,.05);liteAcc=0;}
+ elapsed+=dt;const t=elapsed;
+ if(walkMode)updateWalk(dt);
+ else{
+  if(camTour)updateCamTour(dt);
+  else if(fly){fly.t+=dt/fly.dur;const k=ease(Math.min(1,fly.t));camera.position.lerpVectors(fly.fp,fly.tp,k);controls.target.lerpVectors(fly.ft,fly.tt,k);if(fly.t>=1)fly=null;}
+  keyboardMove(dt);
+ }
+ updateWalkers(t,dt);updateLocalMovers(t,dt);updateVehicles(t,dt);updateHelicopter(t,dt);updateFountain(t);
+ animated.forEach(f=>f(t,dt));
+ flags.forEach((f,i)=>{f.rotation.y=Math.sin(t*2.2+i*1.3)*.22;});
+ if(halo.visible){const s=1+Math.sin(t*4)*.008;halo.material.opacity=.75+Math.sin(t*4)*.25;}
+ if(!walkMode)controls.update();
+ renderer.render(scene,camera);
+ if(firstFrame){firstFrame=false;const L=document.getElementById('loader');L.style.opacity='0';setTimeout(()=>L.style.display='none',650);
+  if(new URLSearchParams(location.search).get('walk')==='1')enterWalk(); // deep link straight into Walk View
+  else{camera.position.set(150,115,165);flyTo(VIEWS['Overview'][0],VIEWS['Overview'][1],2.6);}}
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+
+
+
+
+</script></body></html>

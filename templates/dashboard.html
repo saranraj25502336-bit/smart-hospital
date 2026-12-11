@@ -1,0 +1,603 @@
+{% extends "base.html" %}
+{% set nav_role = 'patient' %}
+{% block title %}Patient Dashboard{% endblock %}
+
+{% block head_extra %}
+<script src="{{ url_for('static', filename='js/portal.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+            <!-- Welcome Section -->
+            <div class="animate-fadeInDown" style="margin-bottom: 22px;">
+                <div class="portal-page-head" style="margin-bottom: 0;">
+                    <div class="portal-hero-id">
+                        <div class="portal-avatar-wrap">
+                            <div class="portal-avatar" role="button" tabindex="0"
+                                 title="Click to change your face photo"
+                                 onclick="document.getElementById('patientPhotoInput').click()"
+                                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('patientPhotoInput').click();}">
+                                <span class="portal-avatar-initials">{{ (patient.name or 'P')[0]|upper }}</span>
+                                {% if patient_image %}
+                                <img src="{{ url_for('static', filename='uploads/' + patient_image) }}"
+                                     alt="{{ patient.name }}"
+                                     onerror="this.remove()">
+                                {% endif %}
+                                <span class="portal-avatar-overlay">
+                                    <i class="fas fa-camera"></i>
+                                    <span>{{ 'Change' if patient_image else 'Add photo' }}</span>
+                                </span>
+                            </div>
+                            <label class="portal-avatar-edit" for="patientPhotoInput" title="Update profile photo">
+                                <i class="fas fa-camera"></i>
+                            </label>
+                            <input type="file" id="patientPhotoInput" class="portal-photo-input"
+                                   accept="image/png,image/jpeg" onchange="uploadPatientPhoto(this)">
+                        </div>
+                        <div>
+                            <div class="portal-eyebrow">Patient Portal</div>
+                            <h1>Welcome back, {{ patient.name }}!</h1>
+                            <p>Your face photo is at the top left. Tap it to change it.</p>
+                        </div>
+                    </div>
+                    <div class="portal-actions">
+                        <a href="/appointments" class="btn-gold"><i class="fas fa-calendar-plus"></i> Book Appointment</a>
+                        <a href="/my-queue" class="btn-royal"><i class="fas fa-ticket-alt"></i> Live Queue</a>
+                    </div>
+                </div>
+            </div>
+
+            {# ---------- 5-step live patient journey ---------- #}
+            <ul class="journey">
+                {% for step in journey.steps %}
+                <li class="journey-step {{ step.state }}">
+                    <div class="journey-dot">{% if step.state == 'done' %}<i class="fas fa-check"></i>{% else %}{{ loop.index }}{% endif %}</div>
+                    <div class="journey-label">{{ step.label }}</div>
+                    <div class="journey-hint">{{ step.hint }}</div>
+                </li>
+                {% endfor %}
+            </ul>
+
+            {# ---------- Self check-in: face / QR / patient ID ---------- #}
+            <div class="portal-panel" id="selfCheckinPanel">
+                <div class="portal-panel-head">
+                    <h3><i class="fas fa-fingerprint"></i> Check In Now</h3>
+                    <span class="meta">Face scan · QR ticket · Patient ID</span>
+                </div>
+                {% if journey.checkin %}
+                <p class="selfcheck-hint" style="color: var(--success); font-weight: 600;">
+                    <i class="fas fa-circle-check"></i> You are already checked in today{% if journey.token %} — token <b>{{ journey.token.token_code }}</b>{% endif %}.
+                    Checking in again is blocked by RULE 008 and returns this same token.
+                </p>
+                {% endif %}
+                <div class="mode-tabs">
+                    <button type="button" id="tabFace" class="mode-tab active" onclick="setSelfMode('face')"><i class="fas fa-camera"></i> Face scan</button>
+                    <button type="button" id="tabQr" class="mode-tab" onclick="setSelfMode('qr')"><i class="fas fa-qrcode"></i> QR ticket</button>
+                    <button type="button" id="tabId" class="mode-tab" onclick="setSelfMode('id')"><i class="fas fa-id-card"></i> Patient ID</button>
+                </div>
+
+                <div class="mode-panel active" id="panelFace">
+                    <p class="selfcheck-hint">Look at the camera and scan — your face is matched to your registered profile before check-in.</p>
+                    <video id="selfVideo" class="cam-frame" autoplay playsinline muted></video>
+                    <canvas id="selfCanvas" style="display:none;"></canvas>
+                    <div class="portal-actions">
+                        <button type="button" class="btn-gold" onclick="selfCheckinFace()"><i class="fas fa-camera"></i> Scan face &amp; check in</button>
+                        <button type="button" class="btn-outline-royal" onclick="selfStartCam()">Start camera</button>
+                    </div>
+                </div>
+
+                <div class="mode-panel" id="panelQr">
+                    <p class="selfcheck-hint">Open your QR ticket and paste the token shown under the code.</p>
+                    <input id="selfQrToken" class="selfcheck-input" placeholder="Paste your QR token…" autocomplete="off">
+                    <div class="portal-actions">
+                        <button type="button" class="btn-gold" onclick="selfCheckinQr()"><i class="fas fa-check"></i> Verify &amp; check in</button>
+                        {% if journey.qr_available %}
+                        <a href="/appointment/{{ journey.appointment.appointment_id }}/qr" target="_blank" class="btn-outline-royal"><i class="fas fa-qrcode"></i> Open my QR ticket</a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="mode-panel" id="panelId">
+                    <p class="selfcheck-hint">Confirm your patient ID to check in with the reception ID workflow.</p>
+                    <input id="selfPatientId" class="selfcheck-input" value="{{ patient.patient_id }}" inputmode="numeric" placeholder="Patient ID">
+                    <div class="portal-actions">
+                        <button type="button" class="btn-gold" onclick="selfCheckinId()"><i class="fas fa-check"></i> Check in with my ID</button>
+                    </div>
+                </div>
+
+                <div id="selfMsg" class="selfcheck-msg"></div>
+            </div>
+            <div id="dashboardDecision"></div>
+
+            {% if journey.department_name or journey.token %}
+            <div class="portal-panel">
+                <div class="portal-panel-head">
+                    <h3><i class="fas fa-route"></i> Current Visit</h3>
+                    {% if journey.department_name %}<span class="status-chip approved">{{ journey.department_name }}</span>{% endif %}
+                </div>
+                <div class="metric-row" style="margin-bottom: 0;">
+                    {% if journey.token %}
+                    <div class="metric"><div class="n">{{ journey.token.token_code }}</div><div class="t">Queue token</div></div>
+                    <div class="metric"><div class="n">{{ journey.ahead }}</div><div class="t">Patients ahead</div></div>
+                    <div class="metric"><div class="n">~{{ journey.est_wait }} min</div><div class="t">Est. wait</div></div>
+                    {% else %}
+                    <div class="metric"><div class="n">{{ journey.appointment.status|capitalize if journey.appointment else 'Scheduled' }}</div><div class="t">Appointment</div></div>
+                    <div class="metric"><div class="n">{{ journey.appointment.appointment_date if journey.appointment else '—' }}</div><div class="t">Date</div></div>
+                    <div class="metric"><div class="n">{{ journey.appointment.appointment_time if journey.appointment else '—' }}</div><div class="t">Time</div></div>
+                    {% endif %}
+                    {% if journey.doctor_name %}
+                    <div class="metric"><div class="n" style="font-size: 0.95rem;">{{ journey.doctor_name }}</div><div class="t">Doctor</div></div>
+                    {% endif %}
+                </div>
+                {% if journey.qr_available %}
+                <div style="margin-top: 14px;" class="portal-actions">
+                    <a href="/appointment/{{ journey.appointment.appointment_id }}/qr" target="_blank" class="btn-gold"><i class="fas fa-qrcode"></i> Open QR Ticket</a>
+                    <a href="/my-queue" class="btn-outline-royal">View live queue</a>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <!-- Stats Grid -->
+            <div class="stats-grid">
+                <div class="stat-card animate-fadeInUp delay-1">
+                    <div class="stat-icon blue">
+                        <i class="fas fa-calendar-check"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h4>{{ appointments|length if appointments else 0 }}</h4>
+                        <p>Appointments</p>
+                    </div>
+                </div>
+
+                <div class="stat-card animate-fadeInUp delay-2">
+                    <div class="stat-icon green">
+                        <i class="fas fa-file-medical"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h4>{{ medical_records|length if medical_records else 0 }}</h4>
+                        <p>Medical Records</p>
+                    </div>
+                </div>
+
+                <div class="stat-card animate-fadeInUp delay-3">
+                    <div class="stat-icon yellow">
+                        <i class="fas fa-user-md"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h4>{{ doctors|length if doctors else 6 }}</h4>
+                        <p>Available Doctors</p>
+                    </div>
+                </div>
+
+                <div class="stat-card animate-fadeInUp delay-4">
+                    <div class="stat-icon red">
+                        <i class="fas fa-heartbeat"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h4>{{ patient.age }}</h4>
+                        <p>Age</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Grid -->
+            <div class="grid-2">
+                <!-- Medical Records & Prescriptions -->
+                <div class="card animate-fadeInUp delay-2">
+                    <div class="card-header">
+                        <h3><i class="fas fa-notes-medical"></i> Medical Records & Prescriptions</h3>
+                        <span class="badge badge-primary">{{ medical_records|length if medical_records else 0 }} Records</span>
+                    </div>
+                    <div class="card-body" style="max-height: 500px; overflow-y: auto;">
+                        {% if medical_records %} {% for record in medical_records %}
+                        <div style="padding: 16px; border: 1px solid #e0e6f8; border-radius: var(--radius-md); margin-bottom: 12px; background: white;">
+                            <!-- Doctor Header -->
+                            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 2px solid var(--bg-light);">
+                                <div style="width: 44px; height: 44px; background: rgba(26,54,93,0.08); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 18px;">
+                                    <i class="fas fa-user-md"></i>
+                                </div>
+                                <div style="flex: 1;">
+                                    <div style="font-weight: 700; font-size: 0.95rem; color: var(--primary);">Dr. {{ record.doctor_name }}</div>
+                                    <div style="color: var(--text-secondary); font-size: 0.75rem;">
+                                        <i class="fas fa-calendar"></i> {{ record.visit_date }} {% if record.doctor_notes %}
+                                        <span style="margin-left: 10px;"><i class="fas fa-stethoscope"></i> {{ record.doctor_notes[:30] }}{% if record.doctor_notes|length > 30 %}...{% endif %}</span> {% endif %}
+                                    </div>
+                                </div>
+                                <div style="width: 32px; height: 32px; background: rgba(47,133,90,0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--success);">
+                                    <i class="fas fa-check"></i>
+                                </div>
+                            </div>
+
+                            <!-- Symptoms -->
+                            {% if record.symptoms %}
+                            <div style="margin-bottom: 10px; padding: 8px 12px; background: #faf7ff; border-radius: var(--radius-sm); border-left: 3px solid var(--warning);">
+                                <div style="font-size: 0.75rem; color: var(--warning); font-weight: 600; margin-bottom: 2px;"><i class="fas fa-thermometer-half"></i> SYMPTOMS</div>
+                                <div style="font-size: 0.85rem;">{{ record.symptoms }}</div>
+                            </div>
+                            {% endif %}
+
+                            <!-- Diagnosis -->
+                            <div style="margin-bottom: 10px; padding: 8px 12px; background: #eef3ff; border-radius: var(--radius-sm); border-left: 3px solid var(--info);">
+                                <div style="font-size: 0.75rem; color: var(--info); font-weight: 600; margin-bottom: 2px;"><i class="fas fa-diagnoses"></i> DIAGNOSIS</div>
+                                <div style="font-size: 0.85rem; font-weight: 600;">{{ record.diagnosis }}</div>
+                            </div>
+
+                            <!-- Prescription -->
+                            <div style="padding: 8px 12px; background: #f0fff4; border-radius: var(--radius-sm); border-left: 3px solid var(--success);">
+                                <div style="font-size: 0.75rem; color: var(--success); font-weight: 600; margin-bottom: 2px;"><i class="fas fa-pills"></i> PRESCRIPTION</div>
+                                <div style="font-size: 0.85rem; white-space: pre-wrap;">{{ record.prescription }}</div>
+                            </div>
+
+                            <!-- Doctor Notes -->
+                            {% if record.doctor_notes %}
+                            <div style="margin-top: 10px; padding: 8px 12px; background: var(--bg-light); border-radius: var(--radius-sm);">
+                                <div style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; margin-bottom: 2px;"><i class="fas fa-notes-medical"></i> DOCTOR'S NOTES</div>
+                                <div style="font-size: 0.82rem; color: var(--text-secondary); font-style: italic;">{{ record.doctor_notes }}</div>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %} {% else %}
+                        <div class="empty-state">
+                            <i class="fas fa-file-medical"></i>
+                            <h3>No Medical Records Yet</h3>
+                            <p style="font-size: 0.85rem;">Your medical records and prescriptions will appear here once a doctor adds them.</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Appointments -->
+                <div class="card animate-fadeInUp delay-3">
+                    <div class="card-header">
+                        <h3><i class="fas fa-calendar-alt"></i> Appointments</h3>
+                        <a href="/appointments" class="btn btn-sm btn-primary">Book New</a>
+                    </div>
+                    <div class="card-body">
+                        {% if appointments %} {% for apt in appointments %}
+                        <div style="padding: 14px; border-bottom: 1px solid #eef2fe; display: flex; align-items: center; gap: 12px;">
+                            <div style="width: 44px; height: 44px; background: rgba(189,30,46,0.06); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; color: var(--secondary); font-size: 18px;">
+                                <i class="fas fa-calendar-day"></i>
+                            </div>
+                            <div style="flex: 1;">
+                                <div style="font-weight: 600; font-size: 0.88rem; margin-bottom: 2px;">Dr. {{ apt.doctor_name }}</div>
+                                <div style="color: var(--text-secondary); font-size: 0.78rem;">{{ apt.specialization }} • {{ apt.appointment_date }}</div>
+                            </div>
+                            <div>
+                                <span class="badge {% if apt.status == 'approved' %}badge-success{% elif apt.status == 'rejected' %}badge-danger{% else %}badge-warning{% endif %}">
+                                        {{ apt.appointment_time }} • {{ apt.status }}
+                                    </span>
+                            </div>
+                        </div>
+                        {% endfor %} {% else %}
+                        <div class="empty-state">
+                            <i class="fas fa-calendar-times"></i>
+                            <h3>No Appointments</h3>
+                            <p style="font-size: 0.85rem;">Book an appointment to get started</p>
+                            <a href="/appointments" class="btn btn-primary btn-sm mt-20">
+                                <i class="fas fa-plus"></i> Book Now
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            {% if prescriptions %}
+            <!-- Pharmacy prescriptions -->
+            <div class="card animate-fadeInUp delay-4 mt-30">
+                <div class="card-header">
+                    <h3><i class="fas fa-prescription-bottle-medical"></i> My Prescriptions</h3>
+                    <span class="badge badge-primary">{{ prescriptions|length }}</span>
+                </div>
+                <div class="card-body">
+                    {% for rx in prescriptions %}
+                    <div style="border:1px solid #e3e8f6; border-radius:14px; padding:14px 16px; margin-bottom:12px;">
+                        <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center;">
+                            <strong style="color:#123470;">{{ rx.prescription_no }}</strong>
+                            <span class="status-chip {{ 'completed' if rx.status == 'DISPENSED' else 'waiting' }}">{{ rx.status_label }}</span>
+                        </div>
+                        <div style="font-size:.8rem; color:#5a6488; margin-top:4px;">
+                            {{ rx.created_at }} · Dr. {{ rx.doctor_name or '—' }}
+                            {% if rx.department_name %} · {{ rx.department_name }}{% endif %}
+                            {% if rx.diagnosis %} · <b>{{ rx.diagnosis }}</b>{% endif %}
+                        </div>
+                        <ul style="margin:8px 0 0; padding-left:18px; font-size:.82rem; color:#3b4568;">
+                            {% for item in rx['items'] %}
+                            <li>{{ item.medicine_name }} {{ item.strength }} — {{ item.dosage }}, {{ item.frequency }}
+                                ({{ item.dispensed_qty }} of {{ item.quantity }} dispensed)</li>
+                            {% endfor %}
+                        </ul>
+                        {% if rx.collected_at %}
+                        <div style="font-size:.76rem; color:#1f7a4c; margin-top:6px;">
+                            <i class="fas fa-check-circle"></i> Collected {{ rx.collected_at }}{% if rx.pharmacist_name %} · {{ rx.pharmacist_name }}{% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Patient Details Card with Profile Picture -->
+            <div class="card animate-fadeInUp delay-4 mt-30">
+                <div class="card-header">
+                    <h3><i class="fas fa-user"></i> Patient Profile</h3>
+                </div>
+                <div class="card-body">
+                    <div style="display: flex; align-items: center; gap: 24px; flex-wrap: wrap;">
+                        <!-- Profile Avatar / Photo -->
+                        <div style="flex-shrink: 0; text-align: center;">
+                            <div class="portal-avatar" id="profileAvatar" role="button" tabindex="0"
+                                 title="Click to change your face photo"
+                                 onclick="document.getElementById('patientPhotoInput').click()"
+                                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('patientPhotoInput').click();}">
+                                <span class="portal-avatar-initials">{{ patient.name[0] }}</span>
+                                {% if patient_image %}
+                                <img src="{{ url_for('static', filename='uploads/' + patient_image) }}"
+                                     alt="{{ patient.name }}"
+                                     onerror="this.remove()">
+                                {% endif %}
+                                <span class="portal-avatar-overlay">
+                                    <i class="fas fa-camera"></i>
+                                    <span>{{ 'Change' if patient_image else 'Add photo' }}</span>
+                                </span>
+                            </div>
+                            <div style="margin-top: 8px;">
+                                <span class="badge badge-success">Patient</span>
+                            </div>
+                        </div>
+                        <!-- Patient Details -->
+                        <div style="flex: 1; min-width: 200px;">
+                            <h2 style="font-size: 1.4rem; margin-bottom: 4px; font-family: 'Playfair Display', serif;">{{ patient.name }}</h2>
+                            <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 14px;">
+                                <i class="fas fa-id-card"></i> Patient ID: #{{ patient.patient_id }}
+                                <span style="margin: 0 8px;">|</span>
+                                <i class="fas fa-calendar"></i> Age: {{ patient.age }}
+                            </p>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 400px;">
+                                <div style="padding: 8px 12px; background: var(--bg-light); border-radius: var(--radius-sm);">
+                                    <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Email</div>
+                                    <div style="font-size: 0.85rem; font-weight: 600;">{{ patient.email }}</div>
+                                </div>
+                                <div style="padding: 8px 12px; background: var(--bg-light); border-radius: var(--radius-sm);">
+                                    <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Phone</div>
+                                    <div style="font-size: 0.85rem; font-weight: 600;">{{ patient.phone }}</div>
+                                </div>
+                                <div style="padding: 8px 12px; background: var(--bg-light); border-radius: var(--radius-sm);">
+                                    <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Registered</div>
+                                    <div style="font-size: 0.85rem; font-weight: 600;">{{ patient.registration_date }}</div>
+                                </div>
+                                <div style="padding: 8px 12px; background: var(--bg-light); border-radius: var(--radius-sm);">
+                                    <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Age</div>
+                                    <div style="font-size: 0.85rem; font-weight: 600;">{{ patient.age }} years</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+    <!-- Chatbot Widget -->
+    <div class="chatbot-widget">
+        <div class="chatbot-panel" id="chatbotPanel">
+            <div class="chatbot-header">
+                <i class="fas fa-robot"></i>
+                <div class="chatbot-header-title">
+                    <div style="font-weight: 600;">MediCare AI Assistant</div>
+                    <div style="font-size: 0.7rem; opacity: 0.8;">Multilingual - Voice supported</div>
+                </div>
+                <div class="chatbot-header-tools">
+                    <select id="chatbotLang" class="chatbot-lang-select" title="Select language" onchange="onLangChange()">
+                        <option value="">Auto</option>
+                        <option>English</option>
+                        <option>हिन्दी (Hindi)</option>
+                        <option>தமிழ் (Tamil)</option>
+                        <option>తెలుగు (Telugu)</option>
+                        <option>বাংলা (Bengali)</option>
+                        <option>मराठी (Marathi)</option>
+                        <option>ગુજરાતી (Gujarati)</option>
+                        <option>اردو (Urdu)</option>
+                        <option>ਪੰਜਾਬੀ (Punjabi)</option>
+                        <option>മലയാളം (Malayalam)</option>
+                        <option>ಕನ್ನಡ (Kannada)</option>
+                        <option>Español (Spanish)</option>
+                        <option>Français (French)</option>
+                        <option>Deutsch (German)</option>
+                        <option>العربية (Arabic)</option>
+                        <option>Português (Portuguese)</option>
+                        <option>Русский (Russian)</option>
+                        <option>中文 (Chinese)</option>
+                        <option>日本語 (Japanese)</option>
+                        <option>한국어 (Korean)</option>
+                    </select>
+                    <button class="tts-toggle-btn" id="ttsToggleBtn" title="Voice replies ON (click to mute)" onclick="toggleTTS()"><i class="fas fa-volume-up"></i></button>
+                    <button type="button" class="tts-toggle-btn chatbot-close-btn" title="Close chat" onclick="toggleChatbot()"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+            <div class="chatbot-messages" id="chatbotMessages">
+                <div class="message bot">
+                    <div class="message-content">
+                        Hello {{ patient.name }}! I'm your personal health assistant. How can I help you today?
+                    </div>
+                </div>
+            </div>
+            <div class="chatbot-suggestions">
+                <button class="suggestion-chip chip-symptom" onclick="sendSuggestion('I have fever')">
+                    <i class="fas fa-thermometer-half"></i> Fever
+                </button>
+                <button class="suggestion-chip chip-symptom" onclick="sendSuggestion('I have headache')">
+                    <i class="fas fa-head-side-cough"></i> Headache
+                </button>
+                <button class="suggestion-chip chip-hospital" onclick="sendSuggestion('Book appointment')">
+                    <i class="fas fa-calendar"></i> Appointment
+                </button>
+            </div>
+            <div class="chatbot-input">
+                <input type="text" id="chatbotInput" placeholder="Type your message..." onkeypress="if(event.key==='Enter')sendMessage()">
+                <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Voice input"><i class="fas fa-microphone"></i></button>
+                <button onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+        <button class="chatbot-toggle" onclick="toggleChatbot()">
+            <i class="fas fa-comment-medical"></i>
+        </button>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        function showToast(type, message) {
+            const container = document.getElementById('toastContainer');
+            const icons = {
+                success: 'fa-check-circle',
+                error: 'fa-times-circle',
+                warning: 'fa-exclamation-triangle',
+                info: 'fa-info-circle'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.innerHTML = `<i class="fas ${icons[type]}"></i> ${message}`;
+            toast.onclick = () => toast.remove();
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                setTimeout(() => toast.remove(), 300);
+            }, 5000);
+        }
+    </script>
+{% endblock %}
+
+    {% block scripts %}
+    <script src="/static/js/chatbot.js"></script>
+    <script>
+        var SELF_CSRF = {{ csrf_token|tojson }};
+        var selfStream = null;
+
+        function uploadPatientPhoto(input) {
+            var file = input.files && input.files[0];
+            if (!file) return;
+
+            if (file.size > 5 * 1024 * 1024) {
+                showToast('error', 'Image must be smaller than 5 MB.');
+                input.value = '';
+                return;
+            }
+
+            var fd = new FormData();
+            fd.append('photo', file);
+            fd.append('csrf_token', SELF_CSRF);
+
+            showToast('info', 'Uploading profile photo…');
+            fetch('/api/patient/photo', { method: 'POST', body: fd })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (!d.success) throw new Error(d.message || 'Upload failed');
+                    document.querySelectorAll('.portal-avatar').forEach(function (avatar) {
+                        var img = avatar.querySelector('img');
+                        if (!img) {
+                            img = document.createElement('img');
+                            img.alt = {{ patient.name|tojson }};
+                            img.onerror = function () { this.remove(); };
+                            avatar.appendChild(img);
+                        }
+                        img.src = d.image_url;
+                        var label = avatar.querySelector('.portal-avatar-overlay span');
+                        if (label) label.textContent = 'Change';
+                    });
+                    showToast('success', d.message);
+                    input.value = '';
+                })
+                .catch(function (e) {
+                    showToast('error', e.message || 'Upload failed');
+                    input.value = '';
+                });
+        }
+
+        function setSelfMode(mode) {
+            ['face', 'qr', 'id'].forEach(function (m) {
+                var tab = document.getElementById('tab' + m.charAt(0).toUpperCase() + m.slice(1));
+                var panel = document.getElementById('panel' + m.charAt(0).toUpperCase() + m.slice(1));
+                if (tab) tab.classList.remove('active');
+                if (panel) panel.classList.remove('active');
+            });
+            var activeTab = document.getElementById('tab' + mode.charAt(0).toUpperCase() + mode.slice(1));
+            var activePanel = document.getElementById('panel' + mode.charAt(0).toUpperCase() + mode.slice(1));
+            if (activeTab) activeTab.classList.add('active');
+            if (activePanel) activePanel.classList.add('active');
+            if (mode === 'face') selfStartCam();
+        }
+
+        function selfStartCam() {
+            if (!navigator.mediaDevices) {
+                selfMessage('Camera not available in this browser — use QR or your patient ID.', true);
+                return;
+            }
+            navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' } })
+                .then(function (s) {
+                    if (selfStream) { selfStream.getTracks().forEach(function (t) { t.stop(); }); }
+                    selfStream = s;
+                    document.getElementById('selfVideo').srcObject = s;
+                })
+                .catch(function () {
+                    selfMessage('Camera permission denied — use QR or your patient ID.', true);
+                });
+        }
+
+        function selfMessage(text, isError) {
+            var el = document.getElementById('selfMsg');
+            el.textContent = text || '';
+            el.className = 'selfcheck-msg ' + (isError ? 'error' : 'ok');
+        }
+
+        function selfPost(body) {
+            body.csrf_token = SELF_CSRF;
+            selfMessage('Checking you in…', false);
+            return fetch('/api/my-checkin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            }).then(function (r) { return r.json(); })
+              .catch(function () { return { success: false, message: 'Connection error. Please retry.' }; });
+        }
+
+        function selfDone(d) {
+            renderDecisionCard('dashboardDecision', d);
+            if (d.success) {
+                selfMessage('Checked in — token ' + ((d.token && d.token.token_code) || '') + '. Refreshing your live queue…', false);
+                setTimeout(function () { location.reload(); }, 4000);
+            } else {
+                selfMessage(d.message || 'Check-in failed.', true);
+            }
+        }
+
+        function selfCheckinFace() {
+            var v = document.getElementById('selfVideo');
+            var c = document.getElementById('selfCanvas');
+            if (!v || !v.srcObject) { selfMessage('Camera is not ready — use QR or your patient ID.', true); return; }
+            c.width = v.videoWidth || 640;
+            c.height = v.videoHeight || 480;
+            c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+            var imageData = c.toDataURL('image/jpeg', 0.9);
+            selfPost({ method: 'face', image: imageData }).then(selfDone);
+        }
+
+        function selfCheckinQr() {
+            var token = (document.getElementById('selfQrToken').value || '').trim();
+            if (!token) { selfMessage('Paste your QR token first.', true); return; }
+            selfPost({ method: 'qr', qr_token: token }).then(selfDone);
+        }
+
+        function selfCheckinId() {
+            var pid = (document.getElementById('selfPatientId').value || '').trim();
+            if (!pid) { selfMessage('Enter your patient ID.', true); return; }
+            selfPost({ method: 'id', patient_id: pid }).then(selfDone);
+        }
+
+        // Camera is started only when the patient presses "Start camera" (no auto prompt).
+    </script>
+    {% endblock %}

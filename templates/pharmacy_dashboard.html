@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% set nav_role = 'pharmacist' %}
+{% block title %}Pharmacy Overview{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pharmacy.css') }}">
+<script src="{{ url_for('static', filename='js/pharmacy.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="ph-head">
+  <div>
+    <div class="ph-eyebrow">Pharmacy Portal</div>
+    <h1>Dispensing overview</h1>
+    <p>Live prescription queue, collection status and stock alerts for today.</p>
+  </div>
+  <div class="portal-actions">
+    <a href="/pharmacy/collect" class="btn-gold"><i class="fas fa-hand-holding-medical"></i> Patient collection</a>
+    <a href="/pharmacy/inventory" class="btn-outline-royal"><i class="fas fa-boxes-stacked"></i> Inventory</a>
+  </div>
+</div>
+
+<div class="ph-stats">
+  <div class="ph-stat"><div class="n">{{ stats.total_today }}</div><div class="l">Prescriptions today</div></div>
+  <div class="ph-stat warn"><div class="n">{{ stats.pending + stats.preparing }}</div><div class="l">Pending</div></div>
+  <div class="ph-stat ok"><div class="n">{{ stats.ready }}</div><div class="l">Ready for collection</div></div>
+  <div class="ph-stat ok"><div class="n">{{ stats.dispensed }}</div><div class="l">Dispensed today</div></div>
+  <div class="ph-stat warn"><div class="n">{{ stats.partial }}</div><div class="l">Partially dispensed</div></div>
+  <div class="ph-stat danger"><div class="n">{{ low_stock_count }}</div><div class="l">Low-stock medicines</div></div>
+</div>
+
+<div class="ph-grid">
+  <div class="ph-panel">
+    <div class="ph-panel-head">
+      <h3><i class="fas fa-clipboard-list"></i> Pending prescriptions</h3>
+      <a href="/pharmacy/prescriptions" class="ph-btn ghost">Open queue</a>
+    </div>
+    <div class="ph-panel-body">
+      {% if pending %}
+        {% for rx in pending %}
+        <div class="rx-row">
+          <div class="rx-row-top">
+            <b class="mono">{{ rx.prescription_no }}</b>
+            <span class="ph-pill {{ 'preparing' if rx.status == 'PREPARING' else 'pending' }}">{{ rx.status_label }}</span>
+          </div>
+          <div class="rx-row-sub">
+            #{{ rx.patient_id }} {{ rx.patient_name }} · Dr. {{ rx.doctor_name or '—' }}
+            {% if rx.department_name %} · {{ rx.department_name }}{% endif %} · {{ rx.created_at }}
+          </div>
+          <ul class="rx-med-inline">
+            {% for item in rx['items'][:4] %}
+            <li>{{ item.medicine_name }} {{ item.strength }} — {{ item.dosage }}, {{ item.frequency }} (x{{ item.quantity }})</li>
+            {% endfor %}
+          </ul>
+          <div class="rx-row-actions">
+            <a href="/pharmacy/prescription/{{ rx.prescription_id }}" class="ph-btn blue"><i class="fas fa-box-open"></i> Prepare</a>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <div class="ph-empty"><i class="fas fa-check-circle"></i> No pending prescriptions. The queue is clear.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="ph-panel">
+    <div class="ph-panel-head">
+      <h3><i class="fas fa-hand-holding-medical"></i> Ready / partial</h3>
+      <a href="/pharmacy/collect" class="ph-btn ghost"><i class="fas fa-fingerprint"></i> Identify patient</a>
+    </div>
+    <div class="ph-panel-body">
+      {% if ready %}
+        {% for rx in ready %}
+        <div class="rx-row">
+          <div class="rx-row-top">
+            <b class="mono">{{ rx.prescription_no }}</b>
+            <span class="ph-pill {{ 'partial' if rx.status == 'PARTIALLY_DISPENSED' else 'ready' }}">{{ rx.status_label }}</span>
+          </div>
+          <div class="rx-row-sub">#{{ rx.patient_id }} {{ rx.patient_name }} · {{ rx.created_at }}</div>
+          <div class="rx-row-actions">
+            <a href="/pharmacy/prescription/{{ rx.prescription_id }}" class="ph-btn gold">Hand over</a>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+      <div class="ph-empty"><i class="fas fa-hourglass-half"></i> Nothing waiting for collection.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="ph-panel" style="margin-top:16px;">
+  <div class="ph-panel-head">
+    <h3><i class="fas fa-triangle-exclamation"></i> Low stock</h3>
+    <a href="/pharmacy/inventory" class="ph-btn ghost">Manage stock</a>
+  </div>
+  <div class="ph-panel-body">
+    {% if low_stock %}
+    <table class="ph-table">
+      <thead><tr><th>Medicine</th><th>Form</th><th>In stock</th><th>Reorder level</th></tr></thead>
+      <tbody>
+        {% for m in low_stock %}
+        <tr><td><b>{{ m.name }}</b> {{ m.strength or '' }}</td><td>{{ m.dosage_form or '—' }}</td>
+          <td><span class="ph-pill {{ 'cancelled' if m.stock == 0 else 'partial' }}">{{ m.stock }}</span></td>
+          <td>{{ m.reorder_level }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="ph-empty"><i class="fas fa-circle-check"></i> All medicines are above their reorder level.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

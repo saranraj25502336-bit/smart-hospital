@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% set nav_role = 'pharmacist' %}
+{% block title %}Medicine Inventory{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pharmacy.css') }}">
+<script src="{{ url_for('static', filename='js/pharmacy.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="ph-head">
+  <div>
+    <div class="ph-eyebrow">Pharmacy</div>
+    <h1>Medicine inventory</h1>
+    <p>Batch stock, expiry tracking and adjustments. Prescriptions never deduct stock — only handover does.</p>
+  </div>
+</div>
+
+<div id="invMsg" class="ph-status-banner" style="display:none;"></div>
+
+<div class="ph-grid">
+  <div class="ph-panel">
+    <div class="ph-panel-head"><h3><i class="fas fa-plus"></i> Receive stock</h3></div>
+    <div class="ph-panel-body">
+      <form id="receiveForm">
+        <div class="ph-fields">
+          <label>Medicine
+            <select name="medicine_id" required>
+              <option value="">Select medicine…</option>
+              {% for m in meds %}
+              <option value="{{ m.medicine_id }}">{{ m.name }} {{ m.strength or '' }} ({{ m.dosage_form or '' }})</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Batch number <input name="batch_number" required placeholder="e.g. B12-2603"></label>
+          <label>Expiry date <input name="expiry_date" type="date" required></label>
+          <label>Quantity <input name="quantity" type="number" min="1" required placeholder="100"></label>
+          <label>Supplier <input name="supplier" placeholder="Optional"></label>
+          <label>&nbsp; <button class="ph-btn gold" type="submit"><i class="fas fa-box"></i> Add to stock</button></label>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="ph-panel">
+    <div class="ph-panel-head"><h3><i class="fas fa-capsules"></i> Add medicine to catalogue</h3></div>
+    <div class="ph-panel-body">
+      <form id="medicineForm">
+        <div class="ph-fields">
+          <label>Name <input name="name" required placeholder="e.g. Paracetamol"></label>
+          <label>Generic name <input name="generic_name" placeholder="e.g. Acetaminophen"></label>
+          <label>Brand <input name="brand_name" placeholder="e.g. Calpol"></label>
+          <label>Strength <input name="strength" placeholder="e.g. 500 mg"></label>
+          <label>Dosage form <input name="dosage_form" placeholder="Tablet / Syrup"></label>
+          <label>Reorder level <input name="reorder_level" type="number" min="0" value="20"></label>
+          <label class="full">Storage information <input name="storage_info" placeholder="Store below 30 C"></label>
+          <label>&nbsp; <button class="ph-btn blue" type="submit"><i class="fas fa-plus"></i> Add medicine</button></label>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="ph-panel" style="margin-top:16px;">
+  <div class="ph-panel-head">
+    <h3><i class="fas fa-warehouse"></i> Catalogue &amp; stock</h3>
+    <span class="rx-muted">{{ meds|length }} medicines</span>
+  </div>
+  <div class="ph-panel-body">
+    <div class="table-scroll">
+      <table class="ph-table">
+        <thead>
+          <tr><th>ID</th><th>Medicine</th><th>Generic</th><th>Strength</th><th>Form</th>
+            <th>Stock</th><th>Reorder</th><th>Next expiry</th><th>Storage</th></tr>
+        </thead>
+        <tbody>
+          {% for m in meds %}
+          <tr>
+            <td>#{{ m.medicine_id }}</td>
+            <td><b>{{ m.name }}</b>{% if m.brand_name %}<div class="rx-small">{{ m.brand_name }}</div>{% endif %}</td>
+            <td>{{ m.generic_name or '—' }}</td>
+            <td>{{ m.strength or '—' }}</td>
+            <td>{{ m.dosage_form or '—' }}</td>
+            <td>
+              {% if m.stock == 0 %}<span class="ph-pill cancelled">0</span>
+              {% elif m.stock <= m.reorder_level %}<span class="ph-pill partial">{{ m.stock }}</span>
+              {% else %}<span class="ph-pill done">{{ m.stock }}</span>{% endif %}
+            </td>
+            <td>{{ m.reorder_level }}</td>
+            <td>{{ m.next_expiry or '—' }}</td>
+            <td class="rx-muted">{{ m.storage_info or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="ph-panel" style="margin-top:16px;">
+  <div class="ph-panel-head"><h3><i class="fas fa-layer-group"></i> Batches</h3></div>
+  <div class="ph-panel-body">
+    <div class="table-scroll">
+      <table class="ph-table">
+        <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Received</th><th>Available</th><th>Adjust</th></tr></thead>
+        <tbody>
+          {% for b in batches %}
+          <tr>
+            <td>{{ b.name }} {{ b.strength or '' }}</td>
+            <td class="mono">{{ b.batch_number }}</td>
+            <td>
+              {% if b.expiry_date and b.expiry_date < today %}<span class="ph-pill cancelled">{{ b.expiry_date }} (expired)</span>
+              {% else %}{{ b.expiry_date }}{% endif %}
+            </td>
+            <td>{{ b.quantity_received }}</td>
+            <td>{{ b.quantity_available }}</td>
+            <td><button class="ph-btn ghost" type="button" onclick="adjustStock({{ b.batch_id }})">Adjust</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

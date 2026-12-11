@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doctor Sign-In | MediCare AI Hospital</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; padding: 40px 20px 56px;
+    background: radial-gradient(ellipse at top, #1b2a4a 0%, #0c1226 60%, #080d1c 100%);
+    color: #eaf0ff; display: flex; flex-direction: column; align-items: center;
+  }
+  .shell { width: 100%; max-width: 900px; }
+  .topline { text-align: center; margin-bottom: 28px; }
+  .topline .badge {
+    display: inline-block; font-size: .68rem; letter-spacing: 2.5px; color: #c9a227;
+    border: 1px solid rgba(201,162,39,.4); padding: 5px 14px; border-radius: 50px;
+    margin-bottom: 14px; text-transform: uppercase;
+  }
+  .topline h1 { font-size: 1.6rem; font-weight: 800; color: #fff; letter-spacing: .3px; }
+  .topline p { color: #8494b8; font-size: .85rem; margin-top: 8px; }
+  .topline p b { color: #e3c465; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+
+  .doc-card {
+    display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.10);
+    border-radius: 16px; padding: 14px 16px; cursor: pointer; color: inherit;
+    font: inherit; transition: transform .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease;
+  }
+  .doc-card:hover, .doc-card:focus-visible {
+    transform: translateY(-3px); border-color: rgba(201,162,39,.75); background: rgba(201,162,39,.10);
+    box-shadow: 0 14px 30px rgba(0,0,0,.40); outline: none;
+  }
+  .doc-card[disabled] { opacity: .55; cursor: wait; transform: none; }
+
+  .doc-photo {
+    width: 58px; height: 58px; border-radius: 50%; object-fit: cover; flex: 0 0 auto;
+    border: 2px solid rgba(201,162,39,.55); background: #16203a; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    color: #e3c465; font-weight: 800; font-size: 1.15rem;
+  }
+  .doc-body { min-width: 0; flex: 1; }
+  .doc-name { font-size: 1rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .doc-spec { font-size: .78rem; color: #a9b8d8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .doc-dept {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 7px;
+    font-size: .66rem; letter-spacing: .8px; text-transform: uppercase;
+    color: #c9a227; background: rgba(201,162,39,.12); border: 1px solid rgba(201,162,39,.28);
+    padding: 3px 8px; border-radius: 50px;
+  }
+  .doc-go { color: #5d6f96; font-size: .95rem; transition: color .15s ease, transform .15s ease; }
+  .doc-card:hover .doc-go { color: #e3c465; transform: translateX(3px); }
+
+  .status { margin: 20px auto 0; text-align: center; font-size: .88rem; min-height: 22px; color: #8494b8; }
+  .status.err { color: #ff9d9d; }
+  .status.ok { color: #6fe0a0; }
+
+  details.password-box {
+    margin: 26px auto 0; max-width: 400px; background: rgba(255,255,255,.035);
+    border: 1px solid rgba(255,255,255,.09); border-radius: 14px; padding: 0 18px;
+  }
+  details.password-box summary {
+    cursor: pointer; list-style: none; padding: 14px 0; font-size: .8rem;
+    color: #9fb0d4; letter-spacing: .3px; text-align: center;
+  }
+  details.password-box summary::-webkit-details-marker { display: none; }
+  details.password-box summary:hover { color: #c9a227; }
+  .pw-form { padding-bottom: 18px; }
+  .field {
+    display: flex; align-items: center; border: 1px solid rgba(255,255,255,.14);
+    border-radius: 10px; padding: 0 12px; background: rgba(8,13,28,.6); margin-top: 10px;
+  }
+  .field:focus-within { border-color: #c9a227; box-shadow: 0 0 0 3px rgba(201,162,39,.15); }
+  .field i { color: #c9a227; margin-right: 10px; font-size: .9rem; }
+  .field input { flex: 1; background: transparent; border: none; outline: none; padding: 11px 0; color: #fff; font-size: .9rem; width: 100%; }
+  .btn-pw {
+    width: 100%; padding: 12px; border: none; border-radius: 10px; margin-top: 12px;
+    font-size: .85rem; font-weight: 800; cursor: pointer; letter-spacing: .4px;
+    background: linear-gradient(135deg, #c9a227, #e3c465); color: #0c1226;
+  }
+  .links { margin-top: 30px; text-align: center; font-size: .8rem; }
+  .links a { color: #9fb0d4; text-decoration: none; margin: 0 10px; }
+  .links a:hover { color: #c9a227; }
+  @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } .topline h1 { font-size: 1.3rem; } }
+</style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+</head>
+<body>
+<div class="shell">
+  <div class="topline">
+    <div class="badge">Doctor Console</div>
+    <h1>Tap your name to sign in</h1>
+    <p>No ID, email or password — <b>one click</b> opens your clinical dashboard.</p>
+  </div>
+
+  {% if doctors %}
+  <div class="grid" id="doctorGrid">
+    {% for doc in doctors %}
+    <button type="button" class="doc-card" data-doctor-id="{{ doc.doctor_id }}"
+            onclick="quickLogin(this, {{ doc.doctor_id }})">
+      {% if doc.image %}
+      <img class="doc-photo" src="{{ url_for('static', filename='uploads/' ~ doc.image) }}"
+           alt="{{ doc.name }}" loading="eager">
+      {% else %}
+      <span class="doc-photo">{{ doc.name|replace('Dr. ', '')|replace('Dr ', '')|trim|first|upper }}</span>
+      {% endif %}
+      <span class="doc-body">
+        <span class="doc-name">{{ doc.name }}</span>
+        <span class="doc-spec">{{ doc.specialization or 'General Physician' }}</span>
+        {% if doc.department_name %}
+        <span class="doc-dept"><i class="fas fa-hospital"></i> {{ doc.department_name }}</span>
+        {% endif %}
+      </span>
+      <span class="doc-go"><i class="fas fa-arrow-right"></i></span>
+    </button>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="status err">No doctor accounts found. Ask the administrator to add doctors.</div>
+  {% endif %}
+
+  <div class="status" id="status"></div>
+
+  {% if quick_login %}
+  <details class="password-box">
+    <summary><i class="fas fa-key"></i> Prefer to use your password?</summary>
+    <div class="pw-form">
+      <div class="field">
+        <i class="fas fa-id-badge"></i>
+        <input type="number" id="did" placeholder="Doctor ID" min="1">
+      </div>
+      <div class="field">
+        <i class="fas fa-lock"></i>
+        <input type="password" id="dpw" placeholder="Password">
+      </div>
+      <button class="btn-pw" onclick="passwordLogin()">SIGN IN WITH PASSWORD</button>
+    </div>
+  </details>
+  {% endif %}
+
+  <div class="links">
+    <a href="/"><i class="fas fa-arrow-left"></i> Home</a>
+    <a href="/patient-login"><i class="fas fa-user"></i> Patient Portal</a>
+    <a href="/pharmacy-login"><i class="fas fa-prescription-bottle-medical"></i> Pharmacy</a>
+    <a href="/admin-login"><i class="fas fa-user-shield"></i> Admin</a>
+  </div>
+</div>
+
+<script>
+  var statusEl = document.getElementById('status');
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text;
+    statusEl.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  function setBusy(busy) {
+    document.querySelectorAll('.doc-card').forEach(function (btn) { btn.disabled = busy; });
+  }
+
+  function quickLogin(btn, doctorId) {
+    var name = btn.querySelector('.doc-name').textContent.trim();
+    setBusy(true);
+    setStatus('Signing in as ' + name + '…');
+    fetch('/doctor-login/quick', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ doctor_id: doctorId })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) {
+          setStatus('Welcome, ' + d.name + ' — opening your console…', 'ok');
+          window.location.href = d.redirect || '/doctor';
+        } else {
+          setBusy(false);
+          setStatus(d.message || 'Could not sign you in.', 'err');
+        }
+      })
+      .catch(function () {
+        setBusy(false);
+        setStatus('Connection error. Please try again.', 'err');
+      });
+  }
+
+  function passwordLogin() {
+    var id = document.getElementById('did').value.trim();
+    var pw = document.getElementById('dpw').value;
+    if (!id || !pw) { setStatus('Enter your Doctor ID and password.', 'err'); return; }
+    setStatus('Authenticating…');
+    fetch('/doctor-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ doctor_id: id, password: pw })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) {
+          setStatus('Welcome, ' + d.name + ' — redirecting…', 'ok');
+          setTimeout(function () { window.location.href = '/doctor'; }, 500);
+        } else {
+          setStatus(d.message || 'Login failed.', 'err');
+        }
+      })
+      .catch(function () { setStatus('Connection error.', 'err'); });
+  }
+
+  document.getElementById('dpw') && document.getElementById('dpw')
+    .addEventListener('keydown', function (e) { if (e.key === 'Enter') passwordLogin(); });
+</script>
+</body>
+</html>
