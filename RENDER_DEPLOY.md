@@ -28,9 +28,8 @@ The repo is ready for Render. The files that make it work:
 
 ## Step 2 - Put the code on GitHub
 
-The repo `saranraj25502336-bit/smart-hospital` must hold the whole project,
-not only `README.md`. Upload every file and folder of this project, in the
-same structure. Do not upload `.env`.
+The repo `saranraj25502336-bit/smart-hospital` now holds the whole project.
+When you change a file, commit and push it again. Never upload `.env`.
 
 ## Step 3 - Create the tables (once)
 
@@ -38,7 +37,10 @@ Run this from the project folder on your computer, with the values from
 step 1. The database is empty, so run it before the first Render deploy;
 then Render's health check finds a working database.
 
-Git Bash:
+Windows, easiest way: double-click `scripts\setup_db.bat`. It asks for the
+host, the user and the password, then runs the script for you.
+
+Command line (Git Bash or any terminal):
 
 ```bash
 DB_HOST=your-host DB_PORT=4000 DB_USER=your-user \
