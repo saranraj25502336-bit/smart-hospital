@@ -2,77 +2,116 @@
 # HF FACE CLIENT
 # Remote face recognition via Hugging Face Space
 # (saran35/face-api). Keeps heavy AI off Render.
+# Uses the Hugging Face Gradio 6 HTTP REST API directly.
 # ============================================
 
 import base64
+import json
 import logging
 import os
 import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
+import requests
 
 logger = logging.getLogger(__name__)
 
-HF_SPACE = "saran35/face-api"
+HF_BASE_URL = "https://saran35-face-api.hf.space"
 MATCH_THRESHOLD = 0.45
 
-_client = None
+REQUEST_TIMEOUT = 60  # seconds, to handle cold starts
 
 
-def get_client():
-    """Return a cached Gradio client for the face Space."""
-    global _client
-    if _client is None:
-        from gradio_client import Client
-        _client = Client(HF_SPACE)
-    return _client
-
-
-def _save_base64_to_temp(base64_string: str) -> str:
-    """Save a base64 data URL (or raw base64) to a temporary .jpg file."""
-    payload = base64_string
-    if payload.startswith("data:") and "," in payload:
-        payload = payload.split(",", 1)[1]
-    elif "," in payload:
-        # Handle data:...;base64,... without regex match
-        head = payload.split(",", 1)[0]
-        if "base64" in head:
-            payload = payload.split(",", 1)[1]
-
-    image_bytes = base64.b64decode(payload)
-    fd, path = tempfile.mkstemp(suffix=".jpg")
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(image_bytes)
-    except Exception:
-        try:
-            os.remove(path)
-        except OSError:
-            pass
-        raise
-    return path
-
-
-def _materialize_image(image_input: Any) -> Tuple[str, Optional[str]]:
-    """Return (file_path, temp_path_or_None) for a file path or base64 input."""
-    temp_path: Optional[str] = None
+def _read_image_bytes(image_input: Any) -> bytes:
+    """Read image bytes from a file path or base64 string/data URL."""
+    if isinstance(image_input, (bytes, bytearray)):
+        return bytes(image_input)
 
     if isinstance(image_input, str):
-        if image_input.startswith("data:"):
-            temp_path = _save_base64_to_temp(image_input)
-            return temp_path, temp_path
+        # File path
         if os.path.exists(image_input):
-            return image_input, None
-        # Treat a bare base64 string as base64 payload
+            with open(image_input, "rb") as handle:
+                return handle.read()
+
+        # Base64 (possibly data URL)
+        payload = image_input
+        if payload.startswith("data:") and "," in payload:
+            payload = payload.split(",", 1)[1]
+        elif "," in payload:
+            head = payload.split(",", 1)[0]
+            if "base64" in head:
+                payload = payload.split(",", 1)[1]
         try:
-            _save_base64_to_temp("data:image/jpeg;base64," + image_input)
-            temp_path = _save_base64_to_temp("data:image/jpeg;base64," + image_input)
-            return temp_path, temp_path
+            return base64.b64decode(payload, validate=False)
         except Exception:
             pass
 
-    raise ValueError("Unsupported image input: expected file path or base64 data URL")
+    raise ValueError("Unsupported image input: expected file path, bytes, or base64 data URL")
+
+
+def _upload_image(img_bytes: bytes) -> str:
+    """Upload image bytes to the HF Space; return the remote path."""
+    resp = requests.post(
+        f"{HF_BASE_URL}/gradio_api/upload",
+        files={"files": ("face.jpg", img_bytes, "image/jpeg")},
+        timeout=REQUEST_TIMEOUT,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    if isinstance(data, list) and data:
+        return data[0]
+    if isinstance(data, dict):
+        # Some versions wrap in a dict
+        for key in ("path", "name", "file"):
+            if key in data:
+                return data[key]
+    raise ValueError(f"Unexpected upload response: {data!r}")
+
+
+def _call_endpoint(api_name: str, data: List[Any]) -> Any:
+    """Trigger a Gradio endpoint and read the SSE result. Returns parsed payload."""
+    call_resp = requests.post(
+        f"{HF_BASE_URL}/gradio_api/call/{api_name}",
+        json={"data": data},
+        timeout=REQUEST_TIMEOUT,
+    )
+    call_resp.raise_for_status()
+    event_id = call_resp.json().get("event_id")
+    if not event_id:
+        raise ValueError(f"No event_id in response: {call_resp.text[:200]}")
+
+    # Read SSE stream
+    result = None
+    with requests.get(
+        f"{HF_BASE_URL}/gradio_api/call/{api_name}/{event_id}",
+        stream=True,
+        timeout=REQUEST_TIMEOUT,
+    ) as resp:
+        resp.raise_for_status()
+        for raw in resp.iter_lines(decode_unicode=True):
+            if not raw:
+                continue
+            line = raw.strip()
+            if line.startswith("data:"):
+                payload_str = line[len("data:"):].strip()
+                if not payload_str:
+                    continue
+                try:
+                    parsed = json.loads(payload_str)
+                except json.JSONDecodeError:
+                    continue
+                # Gradio wraps results in a list; keep the last parsed data
+                result = parsed
+            # Stop on complete event if present
+            if line.startswith("event:") and "complete" in line.lower():
+                # keep reading until data arrives; break after next data handled above
+                pass
+    return result
+
+
+def _file_data(remote_path: str) -> Dict[str, Any]:
+    return {"path": remote_path, "meta": {"_type": "gradio.FileData"}}
 
 
 def extract_arcface_embedding(image_source: Any) -> Optional[List[float]]:
@@ -80,22 +119,25 @@ def extract_arcface_embedding(image_source: Any) -> Optional[List[float]]:
 
     Returns the embedding list, or None if no face is detected or the call fails.
     """
-    temp_path: Optional[str] = None
     try:
-        file_path, temp_path = _materialize_image(image_source)
-        from gradio_client import handle_file
-
-        client = get_client()
-        result = client.predict(img=handle_file(file_path), api_name="/get_embedding")
+        img_bytes = _read_image_bytes(image_source)
+        remote_path = _upload_image(img_bytes)
+        result = _call_endpoint("get_embedding", [_file_data(remote_path)])
 
         embedding = None
-        if isinstance(result, dict):
-            embedding = result.get("embedding")
-            if embedding is None and result.get("success") is False:
+        # result may be a list like [{"success": True, "embedding": [...]}]
+        if isinstance(result, list) and result:
+            first = result[0]
+            if isinstance(first, dict):
+                if first.get("success") is False:
+                    return None
+                embedding = first.get("embedding")
+            elif isinstance(first, (list, tuple)):
+                embedding = first
+        elif isinstance(result, dict):
+            if result.get("success") is False:
                 return None
-        elif isinstance(result, (list, tuple)):
-            if len(result) > 0 and isinstance(result[0], (list, tuple, float, int)):
-                embedding = result[0] if isinstance(result[0], (list, tuple)) else list(result)
+            embedding = result.get("embedding")
 
         if embedding is None:
             return None
@@ -106,12 +148,6 @@ def extract_arcface_embedding(image_source: Any) -> Optional[List[float]]:
     except Exception as e:
         logger.warning("HF extract_arcface_embedding failed (Space may be waking up): %s", e)
         return None
-    finally:
-        if temp_path and os.path.exists(temp_path):
-            try:
-                os.remove(temp_path)
-            except OSError:
-                pass
 
 
 def get_embedding(image_input: Any) -> Dict[str, Any]:
@@ -124,35 +160,30 @@ def get_embedding(image_input: Any) -> Dict[str, Any]:
 
 def compare_faces(image1: Any, image2: Any) -> Dict[str, Any]:
     """Call /compare_faces on the HF Space. Returns the API result dict."""
-    temp1: Optional[str] = None
-    temp2: Optional[str] = None
     try:
-        path1, temp1 = _materialize_image(image1)
-        path2, temp2 = _materialize_image(image2)
-        from gradio_client import handle_file
+        remote1 = _upload_image(_read_image_bytes(image1))
+        remote2 = _upload_image(_read_image_bytes(image2))
+        result = _call_endpoint("compare_faces", [_file_data(remote1), _file_data(remote2)])
 
-        client = get_client()
-        result = client.predict(
-            img1=handle_file(path1),
-            img2=handle_file(path2),
-            api_name="/compare_faces",
-        )
+        parsed = None
+        if isinstance(result, list) and result:
+            parsed = result[0]
+        elif isinstance(result, dict):
+            parsed = result
 
-        if isinstance(result, dict):
-            return result
-        if isinstance(result, (list, tuple)):
-            return {"match": bool(result[0]), "similarity": float(result[1]) if len(result) > 1 else 0.0}
+        if isinstance(parsed, dict):
+            match = parsed.get("match", False)
+            sim = parsed.get("similarity", 0.0)
+            return {"match": bool(match), "similarity": float(sim) if sim is not None else 0.0}
+        if isinstance(parsed, (list, tuple)):
+            return {
+                "match": bool(parsed[0]) if len(parsed) > 0 else False,
+                "similarity": float(parsed[1]) if len(parsed) > 1 else 0.0,
+            }
         return {"match": False, "similarity": 0.0, "message": "Unexpected response from face service"}
     except Exception as e:
         logger.warning("HF compare_faces failed (Space may be waking up): %s", e)
         return {"match": False, "similarity": 0.0, "message": f"Face service unavailable: {e}"}
-    finally:
-        for temp_path in (temp1, temp2):
-            if temp_path and os.path.exists(temp_path):
-                try:
-                    os.remove(temp_path)
-                except OSError:
-                    pass
 
 
 def cosine_similarity_live(live_vec: Any, saved_vec: Any) -> float:
@@ -201,8 +232,7 @@ def match_live_to_stored(live_image: Any, stored_faces: List[Any]) -> Tuple[Opti
 def is_available() -> bool:
     """Best-effort availability check for the remote face service."""
     try:
-        # A lightweight call is not free; just report client constructible.
-        get_client()
+        requests.get(f"{HF_BASE_URL}/", timeout=10)
         return True
     except Exception:
         return False
