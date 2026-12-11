@@ -18,6 +18,7 @@ from config import Config
 from face_service import FaceService
 from hf_face_client import (
     extract_arcface_embedding,
+    get_last_error as hf_get_last_error,
     cosine_similarity_live,
     MATCH_THRESHOLD,
 )
@@ -80,9 +81,10 @@ class RecognitionService:
 
         embedding_list = extract_arcface_embedding(base64_string)
         if embedding_list is None:
+            detail = hf_get_last_error() or "No face detected. Please try again."
             return RecognitionResult(
                 success=False,
-                message="No face detected. Please try again.",
+                message=detail,
                 recognition_time=time.time() - start_time,
             )
 

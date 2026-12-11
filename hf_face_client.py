@@ -9,7 +9,7 @@ import base64
 import json
 import logging
 import os
-import tempfile
+import traceback
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -20,14 +20,37 @@ logger = logging.getLogger(__name__)
 HF_BASE_URL = os.environ.get("HF_FACE_BASE_URL", "https://saran35-face-api.hf.space")
 MATCH_THRESHOLD = 0.45
 
+REQUEST_TIMEOUT = 60  # seconds, to handle cold starts
+
+# Path prefixes to try (Gradio 6 sometimes serves under /gradio_api, sometimes /).
+_PATH_PREFIXES = ["/gradio_api", ""]
+
+# Last failure reason (for surfacing to callers/UI).
+_LAST_ERROR: Optional[str] = None
+
+
+class HFFaceError(Exception):
+    """Raised when the HF face service returns an error."""
+
+
+def get_last_error() -> Optional[str]:
+    return _LAST_ERROR
+
+
+def _set_last_error(msg: Optional[str]) -> None:
+    global _LAST_ERROR
+    _LAST_ERROR = msg
+
 
 def _auth_headers() -> dict:
-    token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN") or os.environ.get("HUGGING_FACE_HUB_TOKEN")
+    token = (
+        os.environ.get("HF_TOKEN")
+        or os.environ.get("HUGGINGFACE_TOKEN")
+        or os.environ.get("HUGGING_FACE_HUB_TOKEN")
+    )
     if token:
         return {"Authorization": f"Bearer {token}"}
     return {}
-
-REQUEST_TIMEOUT = 60  # seconds, to handle cold starts
 
 
 def _read_image_bytes(image_input: Any) -> bytes:
@@ -36,12 +59,10 @@ def _read_image_bytes(image_input: Any) -> bytes:
         return bytes(image_input)
 
     if isinstance(image_input, str):
-        # File path
         if os.path.exists(image_input):
             with open(image_input, "rb") as handle:
                 return handle.read()
 
-        # Base64 (possibly data URL)
         payload = image_input
         if payload.startswith("data:") and "," in payload:
             payload = payload.split(",", 1)[1]
@@ -59,64 +80,151 @@ def _read_image_bytes(image_input: Any) -> bytes:
 
 def _upload_image(img_bytes: bytes) -> str:
     """Upload image bytes to the HF Space; return the remote path."""
-    resp = requests.post(
-        f"{HF_BASE_URL}/gradio_api/upload",
-        files={"files": ("face.jpg", img_bytes, "image/jpeg")},
-        headers=_auth_headers(),
-        timeout=REQUEST_TIMEOUT,
-    )
-    resp.raise_for_status()
-    data = resp.json()
-    if isinstance(data, list) and data:
-        return data[0]
-    if isinstance(data, dict):
-        # Some versions wrap in a dict
-        for key in ("path", "name", "file"):
-            if key in data:
-                return data[key]
-    raise ValueError(f"Unexpected upload response: {data!r}")
+    global _LAST_ERROR
+    last_error = None
+    for prefix in _PATH_PREFIXES:
+        url = f"{HF_BASE_URL}{prefix}/upload"
+        try:
+            resp = requests.post(
+                url,
+                files={"files": ("face.jpg", img_bytes, "image/jpeg")},
+                headers=_auth_headers(),
+                timeout=REQUEST_TIMEOUT,
+            )
+        except Exception as e:
+            last_error = f"HF upload connection error: {e}"
+            logger.warning("%s\n%s", last_error, traceback.format_exc())
+            continue
+        if resp.status_code == 404:
+            last_error = f"HF upload 404 at {url}"
+            continue
+        if not resp.ok:
+            detail = f"HF API Error (status {resp.status_code}): {resp.text}"
+            _set_last_error(detail)
+            logger.warning("HF upload failed: %s\n%s", detail, traceback.format_exc())
+            raise HFFaceError(detail)
+        try:
+            data = resp.json()
+        except Exception as e:
+            detail = f"HF upload invalid JSON: {e}; body={resp.text[:500]}"
+            _set_last_error(detail)
+            logger.warning("%s\n%s", detail, traceback.format_exc())
+            raise HFFaceError(detail)
+        if isinstance(data, list) and data:
+            _set_last_error(None)
+            return data[0]
+        if isinstance(data, dict):
+            for key in ("path", "name", "file"):
+                if key in data:
+                    _set_last_error(None)
+                    return data[key]
+        detail = f"Unexpected upload response: {data!r}"
+        _set_last_error(detail)
+        logger.warning("%s", detail)
+        raise HFFaceError(detail)
+    detail = last_error or "HF upload failed on all path prefixes"
+    _set_last_error(detail)
+    logger.warning("%s", detail)
+    raise HFFaceError(detail)
 
 
 def _call_endpoint(api_name: str, data: List[Any]) -> Any:
     """Trigger a Gradio endpoint and read the SSE result. Returns parsed payload."""
-    call_resp = requests.post(
-        f"{HF_BASE_URL}/gradio_api/call/{api_name}",
-        json={"data": data},
-        headers=_auth_headers(),
-        timeout=REQUEST_TIMEOUT,
-    )
-    call_resp.raise_for_status()
-    event_id = call_resp.json().get("event_id")
-    if not event_id:
-        raise ValueError(f"No event_id in response: {call_resp.text[:200]}")
+    global _LAST_ERROR
+    last_error = None
+    event_id = None
+    call_url_used = None
+    for prefix in _PATH_PREFIXES:
+        url = f"{HF_BASE_URL}{prefix}/call/{api_name}"
+        try:
+            resp = requests.post(
+                url,
+                json={"data": data},
+                headers=_auth_headers(),
+                timeout=REQUEST_TIMEOUT,
+            )
+        except Exception as e:
+            last_error = f"HF call connection error: {e}"
+            logger.warning("%s\n%s", last_error, traceback.format_exc())
+            continue
+        if resp.status_code == 404:
+            last_error = f"HF call 404 at {url}"
+            continue
+        if not resp.ok:
+            detail = f"HF API Error (status {resp.status_code}): {resp.text}"
+            _set_last_error(detail)
+            logger.warning("HF call failed: %s\n%s", detail, traceback.format_exc())
+            raise HFFaceError(detail)
+        try:
+            event_id = resp.json().get("event_id")
+        except Exception as e:
+            detail = f"HF call invalid JSON: {e}; body={resp.text[:500]}"
+            _set_last_error(detail)
+            logger.warning("%s\n%s", detail, traceback.format_exc())
+            raise HFFaceError(detail)
+        if not event_id:
+            detail = f"No event_id in response: {resp.text[:200]}"
+            _set_last_error(detail)
+            logger.warning("%s", detail)
+            raise HFFaceError(detail)
+        call_url_used = prefix
+        break
+
+    if event_id is None:
+        detail = last_error or f"HF call failed on all path prefixes for {api_name}"
+        _set_last_error(detail)
+        logger.warning("%s", detail)
+        raise HFFaceError(detail)
 
     # Read SSE stream
     result = None
-    with requests.get(
-        f"{HF_BASE_URL}/gradio_api/call/{api_name}/{event_id}",
-        headers=_auth_headers(),
-        stream=True,
-        timeout=REQUEST_TIMEOUT,
-    ) as resp:
-        resp.raise_for_status()
-        for raw in resp.iter_lines(decode_unicode=True):
-            if not raw:
-                continue
-            line = raw.strip()
-            if line.startswith("data:"):
-                payload_str = line[len("data:"):].strip()
-                if not payload_str:
+    sse_ok = False
+    for prefix in ([call_url_used] + [p for p in _PATH_PREFIXES if p != call_url_used]):
+        url = f"{HF_BASE_URL}{prefix}/call/{api_name}/{event_id}"
+        try:
+            resp = requests.get(
+                url,
+                headers=_auth_headers(),
+                stream=True,
+                timeout=REQUEST_TIMEOUT,
+            )
+        except Exception as e:
+            last_error = f"HF SSE connection error: {e}"
+            logger.warning("%s\n%s", last_error, traceback.format_exc())
+            continue
+        if resp.status_code == 404:
+            last_error = f"HF SSE 404 at {url}"
+            continue
+        if not resp.ok:
+            detail = f"HF API Error (status {resp.status_code}): {resp.text}"
+            _set_last_error(detail)
+            logger.warning("HF SSE failed: %s\n%s", detail, traceback.format_exc())
+            raise HFFaceError(detail)
+        sse_ok = True
+        try:
+            for raw in resp.iter_lines(decode_unicode=True):
+                if not raw:
                     continue
-                try:
-                    parsed = json.loads(payload_str)
-                except json.JSONDecodeError:
-                    continue
-                # Gradio wraps results in a list; keep the last parsed data
-                result = parsed
-            # Stop on complete event if present
-            if line.startswith("event:") and "complete" in line.lower():
-                # keep reading until data arrives; break after next data handled above
-                pass
+                line = raw.strip()
+                if line.startswith("data:"):
+                    payload_str = line[len("data:"):].strip()
+                    if not payload_str:
+                        continue
+                    try:
+                        parsed = json.loads(payload_str)
+                    except json.JSONDecodeError:
+                        continue
+                    result = parsed
+        finally:
+            resp.close()
+        break
+
+    if not sse_ok:
+        detail = last_error or "HF SSE failed on all path prefixes"
+        _set_last_error(detail)
+        logger.warning("%s", detail)
+        raise HFFaceError(detail)
+
     return result
 
 
@@ -128,7 +236,9 @@ def extract_arcface_embedding(image_source: Any) -> Optional[List[float]]:
     """Extract a 512-float ArcFace embedding from a file path or base64 string.
 
     Returns the embedding list, or None if no face is detected or the call fails.
+    On failure, the reason is stored in get_last_error().
     """
+    global _LAST_ERROR
     try:
         img_bytes = _read_image_bytes(image_source)
         remote_path = _upload_image(img_bytes)
@@ -140,23 +250,44 @@ def extract_arcface_embedding(image_source: Any) -> Optional[List[float]]:
             first = result[0]
             if isinstance(first, dict):
                 if first.get("success") is False:
+                    detail = first.get("error") or first.get("message") or "No face detected"
+                    _set_last_error(str(detail))
+                    return None
+                if "error" in first:
+                    detail = first.get("error") or first.get("message") or "HF error"
+                    _set_last_error(str(detail))
                     return None
                 embedding = first.get("embedding")
             elif isinstance(first, (list, tuple)):
                 embedding = first
         elif isinstance(result, dict):
             if result.get("success") is False:
+                detail = result.get("error") or result.get("message") or "No face detected"
+                _set_last_error(str(detail))
+                return None
+            if "error" in result:
+                detail = result.get("error") or result.get("message") or "HF error"
+                _set_last_error(str(detail))
                 return None
             embedding = result.get("embedding")
 
         if embedding is None:
+            _set_last_error("No face detected or empty embedding")
             return None
         out = [float(x) for x in embedding]
         if len(out) == 0:
+            _set_last_error("Empty embedding returned")
             return None
+        _set_last_error(None)
         return out
+    except HFFaceError as e:
+        _set_last_error(str(e))
+        logger.warning("HF extract_arcface_embedding failed: %s\n%s", e, traceback.format_exc())
+        return None
     except Exception as e:
-        logger.warning("HF extract_arcface_embedding failed (Space may be waking up): %s", e)
+        detail = f"HF extract_arcface_embedding error: {e}"
+        _set_last_error(detail)
+        logger.warning("%s\n%s", detail, traceback.format_exc())
         return None
 
 
@@ -164,7 +295,8 @@ def get_embedding(image_input: Any) -> Dict[str, Any]:
     """Call /get_embedding on the HF Space. Returns the API result dict."""
     embedding = extract_arcface_embedding(image_input)
     if embedding is None:
-        return {"success": False, "embedding": None, "message": "No face detected or face service unavailable"}
+        err = get_last_error() or "No face detected or face service unavailable"
+        return {"success": False, "embedding": None, "message": err}
     return {"success": True, "embedding": embedding}
 
 
@@ -182,18 +314,32 @@ def compare_faces(image1: Any, image2: Any) -> Dict[str, Any]:
             parsed = result
 
         if isinstance(parsed, dict):
+            if "error" in parsed and "match" not in parsed:
+                detail = parsed.get("error") or parsed.get("message") or "HF error"
+                _set_last_error(str(detail))
+                return {"match": False, "similarity": 0.0, "message": str(detail)}
             match = parsed.get("match", False)
             sim = parsed.get("similarity", 0.0)
+            _set_last_error(None)
             return {"match": bool(match), "similarity": float(sim) if sim is not None else 0.0}
         if isinstance(parsed, (list, tuple)):
+            _set_last_error(None)
             return {
                 "match": bool(parsed[0]) if len(parsed) > 0 else False,
                 "similarity": float(parsed[1]) if len(parsed) > 1 else 0.0,
             }
-        return {"match": False, "similarity": 0.0, "message": "Unexpected response from face service"}
+        detail = "Unexpected response from face service"
+        _set_last_error(detail)
+        return {"match": False, "similarity": 0.0, "message": detail}
+    except HFFaceError as e:
+        _set_last_error(str(e))
+        logger.warning("HF compare_faces failed: %s\n%s", e, traceback.format_exc())
+        return {"match": False, "similarity": 0.0, "message": str(e)}
     except Exception as e:
-        logger.warning("HF compare_faces failed (Space may be waking up): %s", e)
-        return {"match": False, "similarity": 0.0, "message": f"Face service unavailable: {e}"}
+        detail = f"Face service unavailable: {e}"
+        _set_last_error(detail)
+        logger.warning("%s\n%s", detail, traceback.format_exc())
+        return {"match": False, "similarity": 0.0, "message": detail}
 
 
 def cosine_similarity_live(live_vec: Any, saved_vec: Any) -> float:
@@ -203,18 +349,13 @@ def cosine_similarity_live(live_vec: Any, saved_vec: Any) -> float:
         saved = np.asarray(saved_vec, dtype=np.float32).flatten()
         if live.size == 0 or saved.size == 0:
             return 0.0
-        # Assume unit-normalized embeddings; use raw dot product as specified.
         return float(np.dot(live, saved))
     except Exception:
         return 0.0
 
 
 def match_live_to_stored(live_image: Any, stored_faces: List[Any]) -> Tuple[Optional[Any], float]:
-    """Match a live webcam capture against stored patient embeddings.
-
-    Returns (best_patient_face_or_None, best_similarity).
-    Uses float(np.dot(live_vec, saved_vec)) with threshold 0.45.
-    """
+    """Match a live webcam capture against stored patient embeddings."""
     result = get_embedding(live_image)
     if not isinstance(result, dict) or not result.get("success"):
         return None, 0.0
@@ -242,7 +383,7 @@ def match_live_to_stored(live_image: Any, stored_faces: List[Any]) -> Tuple[Opti
 def is_available() -> bool:
     """Best-effort availability check for the remote face service."""
     try:
-        requests.get(f"{HF_BASE_URL}/", timeout=10)
-        return True
+        resp = requests.get(f"{HF_BASE_URL}/", headers=_auth_headers(), timeout=10)
+        return bool(resp.ok)
     except Exception:
         return False
