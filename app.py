@@ -38,7 +38,6 @@ from database import (
 from database import get_patients_admin_overview, remove_patient_record, log_audit_row
 from modules import journey as patient_journey
 from modules import queue_management
-from face_recognition_module import FaceRecognitionSystem
 from face_service import FaceService
 from recognition_service import RecognitionService
 from chatbot import MedicalChatbot
@@ -166,9 +165,7 @@ def patient_login_required(f):
 # ---------------------------------------------------------------------------
 # Initialize modules
 # ---------------------------------------------------------------------------
-# Backward-compatible face system (delegates to InsightFace pipeline)
-face_system = FaceRecognitionSystem()
-# New InsightFace-powered services
+# Face recognition runs remotely on the Hugging Face Space (saran35/face-api)
 face_service = FaceService()
 recognition_service = RecognitionService()
 chatbot = MedicalChatbot()
@@ -1607,12 +1604,8 @@ def server_error(e):
 # ============================================================================
 
 if __name__ == '__main__':
-    try:
-        patients_data = get_all_face_encodings()
-        face_system.load_known_faces(patients_data)
-        logger.info('Loaded %d face encodings at startup', len(patients_data))
-    except Exception as e:
-        logger.warning('Could not load face encodings at startup: %s', e)
+    # Face embeddings are matched remotely; nothing to load at startup.
+    pass
 
     app.run(
         host=Config.HOST,
