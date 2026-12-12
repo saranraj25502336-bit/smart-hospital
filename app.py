@@ -76,10 +76,15 @@ app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 
 @limiter.request_filter
 def _map_is_not_rate_limited():
-    """Wayfinding and the live simulation poll continuously - never 429 them."""
+    """Skip the limiter for paths that are polled all the time.
+
+    Render calls /healthz every few seconds. With a 50-per-hour limit that
+    turned into 429 and made Render think the service was down.
+    """
     path = request.path
     return (path == '/map' or path.startswith('/api/map')
-            or path == '/simulation' or path.startswith('/api/simulation'))
+            or path == '/simulation' or path.startswith('/api/simulation')
+            or path == '/healthz')
 
 if not Config.DEBUG:
     app.config['SESSION_COOKIE_SECURE'] = True
@@ -1442,6 +1447,14 @@ def admin_test_sms():
         'device_id': 'set' if Config.SMS_GATEWAY_DEVICE_ID else 'missing',
         'sim_number': Config.SMS_GATEWAY_SIM_NUMBER,
         'country_code': Config.SMS_DEFAULT_COUNTRY_CODE,
+        # Lengths only (never the values) so a wrong or padded value shows up.
+        'username_length': len(Config.SMS_GATEWAY_USERNAME or ''),
+        'password_length': len(Config.SMS_GATEWAY_PASSWORD or ''),
+        'password_has_space': bool(
+            Config.SMS_GATEWAY_PASSWORD
+            and Config.SMS_GATEWAY_PASSWORD != Config.SMS_GATEWAY_PASSWORD.strip()
+        ),
+        'credentials': notifier.check_sms_credentials(),
     }
     phone = (request.args.get('phone') or '').strip()
     if not phone:

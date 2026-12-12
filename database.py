@@ -33,6 +33,9 @@ _schema_checked = False
 # Newer columns are checked once per process, not on every query.
 _runtime_columns_checked = False
 
+# (table, column) -> bool, from information_schema.
+_columns_cache = {}
+
 
 def _ensure_runtime_columns(cursor):
     """Add columns introduced by migrations 004/005 when they are missing."""
@@ -43,6 +46,11 @@ def _ensure_runtime_columns(cursor):
     for statement in (
         'ALTER TABLE departments ADD COLUMN doctor_id INT NULL',  # one doctor per department
         'ALTER TABLE doctors ADD COLUMN image VARCHAR(255) NULL',  # profile photo
+        # Migration 003 columns. MySQL/TiDB reject ADD COLUMN IF NOT EXISTS,
+        # so they were skipped on the live database and the doctor console lost
+        # its patient and record lists.
+        'ALTER TABLE medical_records ADD COLUMN doctor_id INT NULL',
+        'ALTER TABLE patient_followups ADD COLUMN doctor_id INT NULL',
     ):
         try:
             cursor.execute(statement)
@@ -1226,6 +1234,21 @@ def get_tokens_for_doctor_today(doctor_id):
     if not doctor_id:
         return []
     db = Database()
+    # Build the filter from the columns that really exist: one unknown column
+    # would fail the whole query and empty the doctor's queue.
+    conditions = []
+    params = []
+    if table_has_column('queue_tokens', 'doctor_id'):
+        conditions.append('qt.doctor_id = %s')
+        params.append(doctor_id)
+    if table_has_column('departments', 'doctor_id'):
+        conditions.append('dep.doctor_id = %s')
+        params.append(doctor_id)
+    conditions.append(
+        'qt.department_id IN (SELECT dd.department_id FROM doctor_departments dd '
+        '                            WHERE dd.doctor_id = %s)'
+    )
+    params.append(doctor_id)
     rows = db.fetch_all(
         "SELECT qt.*, p.name AS patient_name, p.phone AS patient_phone, "
         "dep.name AS department_name, "
@@ -1236,12 +1259,9 @@ def get_tokens_for_doctor_today(doctor_id):
         "LEFT JOIN doctors dt ON qt.doctor_id = dt.doctor_id "
         "LEFT JOIN doctors depdoc ON dep.doctor_id = depdoc.doctor_id "
         "WHERE DATE(qt.created_at) = CURRENT_DATE() AND ("
-        "    qt.doctor_id = %s"
-        "    OR dep.doctor_id = %s"
-        "    OR qt.department_id IN (SELECT dd.department_id FROM doctor_departments dd "
-        "                            WHERE dd.doctor_id = %s)"
-        ") ORDER BY qt.token_id ASC",
-        (doctor_id, doctor_id, doctor_id),
+        + ' OR '.join(conditions) + ")"
+        " ORDER BY qt.token_id ASC",
+        tuple(params),
     )
     return _convert_datetime(rows)
 
@@ -1423,16 +1443,40 @@ def get_notification_delivery_logs(limit=50):
     return _convert_datetime(rows)
 
 # ------------------------------------------------------------------ access
+def table_has_column(table, column):
+    """True when the table really has the column (cached per process).
+
+    Older databases miss columns that a migration could not add, and one
+    unknown column makes a whole UNION query fail. Read the real schema
+    instead of guessing.
+    """
+    key = (table, column)
+    if key in _columns_cache:
+        return _columns_cache[key]
+    db = Database()
+    row = db.fetch_one(
+        "SELECT 1 AS ok FROM information_schema.COLUMNS "
+        "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s "
+        "AND COLUMN_NAME = %s",
+        (table, column),
+    )
+    found = bool(row)
+    if row is not None:
+        _columns_cache[key] = found
+    return found
+
+
 def get_doctor_patient_ids(doctor_id):
     """Distinct patients connected to a doctor (appointments / follow-ups / records)."""
     db = Database()
-    rows = db.fetch_all(
-        "SELECT patient_id FROM appointments WHERE doctor_id = %s "
-        "UNION SELECT patient_id FROM patient_followups WHERE doctor_id = %s "
-        "UNION SELECT patient_id FROM medical_records WHERE doctor_id = %s ",
-        (doctor_id, doctor_id, doctor_id),
-    )
-    return sorted({r['patient_id'] for r in (rows or [])})
+    parts = ['SELECT patient_id FROM appointments WHERE doctor_id = %s']
+    params = [doctor_id]
+    for table in ('patient_followups', 'medical_records'):
+        if table_has_column(table, 'doctor_id'):
+            parts.append(f'SELECT patient_id FROM {table} WHERE doctor_id = %s')
+            params.append(doctor_id)
+    rows = db.fetch_all(' UNION '.join(parts) + ' ', tuple(params))
+    return sorted({r['patient_id'] for r in (rows or []) if r.get('patient_id')})
 
 
 def get_doctors_with_departments():
@@ -1470,11 +1514,18 @@ def get_doctor_records(doctor_id):
     db = Database()
     doc = db.fetch_one("SELECT name FROM doctors WHERE doctor_id = %s", (doctor_id,))
     name = (doc or {}).get('name') or ''
-    rows = db.fetch_all(
-        "SELECT * FROM medical_records WHERE doctor_id = %s OR doctor_name = %s "
-        "ORDER BY visit_date DESC",
-        (doctor_id, name),
-    )
+    if table_has_column('medical_records', 'doctor_id'):
+        rows = db.fetch_all(
+            "SELECT * FROM medical_records WHERE doctor_id = %s OR doctor_name = %s "
+            "ORDER BY visit_date DESC",
+            (doctor_id, name),
+        )
+    else:
+        rows = db.fetch_all(
+            "SELECT * FROM medical_records WHERE doctor_name = %s "
+            "ORDER BY visit_date DESC",
+            (name,),
+        )
     return _convert_datetime(rows)
 
 
