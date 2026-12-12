@@ -1426,6 +1426,49 @@ def export_training():
         return jsonify([])
 
 
+@app.route('/admin/test-sms')
+@admin_login_required
+def admin_test_sms():
+    """Send one test SMS and show the real gateway result.
+
+    Open /admin/test-sms?phone=9876543210 after the admin login.
+    Without ?phone it only shows the SMS settings (no secret values).
+    """
+    config_view = {
+        'sms_enabled': Config.SMS_ENABLED,
+        'gateway_url': 'set' if Config.SMS_GATEWAY_URL else 'missing',
+        'username': 'set' if Config.SMS_GATEWAY_USERNAME else 'missing',
+        'password': 'set' if Config.SMS_GATEWAY_PASSWORD else 'missing',
+        'device_id': 'set' if Config.SMS_GATEWAY_DEVICE_ID else 'missing',
+        'sim_number': Config.SMS_GATEWAY_SIM_NUMBER,
+        'country_code': Config.SMS_DEFAULT_COUNTRY_CODE,
+    }
+    phone = (request.args.get('phone') or '').strip()
+    if not phone:
+        return jsonify({
+            'success': False,
+            'message': 'Add ?phone=<number> to send a test SMS.',
+            'config': config_view,
+        })
+
+    try:
+        result = notifier.send_sms(
+            phone,
+            f'Test SMS from {notifier.hospital_name}. Your SMS is working.',
+        )
+    except Exception as exc:
+        logger.exception('Admin test SMS crashed')
+        return jsonify({'success': False, 'message': f'Error: {exc}',
+                        'config': config_view})
+
+    if result.get('success'):
+        result['delivery_state'] = notifier.wait_for_message_state(
+            result.get('message_id'), seconds=6, interval=2
+        )
+    return jsonify({'success': result.get('success', False),
+                    'result': result, 'config': config_view})
+
+
 @app.route('/admin/train/import', methods=['POST'])
 @admin_login_required
 def import_training():
