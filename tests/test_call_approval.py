@@ -74,6 +74,16 @@ def test_approved_appointment_creates_one_call_job(doctor_client):
     notify.assert_called_once()
 
 
+def test_approved_appointment_sends_sms_with_new_status(doctor_client):
+    """The SMS must carry 'approved', not the old 'pending' status."""
+    response, update, notify, create, process = approve(doctor_client)
+
+    assert response.status_code == 200
+    sent = notify.call_args[0][0]
+    assert str(sent.get('status')).lower() == 'approved'
+    assert sent.get('patient_phone') == '9876543210'
+
+
 def test_rejected_appointment_makes_no_call(doctor_client):
     response, update, notify, create, process = approve(doctor_client, status='rejected')
 
