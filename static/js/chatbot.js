@@ -224,7 +224,8 @@
         var utter = new SpeechSynthesisUtterance(clean);
         var voice = pickVoice(clean);
         if (voice) utter.voice = voice;
-        utter.lang = (voice && voice.lang) || (langCode() ? recogLangCode() : 'en-US');
+        var spoken = langCode() || detectScriptLang(clean);
+        utter.lang = (voice && voice.lang) || (spoken + '-IN');
         utter.rate = 1.0;
         utter.pitch = 1.0;
         setTimeout(function () { window.speechSynthesis.speak(utter); }, 60);
