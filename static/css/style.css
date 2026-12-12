@@ -3156,6 +3156,48 @@ body.chatbot-open .floating-appointment {
     background: #fff;
 }
 
+/* Chatbot voice + speed controls */
+.chatbot-speech-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 6px 14px;
+    background: var(--bg-card);
+    border-top: 1px solid rgba(201, 162, 39, 0.1);
+    flex-shrink: 0;
+}
+
+.chatbot-speech-bar label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.66rem;
+    color: var(--text-muted);
+}
+
+.chatbot-speech-bar select {
+    max-width: 140px;
+    padding: 4px 6px;
+    border: 1px solid rgba(201, 162, 39, 0.25);
+    border-radius: 8px;
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    font-size: 0.66rem;
+    font-family: 'Inter', sans-serif;
+    cursor: pointer;
+    outline: none;
+}
+
+.chatbot-speech-bar select.chatbot-voice-select {
+    max-width: 170px;
+}
+
+.chatbot-speech-bar select option {
+    color: #1e293b;
+    background: #fff;
+}
+
 .tts-toggle-btn {
     width: 34px;
     height: 34px;

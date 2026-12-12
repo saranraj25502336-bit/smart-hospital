@@ -58,6 +58,8 @@
     var ttsVoices = [];
     var mediaRecorder = null;
     var audioChunks = [];
+    var selectedVoiceURI = '';
+    var DEFAULT_RATE = 0.8;
 
     function notify(type, msg) {
         if (typeof window.showToast === 'function') window.showToast(type, msg);
@@ -183,7 +185,67 @@
     }
     if (window.speechSynthesis) {
         loadVoices();
-        window.speechSynthesis.onvoiceschanged = loadVoices;
+        window.speechSynthesis.onvoiceschanged = function () {
+            loadVoices();
+            refreshVoiceOptions();
+        };
+    }
+
+    /* ---------- Voice + speed controls ---------- */
+    function refreshVoiceOptions() {
+        var sel = document.getElementById('chatbotVoice');
+        if (!sel) return;
+        if (!ttsVoices.length) loadVoices();
+        var want = langCode();
+        var chosen = sel.value || selectedVoiceURI;
+        var list = ttsVoices.slice();
+        if (want) {
+            var matching = list.filter(function (v) {
+                return v.lang && v.lang.toLowerCase().split('-')[0] === want;
+            });
+            if (matching.length) list = matching;
+        }
+        sel.innerHTML = '';
+        var auto = document.createElement('option');
+        auto.value = '';
+        auto.textContent = 'Auto voice';
+        sel.appendChild(auto);
+        for (var i = 0; i < list.length; i++) {
+            var opt = document.createElement('option');
+            opt.value = list[i].voiceURI;
+            opt.textContent = list[i].name + ' (' + list[i].lang + ')';
+            sel.appendChild(opt);
+        }
+        for (var j = 1; j < sel.options.length; j++) {
+            if (sel.options[j].value === chosen) {
+                sel.value = chosen;
+                break;
+            }
+        }
+    }
+
+    function rateValue() {
+        var sel = document.getElementById('chatbotRate');
+        var val = sel ? parseFloat(sel.value) : NaN;
+        return (isNaN(val) || val <= 0) ? DEFAULT_RATE : val;
+    }
+
+    function saveSpeechPrefs() {
+        try {
+            var sel = document.getElementById('chatbotVoice');
+            if (sel) selectedVoiceURI = sel.value || '';
+            localStorage.setItem('chatbotRate', String(rateValue()));
+            localStorage.setItem('chatbotVoice', selectedVoiceURI);
+        } catch (e) {}
+    }
+
+    function restoreSpeechPrefs() {
+        try {
+            var rate = localStorage.getItem('chatbotRate');
+            var rs = document.getElementById('chatbotRate');
+            if (rate && rs) rs.value = rate;
+            selectedVoiceURI = localStorage.getItem('chatbotVoice') || '';
+        } catch (e) {}
     }
 
     function detectScriptLang(text) {
@@ -204,6 +266,13 @@
 
     function pickVoice(text) {
         if (!ttsVoices.length) loadVoices();
+        var sel = document.getElementById('chatbotVoice');
+        var wanted = sel ? sel.value : selectedVoiceURI;
+        if (wanted) {
+            for (var i = 0; i < ttsVoices.length; i++) {
+                if (ttsVoices[i].voiceURI === wanted) return ttsVoices[i];
+            }
+        }
         var target = langCode() || detectScriptLang(text);
         var exact = ttsVoices.filter(function (v) {
             return v.lang && v.lang.toLowerCase().indexOf(target) === 0;
@@ -227,8 +296,7 @@
         if (voice) utter.voice = voice;
         var spoken = langCode() || detectScriptLang(clean);
         utter.lang = (voice && voice.lang) || (spoken + '-IN');
-        // Indian languages need a slower rate to sound clear.
-        utter.rate = (spoken === 'en') ? 1.0 : 0.8;
+        utter.rate = rateValue();
         utter.pitch = 1.0;
         utter.volume = 1.0;
         setTimeout(function () { window.speechSynthesis.speak(utter); }, 60);
@@ -252,6 +320,7 @@
         if (recognition) {
             try { recognition.lang = recogLangCode(); } catch (e) {}
         }
+        refreshVoiceOptions();
     }
 
     /* ---------- Voice INPUT (speech-to-text) ---------- */
@@ -390,6 +459,12 @@
         initSpeechRecognition();
         var ttsBtn = document.getElementById('ttsToggleBtn');
         if (ttsBtn) ttsBtn.classList.toggle('active', ttsEnabled);
+        restoreSpeechPrefs();
+        refreshVoiceOptions();
+        var voiceSel = document.getElementById('chatbotVoice');
+        if (voiceSel) voiceSel.addEventListener('change', saveSpeechPrefs);
+        var rateSel = document.getElementById('chatbotRate');
+        if (rateSel) rateSel.addEventListener('change', saveSpeechPrefs);
     }
 
     if (document.readyState === 'loading') {

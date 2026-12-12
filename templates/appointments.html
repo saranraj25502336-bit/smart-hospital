@@ -303,6 +303,19 @@
                     <button type="button" class="tts-toggle-btn chatbot-close-btn" title="Close chat" onclick="toggleChatbot()"><i class="fas fa-times"></i></button>
                 </div>
             </div>
+            <div class="chatbot-speech-bar">
+                <label>Voice
+                    <select id="chatbotVoice" class="chatbot-voice-select" title="Choose voice"></select>
+                </label>
+                <label>Speed
+                    <select id="chatbotRate" title="Choose speaking speed">
+                        <option value="0.6">Very slow</option>
+                        <option value="0.8" selected>Slow</option>
+                        <option value="1">Normal</option>
+                        <option value="1.2">Fast</option>
+                    </select>
+                </label>
+            </div>
             <div class="chatbot-messages" id="chatbotMessages">
                 <div class="message bot">
                     <div class="message-content">Hello! I'm your MediCare AI assistant. Ask me anything in your preferred language.</div>
