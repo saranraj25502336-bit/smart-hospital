@@ -56,9 +56,11 @@ class Config:
     SMS_GATEWAY_URL = os.environ.get(
         'SMS_GATEWAY_URL', 'https://api.sms-gate.app/3rdparty/v1'
     ).rstrip('/')
-    SMS_GATEWAY_USERNAME = os.environ.get('SMS_GATEWAY_USERNAME', '')
-    SMS_GATEWAY_PASSWORD = os.environ.get('SMS_GATEWAY_PASSWORD', '')
-    SMS_GATEWAY_DEVICE_ID = os.environ.get('SMS_GATEWAY_DEVICE_ID', '')
+    # Strip spaces: a value pasted into a dashboard can carry a trailing space,
+    # and the gateway answers 401 for that.
+    SMS_GATEWAY_USERNAME = os.environ.get('SMS_GATEWAY_USERNAME', '').strip()
+    SMS_GATEWAY_PASSWORD = os.environ.get('SMS_GATEWAY_PASSWORD', '').strip()
+    SMS_GATEWAY_DEVICE_ID = os.environ.get('SMS_GATEWAY_DEVICE_ID', '').strip()
     SMS_GATEWAY_SIM_NUMBER = int(os.environ.get('SMS_GATEWAY_SIM_NUMBER', '1') or 1)
     SMS_DEFAULT_COUNTRY_CODE = os.environ.get('SMS_DEFAULT_COUNTRY_CODE', '+91')
     SMS_TTL_SECONDS = int(os.environ.get('SMS_TTL_SECONDS', '86400') or 86400)

@@ -234,6 +234,30 @@ class NotificationService:
 
         return result
 
+    def check_sms_credentials(self):
+        """Ask the gateway if the login works. Returns a dict, never raises.
+
+        A 401 on send is almost always a wrong username or password, so this
+        separates a login problem from a sending problem.
+        """
+        if not all([self.sms_gateway_url, self.sms_username, self.sms_password]):
+            return {'ok': False, 'error': 'credentials not configured'}
+        try:
+            response = requests.get(
+                f'{self.sms_gateway_url}/devices',
+                auth=(self.sms_username, self.sms_password),
+                timeout=self.sms_timeout,
+            )
+        except requests.RequestException as exc:
+            return {'ok': False, 'error': f'Request failed: {exc}'}
+        except Exception as exc:
+            return {'ok': False, 'error': f'Unexpected error: {exc}'}
+        out = {'ok': response.status_code == 200,
+               'status_code': response.status_code}
+        if response.status_code != 200:
+            out['error'] = response.text[:300]
+        return out
+
     def get_message_state(self, message_id):
         """Read the real delivery state of one SMS from the gateway.
 
