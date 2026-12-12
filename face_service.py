@@ -82,6 +82,20 @@ class FaceService:
             logger.warning("Could not save patient image: %s", exc)
             return None
 
+    def _persist_photo_data(self, patient_id: int, base64_string: str) -> None:
+        """Keep the photo bytes in TiDB; Render's disk is temporary."""
+        if not patient_id or not base64_string:
+            return
+        try:
+            from database import save_patient_photo_data
+            payload = base64_string
+            if payload.startswith("data:") and "," in payload:
+                payload = payload.split(",", 1)[1]
+            save_patient_photo_data(patient_id, payload)
+        except Exception as exc:
+            logger.warning("Could not store patient photo for %s: %s",
+                           patient_id, exc)
+
     def _persist_patient_image(self, patient_id: int,
                                face_image: Optional[str]) -> None:
         if not patient_id or not face_image:
@@ -163,6 +177,7 @@ class FaceService:
         stored_image = self.save_patient_image(base64_string, face_image)
         if stored_image:
             face_image = stored_image
+            self._persist_photo_data(patient_id, base64_string)
 
         result = self.extract_embedding_from_base64(base64_string)
 
