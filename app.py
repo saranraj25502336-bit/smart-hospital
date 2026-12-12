@@ -172,6 +172,21 @@ recognition_service = RecognitionService()
 chatbot = MedicalChatbot()
 notifier = NotificationService()
 
+# Startup self-check for the notification channels. It logs only whether a
+# value is set, never the value itself, so the Render logs show why an SMS is
+# not sent (for example SMS_ENABLED=0 or a missing password).
+logger.info(
+    'SMS config: enabled=%s url=%s username=%s password=%s device=%s sim=%s',
+    Config.SMS_ENABLED,
+    'set' if Config.SMS_GATEWAY_URL else 'missing',
+    'set' if Config.SMS_GATEWAY_USERNAME else 'missing',
+    'set' if Config.SMS_GATEWAY_PASSWORD else 'missing',
+    'set' if Config.SMS_GATEWAY_DEVICE_ID else 'missing',
+    Config.SMS_GATEWAY_SIM_NUMBER,
+)
+logger.info('Email config: enabled=%s', Config.EMAIL_ENABLED)
+logger.info('Chatbot config: groq key %s', 'set' if Config.GROQ_API_KEY else 'missing')
+
 # ============================================================================
 # ROUTES – HOME
 # ============================================================================
