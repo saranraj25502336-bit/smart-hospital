@@ -48,8 +48,24 @@ services:
         sync: false
       - key: DOCTOR_ACCESS_CODE
         sync: false
-      # Chatbot (optional).
+      # AI chatbot (Groq). Without this key the chat uses the simple fallback.
       - key: GROQ_API_KEY
         sync: false
       - key: OPENROUTER_API_KEY
+        sync: false
+      # SMS via SMS Gateway for Android (https://sms-gate.app).
+      # SMS_ENABLED=1 and all four gateway values are needed to send SMS.
+      - key: SMS_ENABLED
+        sync: false
+      - key: SMS_GATEWAY_URL
+        value: https://api.sms-gate.app/3rdparty/v1
+      - key: SMS_GATEWAY_USERNAME
+        sync: false
+      - key: SMS_GATEWAY_PASSWORD
+        sync: false
+      - key: SMS_GATEWAY_DEVICE_ID
+        sync: false
+      - key: SMS_DEFAULT_COUNTRY_CODE
+        value: "+91"
+      - key: SMS_HOSPITAL_NAME
         sync: false
