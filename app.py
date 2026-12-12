@@ -1056,12 +1056,13 @@ def update_appointment_status_route():
         # Read the old status first: a second approval must not call again.
         previous = get_appointment_by_id(appointment_id) or {}
         previous_status = str(previous.get('status') or '').lower()
-        appointment = previous or None
         update_appointment_status(appointment_id, status)
 
         try:
-            appointment = appointment or get_appointment_by_id(appointment_id)
+            # Read the appointment again, so the SMS carries the NEW status.
+            appointment = get_appointment_by_id(appointment_id) or previous or None
             if appointment:
+                appointment['status'] = status
                 notifier.send_appointment_status_update(appointment)
         except Exception as e:
             logger.warning('Notification error: %s', e)
