@@ -203,6 +203,7 @@
     }
 
     function pickVoice(text) {
+        if (!ttsVoices.length) loadVoices();
         var target = langCode() || detectScriptLang(text);
         var exact = ttsVoices.filter(function (v) {
             return v.lang && v.lang.toLowerCase().indexOf(target) === 0;
@@ -226,8 +227,10 @@
         if (voice) utter.voice = voice;
         var spoken = langCode() || detectScriptLang(clean);
         utter.lang = (voice && voice.lang) || (spoken + '-IN');
-        utter.rate = 1.0;
+        // Indian languages need a slower rate to sound clear.
+        utter.rate = (spoken === 'en') ? 1.0 : 0.8;
         utter.pitch = 1.0;
+        utter.volume = 1.0;
         setTimeout(function () { window.speechSynthesis.speak(utter); }, 60);
     }
 
