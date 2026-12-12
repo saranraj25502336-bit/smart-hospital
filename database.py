@@ -4,10 +4,14 @@
 # Production-ready
 # ============================================
 
+import logging
+import os
+import threading
+import time
+
 import mysql.connector
 from mysql.connector import pooling, Error
 from config import Config
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +19,13 @@ logger = logging.getLogger(__name__)
 # Connection pool (singleton)
 # ---------------------------------------------------------------------------
 _pool = None
+_pool_lock = threading.Lock()
+_pool_generation = 0
+
+# TiDB Serverless closes idle connections. Keep the handshake short so a stuck
+# connect fails fast instead of hanging the worker until Render returns a 502.
+DB_CONNECT_TIMEOUT = int(os.environ.get('DB_CONNECT_TIMEOUT', '10') or 10)
+DB_CHECKOUT_ATTEMPTS = int(os.environ.get('DB_CHECKOUT_ATTEMPTS', '3') or 3)
 
 # Schema is created/checked once per process (not on every Database() call).
 _schema_checked = False
@@ -39,53 +50,112 @@ def _ensure_runtime_columns(cursor):
             pass  # column already exists
 
 
+def _new_pool():
+    """Build a new pool (name must be unique per pool object)."""
+    global _pool_generation
+    _pool_generation += 1
+    return mysql.connector.pooling.MySQLConnectionPool(
+        pool_name=f'hospital_pool_{_pool_generation}',
+        pool_size=max(1, Config.DB_POOL_SIZE),
+        pool_reset_session=True,
+        consume_results=True,
+        connect_timeout=DB_CONNECT_TIMEOUT,
+        host=Config.DB_HOST,
+        port=Config.DB_PORT,
+        user=Config.DB_USER,
+        password=Config.DB_PASSWORD,
+        database=Config.DB_NAME
+    )
+
+
+def _create_database_if_missing():
+    """Connect without a database and create it (first run on a new server)."""
+    conn = mysql.connector.connect(
+        host=Config.DB_HOST,
+        port=Config.DB_PORT,
+        user=Config.DB_USER,
+        password=Config.DB_PASSWORD,
+        connect_timeout=DB_CONNECT_TIMEOUT
+    )
+    try:
+        cursor = conn.cursor()
+        cursor.execute(f"CREATE DATABASE IF NOT EXISTS {Config.DB_NAME}")
+        cursor.execute(f"USE {Config.DB_NAME}")
+        conn.commit()
+        cursor.close()
+    finally:
+        conn.close()
+
+
 def _get_pool():
     global _pool
-    if _pool is None:
+    if _pool is not None:
+        return _pool
+    with _pool_lock:
+        if _pool is not None:
+            return _pool
         try:
-            _pool = mysql.connector.pooling.MySQLConnectionPool(
-                pool_name='hospital_pool',
-                pool_size=Config.DB_POOL_SIZE,
-                pool_reset_session=True,
-                consume_results=True,
-                host=Config.DB_HOST,
-                port=Config.DB_PORT,
-                user=Config.DB_USER,
-                password=Config.DB_PASSWORD,
-                database=Config.DB_NAME
-            )
+            _pool = _new_pool()
             logger.info('Database pool created (size=%d)', Config.DB_POOL_SIZE)
         except Error:
             # Database may not exist yet – connect without it, create DB
             try:
-                conn = mysql.connector.connect(
-                    host=Config.DB_HOST,
-                    port=Config.DB_PORT,
-                    user=Config.DB_USER,
-                    password=Config.DB_PASSWORD
-                )
-                cursor = conn.cursor()
-                cursor.execute(f"CREATE DATABASE IF NOT EXISTS {Config.DB_NAME}")
-                cursor.execute(f"USE {Config.DB_NAME}")
-                conn.commit()
-                cursor.close()
-                conn.close()
-                _pool = mysql.connector.pooling.MySQLConnectionPool(
-                    pool_name='hospital_pool',
-                    pool_size=Config.DB_POOL_SIZE,
-                    pool_reset_session=True,
-                    consume_results=True,
-                    host=Config.DB_HOST,
-                    port=Config.DB_PORT,
-                    user=Config.DB_USER,
-                    password=Config.DB_PASSWORD,
-                    database=Config.DB_NAME
-                )
+                _create_database_if_missing()
+                _pool = _new_pool()
                 logger.info('Database created and pool initialized')
             except Error as e:
+                _pool = None
                 logger.error('Database initialization failed: %s', e)
                 raise
     return _pool
+
+
+def _reset_pool(reason=''):
+    """Throw the pool away so the next checkout builds fresh connections."""
+    global _pool
+    with _pool_lock:
+        old_pool = _pool
+        _pool = None
+    if old_pool is not None:
+        logger.warning('MySQL pool discarded (%s)', reason or 'stale connections')
+
+
+def _get_live_connection():
+    """Check out a pooled connection that still answers a ping.
+
+    TiDB Serverless drops idle connections. Without the ping a dead pooled
+    connection reaches the query and raises "MySQL server has gone away" in the
+    middle of a request, which shows up as a 500 or a 502 on Render.
+    """
+    last_error = None
+    for attempt in range(1, DB_CHECKOUT_ATTEMPTS + 1):
+        pool = _get_pool()
+        conn = None
+        try:
+            conn = pool.get_connection()
+            conn.ping(reconnect=True, attempts=2, delay=1)
+            return conn
+        except Error as exc:
+            last_error = exc
+            logger.warning(
+                'MySQL checkout failed (attempt %d/%d): %s',
+                attempt, DB_CHECKOUT_ATTEMPTS, exc
+            )
+            if conn is not None:
+                # Dead connection was handed out; drop the whole pool so the
+                # reconnect starts from a clean set.
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                _reset_pool(str(exc))
+            elif 'exhausted' not in str(exc):
+                _reset_pool(str(exc))
+            # 'pool exhausted' means other threads hold the connections: wait
+            # for one to come back instead of rebuilding the pool.
+            if attempt < DB_CHECKOUT_ATTEMPTS:
+                time.sleep(attempt)
+    raise Error(f'No live database connection available: {last_error}')
 
 
 class Database:
@@ -96,8 +166,8 @@ class Database:
         self._ensure_schema()
 
     def _get_connection(self):
-        pool = _get_pool()
-        self.connection = pool.get_connection()
+        """Always return a connection that was pinged just before use."""
+        self.connection = _get_live_connection()
         return self.connection
 
     def _ensure_schema(self):
