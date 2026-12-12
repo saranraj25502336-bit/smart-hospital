@@ -16,7 +16,7 @@ from flask_limiter.util import get_remote_address
 
 from flask import (
     Flask, render_template, request, jsonify,
-    session, redirect, url_for
+    session, redirect, url_for, make_response, send_from_directory
 )
 
 from config import Config
@@ -33,7 +33,8 @@ from database import (
     get_doctor_password_hash, set_doctor_password,
     get_departments_for_doctor, get_department_queue_stats,
     get_doctor_patients, get_doctor_records, get_doctors_with_departments,
-    get_appointments_for_doctor, update_patient_face_image
+    get_appointments_for_doctor, update_patient_face_image,
+    save_patient_photo_data, get_patient_photo_data, has_patient_photo
 )
 from database import get_patients_admin_overview, remove_patient_record, log_audit_row
 from modules import journey as patient_journey
@@ -407,18 +408,20 @@ def dashboard():
     ]
     doctors = get_all_doctors()
 
-    # Only expose a profile photo that actually exists on disk, so a stale
-    # filename never renders a broken image on the dashboard.
+    # A photo can live in TiDB (survives restarts and redeploys) or, for older
+    # records, only as a file on the temporary disk.
     patient_image = None
     stored_image = str(patient.get('face_image') or '').strip()
     if stored_image:
         candidate = os.path.basename(stored_image.replace('\\', '/'))
         if os.path.isfile(os.path.join(Config.UPLOAD_FOLDER, candidate)):
             patient_image = candidate
+    has_photo = bool(patient_image) or has_patient_photo(patient_id)
 
     return render_template('dashboard.html',
                            patient=patient,
                            patient_image=patient_image,
+                           has_photo=has_photo,
                            medical_records=medical_records,
                            appointments=appointments,
                            doctors=doctors,
@@ -477,11 +480,55 @@ def upload_patient_photo():
             'message': 'Could not update your profile photo. Try again.'
         }), 500
 
+    # Copy the bytes into TiDB too. Render gives the free service a temporary
+    # disk, so a file on disk alone is lost at the next sleep or redeploy.
+    try:
+        save_patient_photo_data(
+            patient_id, base64.b64encode(data).decode('ascii')
+        )
+    except Exception as e:
+        logger.warning('Could not store patient photo in database: %s', e)
+
     return jsonify({
         'success': True,
         'message': 'Profile photo updated!',
-        'image_url': url_for('static', filename='uploads/' + filename),
+        'image_url': url_for('patient_photo', patient_id=patient_id, v=filename),
     })
+
+
+@app.route('/patient-photo/<int:patient_id>')
+def patient_photo(patient_id):
+    """Serve a patient photo from TiDB, or from disk for older records."""
+    stored = None
+    try:
+        stored = get_patient_photo_data(patient_id)
+    except Exception as e:
+        logger.warning('Patient photo read failed: %s', e)
+
+    if stored:
+        try:
+            raw = base64.b64decode(stored, validate=False)
+        except Exception as e:
+            logger.warning('Patient photo decode failed: %s', e)
+            raw = None
+        if raw:
+            mime = 'image/png' if raw.startswith(b'\x89PNG\r\n\x1a\n') else 'image/jpeg'
+            resp = make_response(raw)
+            resp.headers['Content-Type'] = mime
+            resp.headers['Content-Length'] = str(len(raw))
+            resp.headers['Cache-Control'] = 'private, max-age=300'
+            return resp
+
+    patient = get_patient_by_id(patient_id) or {}
+    filename = os.path.basename(
+        str(patient.get('face_image') or '').replace('\\', '/')
+    ).strip()
+    if filename:
+        path = os.path.join(Config.UPLOAD_FOLDER, filename)
+        if os.path.isfile(path):
+            return send_from_directory(Config.UPLOAD_FOLDER, filename)
+
+    return '', 404
 
 
 # ============================================================================

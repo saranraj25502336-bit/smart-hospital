@@ -17,8 +17,8 @@
                                  onclick="document.getElementById('patientPhotoInput').click()"
                                  onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('patientPhotoInput').click();}">
                                 <span class="portal-avatar-initials">{{ (patient.name or 'P')[0]|upper }}</span>
-                                {% if patient_image %}
-                                <img src="{{ url_for('static', filename='uploads/' + patient_image) }}"
+                                {% if has_photo %}
+                                <img src="{{ url_for('patient_photo', patient_id=patient.patient_id, v=patient_image or 'db') }}"
                                      alt="{{ patient.name }}"
                                      onerror="this.remove()">
                                 {% endif %}
@@ -332,8 +332,8 @@
                                  onclick="document.getElementById('patientPhotoInput').click()"
                                  onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('patientPhotoInput').click();}">
                                 <span class="portal-avatar-initials">{{ patient.name[0] }}</span>
-                                {% if patient_image %}
-                                <img src="{{ url_for('static', filename='uploads/' + patient_image) }}"
+                                {% if has_photo %}
+                                <img src="{{ url_for('patient_photo', patient_id=patient.patient_id, v=patient_image or 'db') }}"
                                      alt="{{ patient.name }}"
                                      onerror="this.remove()">
                                 {% endif %}

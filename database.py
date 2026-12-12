@@ -272,6 +272,17 @@ class Database:
                 FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE
             )
         """)
+        # Patient photo bytes (base64). Kept out of `patients` so the usual
+        # SELECT * lookups do not load the image. Render's disk is temporary,
+        # so this table is what keeps the photo after a sleep or redeploy.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS patient_photos (
+                patient_id INT PRIMARY KEY,
+                photo_data LONGTEXT NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE
+            )
+        """)
 
         # Seed doctors if table empty
         cursor.execute("SELECT COUNT(*) FROM doctors")
@@ -492,6 +503,40 @@ def update_patient_face_image(patient_id, face_image):
         "UPDATE patients SET face_image = %s WHERE patient_id = %s",
         (face_image, patient_id)
     )
+
+
+def save_patient_photo_data(patient_id, base64_data):
+    """Keep the profile photo bytes in TiDB (image/jpeg or image/png, base64).
+
+    Render wipes the disk when the free service sleeps or redeploys, so the
+    file alone is not enough to keep the patient photo.
+    """
+    if not patient_id or not base64_data:
+        return None
+    db = Database()
+    return db.execute_query(
+        "INSERT INTO patient_photos (patient_id, photo_data) VALUES (%s, %s) "
+        "ON DUPLICATE KEY UPDATE photo_data = VALUES(photo_data)",
+        (patient_id, base64_data)
+    )
+
+
+def get_patient_photo_data(patient_id):
+    """Return the stored base64 photo for a patient, or None."""
+    db = Database()
+    row = db.fetch_one(
+        "SELECT photo_data FROM patient_photos WHERE patient_id = %s", (patient_id,)
+    )
+    return (row or {}).get('photo_data')
+
+
+def has_patient_photo(patient_id):
+    """True when a stored photo exists (no bytes are returned)."""
+    db = Database()
+    row = db.fetch_one(
+        "SELECT patient_id FROM patient_photos WHERE patient_id = %s", (patient_id,)
+    )
+    return bool(row)
 
 
 def update_patient(patient_id, name, age, phone, email):
