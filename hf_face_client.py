@@ -20,7 +20,12 @@ logger = logging.getLogger(__name__)
 HF_BASE_URL = os.environ.get("HF_FACE_BASE_URL", "https://saran35-face-api.hf.space")
 MATCH_THRESHOLD = 0.45
 
-REQUEST_TIMEOUT = 60  # seconds, to handle cold starts
+# Seconds. (connect, read) pairs keep a dead network from hanging a worker.
+CONNECT_TIMEOUT = int(os.environ.get("HF_CONNECT_TIMEOUT", "10") or 10)
+READ_TIMEOUT = int(os.environ.get("HF_READ_TIMEOUT", "60") or 60)
+SSE_READ_TIMEOUT = int(os.environ.get("HF_SSE_READ_TIMEOUT", "90") or 90)
+REQUEST_TIMEOUT = (CONNECT_TIMEOUT, READ_TIMEOUT)  # upload + call
+SSE_TIMEOUT = (CONNECT_TIMEOUT, SSE_READ_TIMEOUT)  # long result stream
 
 # Path prefixes to try (Gradio 6 sometimes serves under /gradio_api, sometimes /).
 _PATH_PREFIXES = ["/gradio_api", ""]
@@ -91,10 +96,17 @@ def _upload_image(img_bytes: bytes) -> str:
                 headers=_auth_headers(),
                 timeout=REQUEST_TIMEOUT,
             )
-        except Exception as e:
-            last_error = f"HF upload connection error: {e}"
-            logger.warning("%s\n%s", last_error, traceback.format_exc())
-            continue
+        except requests.exceptions.Timeout as e:
+            # Same host on every prefix, so a retry would only double the wait.
+            detail = f"HF face service timed out after {READ_TIMEOUT}s: {e}"
+            _set_last_error(detail)
+            logger.warning("%s\n%s", detail, traceback.format_exc())
+            raise HFFaceError(detail)
+        except requests.exceptions.RequestException as e:
+            detail = f"HF face service unreachable (upload): {e}"
+            _set_last_error(detail)
+            logger.warning("%s\n%s", detail, traceback.format_exc())
+            raise HFFaceError(detail)
         if resp.status_code == 404:
             last_error = f"HF upload 404 at {url}"
             continue
@@ -143,10 +155,16 @@ def _call_endpoint(api_name: str, data: List[Any]) -> Any:
                 headers=_auth_headers(),
                 timeout=REQUEST_TIMEOUT,
             )
-        except Exception as e:
-            last_error = f"HF call connection error: {e}"
-            logger.warning("%s\n%s", last_error, traceback.format_exc())
-            continue
+        except requests.exceptions.Timeout as e:
+            detail = f"HF face service timed out after {READ_TIMEOUT}s: {e}"
+            _set_last_error(detail)
+            logger.warning("%s\n%s", detail, traceback.format_exc())
+            raise HFFaceError(detail)
+        except requests.exceptions.RequestException as e:
+            detail = f"HF face service unreachable (call): {e}"
+            _set_last_error(detail)
+            logger.warning("%s\n%s", detail, traceback.format_exc())
+            raise HFFaceError(detail)
         if resp.status_code == 404:
             last_error = f"HF call 404 at {url}"
             continue
@@ -186,12 +204,18 @@ def _call_endpoint(api_name: str, data: List[Any]) -> Any:
                 url,
                 headers=_auth_headers(),
                 stream=True,
-                timeout=REQUEST_TIMEOUT,
+                timeout=SSE_TIMEOUT,
             )
-        except Exception as e:
-            last_error = f"HF SSE connection error: {e}"
-            logger.warning("%s\n%s", last_error, traceback.format_exc())
-            continue
+        except requests.exceptions.Timeout as e:
+            detail = f"HF face service timed out after {SSE_READ_TIMEOUT}s: {e}"
+            _set_last_error(detail)
+            logger.warning("%s\n%s", detail, traceback.format_exc())
+            raise HFFaceError(detail)
+        except requests.exceptions.RequestException as e:
+            detail = f"HF face service unreachable (result stream): {e}"
+            _set_last_error(detail)
+            logger.warning("%s\n%s", detail, traceback.format_exc())
+            raise HFFaceError(detail)
         if resp.status_code == 404:
             last_error = f"HF SSE 404 at {url}"
             continue
@@ -215,6 +239,11 @@ def _call_endpoint(api_name: str, data: List[Any]) -> Any:
                     except json.JSONDecodeError:
                         continue
                     result = parsed
+        except requests.exceptions.RequestException as e:
+            detail = f"HF result stream interrupted: {e}"
+            _set_last_error(detail)
+            logger.warning("%s\n%s", detail, traceback.format_exc())
+            raise HFFaceError(detail)
         finally:
             resp.close()
         break
@@ -284,6 +313,11 @@ def extract_arcface_embedding(image_source: Any) -> Optional[List[float]]:
         _set_last_error(str(e))
         logger.warning("HF extract_arcface_embedding failed: %s\n%s", e, traceback.format_exc())
         return None
+    except requests.exceptions.RequestException as e:
+        detail = f"HF face service unreachable: {e}"
+        _set_last_error(detail)
+        logger.warning("%s\n%s", detail, traceback.format_exc())
+        return None
     except Exception as e:
         detail = f"HF extract_arcface_embedding error: {e}"
         _set_last_error(detail)
@@ -335,6 +369,11 @@ def compare_faces(image1: Any, image2: Any) -> Dict[str, Any]:
         _set_last_error(str(e))
         logger.warning("HF compare_faces failed: %s\n%s", e, traceback.format_exc())
         return {"match": False, "similarity": 0.0, "message": str(e)}
+    except requests.exceptions.RequestException as e:
+        detail = f"HF face service unreachable: {e}"
+        _set_last_error(detail)
+        logger.warning("%s\n%s", detail, traceback.format_exc())
+        return {"match": False, "similarity": 0.0, "message": detail}
     except Exception as e:
         detail = f"Face service unavailable: {e}"
         _set_last_error(detail)
@@ -383,7 +422,12 @@ def match_live_to_stored(live_image: Any, stored_faces: List[Any]) -> Tuple[Opti
 def is_available() -> bool:
     """Best-effort availability check for the remote face service."""
     try:
-        resp = requests.get(f"{HF_BASE_URL}/", headers=_auth_headers(), timeout=10)
+        resp = requests.get(
+            f"{HF_BASE_URL}/",
+            headers=_auth_headers(),
+            timeout=(CONNECT_TIMEOUT, 10),
+        )
         return bool(resp.ok)
-    except Exception:
+    except requests.exceptions.RequestException as e:
+        logger.warning("HF face service availability check failed: %s", e)
         return False

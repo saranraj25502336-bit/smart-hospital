@@ -77,4 +77,4 @@ ENV FLASK_ENV=production \
     PYTHONUNBUFFERED=1
 
 # Hugging Face Spaces sets PORT=7860. Fall back to 7860 for HF, 5000 otherwise.
-CMD ["sh", "-c", "gunicorn app:app --bind 0.0.0.0:${PORT:-7860} --workers 1 --threads 4 --timeout 180 --access-logfile -"]
+CMD ["sh", "-c", "gunicorn app:app --bind 0.0.0.0:${PORT:-7860} --workers 1 --threads 4 --timeout 120 --access-logfile -"]
