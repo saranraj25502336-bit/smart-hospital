@@ -1177,7 +1177,7 @@ def chatbot_voice_route():
             return jsonify({'success': False, 'message': 'No audio received'})
 
         audio_bytes = base64.b64decode(audio_b64)
-        transcript = chatbot.transcribe_audio(audio_bytes, mime_type)
+        transcript = chatbot.transcribe_audio(audio_bytes, mime_type, language)
         if not transcript:
             return jsonify({'success': False, 'message': "Sorry, I couldn't understand the audio. Please try again."})
 

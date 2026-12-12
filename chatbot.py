@@ -13,6 +13,45 @@ from config import Config
 from database import get_all_training_data
 
 
+# Language selector text -> (English name, ISO 639-1 code)
+LANGUAGE_MAP = {
+    'english': ('English', 'en'),
+    'hindi': ('Hindi', 'hi'),
+    'tamil': ('Tamil', 'ta'),
+    'telugu': ('Telugu', 'te'),
+    'bengali': ('Bengali', 'bn'),
+    'marathi': ('Marathi', 'mr'),
+    'gujarati': ('Gujarati', 'gu'),
+    'urdu': ('Urdu', 'ur'),
+    'punjabi': ('Punjabi', 'pa'),
+    'malayalam': ('Malayalam', 'ml'),
+    'kannada': ('Kannada', 'kn'),
+    'spanish': ('Spanish', 'es'),
+    'french': ('French', 'fr'),
+    'german': ('German', 'de'),
+    'arabic': ('Arabic', 'ar'),
+    'portuguese': ('Portuguese', 'pt'),
+    'russian': ('Russian', 'ru'),
+    'chinese': ('Chinese', 'zh'),
+    'japanese': ('Japanese', 'ja'),
+    'korean': ('Korean', 'ko'),
+}
+
+
+def resolve_language(value):
+    """Turn a language choice like 'தமிழ் (Tamil)' or 'ta' into (name, code)."""
+    if not value:
+        return None, None
+    raw = str(value).strip()
+    if not raw or raw.lower() == 'auto':
+        return None, None
+    low = raw.lower()
+    for key, (name, code) in LANGUAGE_MAP.items():
+        if key in low or low == code:
+            return name, code
+    return raw, None
+
+
 class MedicalChatbot:
     """Multilingual, general-purpose medical AI assistant (Groq-powered)."""
 
@@ -155,11 +194,12 @@ class MedicalChatbot:
     # ------------------------------------------------------------------
     def _build_system_prompt(self, language=None):
         lang_hint = ""
-        if language and str(language).strip().lower() not in ('auto', ''):
+        lang_name, _ = resolve_language(language)
+        if lang_name:
             lang_hint = (
-                f"\nTARGET LANGUAGE OVERRIDE: The user explicitly selected '{language}'. "
-                f"You MUST write your entire response purely in '{language}' using its standard natural script. "
-                "Do NOT reply in English unless '{language}' is English."
+                f"\nTARGET LANGUAGE OVERRIDE: The user explicitly selected '{lang_name}'. "
+                f"You MUST write your entire response purely in '{lang_name}' using its standard natural script. "
+                f"Do NOT reply in English unless '{lang_name}' is English."
             )
 
         prompt = f"""You are MediCare AI, an intelligent, helpful, multilingual AI assistant for MediCare AI Hospital.
@@ -248,8 +288,12 @@ HOSPITAL INFO (MediCare AI Hospital):
             print(f"[WARN] Groq API error: {e}")
         return None
 
-    def transcribe_audio(self, audio_bytes, mime_type="audio/webm"):
-        """Server-side speech-to-text using Groq Whisper. Returns transcript or None."""
+    def transcribe_audio(self, audio_bytes, mime_type="audio/webm", language=None):
+        """Server-side speech-to-text using Groq Whisper. Returns transcript or None.
+
+        `language` is the chat language choice, so Tamil speech is written in Tamil script
+        instead of being guessed as English.
+        """
         if not self.groq_api_key or not audio_bytes:
             return None
         try:
@@ -270,11 +314,16 @@ HOSPITAL INFO (MediCare AI Hospital):
                 ext = "flac"
             filename = f"voice_{int(time.time() * 1000)}.{ext}"
 
+            data = {"model": self.STT_MODEL}
+            _, lang_code = resolve_language(language)
+            if lang_code:
+                data["language"] = lang_code
+
             response = requests.post(
                 "https://api.groq.com/openai/v1/audio/transcriptions",
                 headers={"Authorization": f"Bearer {self.groq_api_key}"},
                 files={"file": (filename, audio_bytes, mime_type)},
-                data={"model": self.STT_MODEL},
+                data=data,
                 timeout=30,
             )
             if response.status_code == 200:
