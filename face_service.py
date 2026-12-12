@@ -177,7 +177,9 @@ class FaceService:
         stored_image = self.save_patient_image(base64_string, face_image)
         if stored_image:
             face_image = stored_image
-            self._persist_photo_data(patient_id, base64_string)
+        # Always keep the photo bytes in TiDB, even when the disk copy failed.
+        # This is the photo the patient sees after login.
+        self._persist_photo_data(patient_id, base64_string)
 
         result = self.extract_embedding_from_base64(base64_string)
 
