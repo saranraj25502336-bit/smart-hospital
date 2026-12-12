@@ -376,6 +376,11 @@ class NotificationService:
         if not patient:
             return False
 
+        # The appointment query also returns the patient phone. Use it when the
+        # patient row has no phone, so an approval SMS is still sent.
+        if not patient.get('phone') and appointment.get('patient_phone'):
+            patient['phone'] = appointment.get('patient_phone')
+
         status = str(appointment.get('status') or '').upper()
         if status not in ('APPROVED', 'REJECTED'):
             return False
@@ -516,6 +521,12 @@ class NotificationService:
             )
             if sms_result['success']:
                 channels.append('sms')
+        elif not self.sms_enabled:
+            # Log the reason: without this line a missing SMS looks like a bug.
+            logger.info('SMS skipped (%s): SMS_ENABLED is off', ntype)
+        else:
+            logger.warning('SMS skipped (%s): no phone number for patient %s',
+                           ntype, patient_id)
 
         sent_via = ','.join(channels) if channels else 'none'
         self._record(patient_id, ntype, str(message).strip(), sent_via)
