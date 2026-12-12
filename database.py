@@ -505,6 +505,32 @@ def update_patient_face_image(patient_id, face_image):
     )
 
 
+# The photo table is created again on first use, so a failed startup DDL does
+# not silently stop every photo from being stored.
+_photo_table_ready = False
+_PHOTO_TABLE_DDL = ("""
+    CREATE TABLE IF NOT EXISTS patient_photos (
+        patient_id INT PRIMARY KEY,
+        photo_data LONGTEXT NOT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE
+    )
+""")
+
+
+def _ensure_patient_photos_table():
+    """Make sure patient_photos exists. Returns True on success."""
+    global _photo_table_ready
+    if _photo_table_ready:
+        return True
+    db = Database()
+    if db.execute_query(_PHOTO_TABLE_DDL) is None:
+        logger.error('Could not create the patient_photos table')
+        return False
+    _photo_table_ready = True
+    return True
+
+
 def save_patient_photo_data(patient_id, base64_data):
     """Keep the profile photo bytes in TiDB (image/jpeg or image/png, base64).
 
@@ -512,6 +538,8 @@ def save_patient_photo_data(patient_id, base64_data):
     file alone is not enough to keep the patient photo.
     """
     if not patient_id or not base64_data:
+        return None
+    if not _ensure_patient_photos_table():
         return None
     db = Database()
     return db.execute_query(
@@ -523,6 +551,8 @@ def save_patient_photo_data(patient_id, base64_data):
 
 def get_patient_photo_data(patient_id):
     """Return the stored base64 photo for a patient, or None."""
+    if not _ensure_patient_photos_table():
+        return None
     db = Database()
     row = db.fetch_one(
         "SELECT photo_data FROM patient_photos WHERE patient_id = %s", (patient_id,)
@@ -532,6 +562,8 @@ def get_patient_photo_data(patient_id):
 
 def has_patient_photo(patient_id):
     """True when a stored photo exists (no bytes are returned)."""
+    if not _ensure_patient_photos_table():
+        return False
     db = Database()
     row = db.fetch_one(
         "SELECT patient_id FROM patient_photos WHERE patient_id = %s", (patient_id,)
