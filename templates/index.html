@@ -110,39 +110,46 @@
         <div class="nh-doc-stage">
             {% for doctor in doctors[:8] %}
             <article class="nh-doc{{ ' is-active' if loop.first else '' }}" data-doc-index="{{ loop.index0 }}">
-                <div class="nh-doc-portrait{{ ' no-photo' if not doctor.image else '' }}">
-                    {% if doctor.image %}
-                    <img src="{{ url_for('static', filename='uploads/' ~ doctor.image) }}"
-                         alt="{{ doctor.name }}" loading="{{ 'eager' if loop.first else 'lazy' }}"
-                         onerror="this.parentNode.classList.add('no-photo'); this.remove();">
-                    {% endif %}
-                    <span class="nh-doc-initials">{{ doctor.name|replace('Dr. ', '')|trim|first|upper }}</span>
-                    <span class="nh-doc-portrait-tag"><i class="fas fa-stethoscope"></i> {{ doctor.specialization }}</span>
-                </div>
-                <div class="nh-doc-info">
-                    <span class="nh-doc-badge"><i class="fas fa-hospital"></i> {{ doctor.specialization }}</span>
-                    <h2>{{ doctor.name }}</h2>
-                    <p class="nh-doc-spec">{{ doctor.specialization }}</p>
-                    <div class="nh-doc-meta">
-                        {% if doctor.available_days %}
-                        <span><i class="fas fa-calendar-day"></i> {{ doctor.available_days }}</span>
+                <div class="nh-doc-visual">
+                    <div class="nh-doc-mask{{ ' no-photo' if not doctor.image else '' }}">
+                        {% if doctor.image %}
+                        <img src="{{ url_for('static', filename='uploads/' ~ doctor.image) }}"
+                             alt="{{ doctor.name }}" loading="{{ 'eager' if loop.first else 'lazy' }}"
+                             onerror="this.parentNode.classList.add('no-photo'); this.remove();">
                         {% endif %}
-                        {% if doctor.available_time %}
-                        <span><i class="fas fa-clock"></i> {{ doctor.available_time }}</span>
-                        {% endif %}
-                        {% if doctor.email %}
-                        <span><i class="fas fa-envelope"></i> {{ doctor.email }}</span>
-                        {% endif %}
+                        <span class="nh-doc-initials">{{ doctor.name|replace('Dr. ', '')|trim|first|upper }}</span>
                     </div>
-                    <div class="nh-doc-actions">
-                        <a href="#appointment" class="nh-btn nh-btn--primary"><i class="fas fa-calendar-plus"></i> Book Appointment</a>
-                        <button type="button" class="nh-btn nh-btn--outline"
-                                data-doctor='{{ {"name": doctor.name, "specialization": doctor.specialization, "email": doctor.email, "phone": doctor.phone, "image": doctor.image, "available_days": doctor.available_days, "available_time": doctor.available_time}|tojson }}'
-                                onclick="openDoctorProfile(this)">
-                            <i class="fas fa-user-md"></i> View Profile
-                        </button>
+                    <div class="nh-doc-tint"></div>
+                </div>
+
+                <div class="nh-doc-content">
+                    <div class="nh-doc-card">
+                        <span class="nh-doc-badge nh-doc-line"><i class="fas fa-hospital"></i> {{ doctor.specialization }}</span>
+                        <h2 class="nh-doc-name nh-doc-line">{{ doctor.name }}</h2>
+                        <p class="nh-doc-spec nh-doc-line">{{ doctor.specialization }}</p>
+                        <div class="nh-doc-meta nh-doc-line">
+                            {% if doctor.available_days %}
+                            <span><i class="fas fa-calendar-day"></i> {{ doctor.available_days }}</span>
+                            {% endif %}
+                            {% if doctor.available_time %}
+                            <span><i class="fas fa-clock"></i> {{ doctor.available_time }}</span>
+                            {% endif %}
+                            {% if doctor.phone %}
+                            <span><i class="fas fa-phone"></i> {{ doctor.phone }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="nh-doc-actions nh-doc-line">
+                            <a href="#appointment" class="nh-btn nh-btn--primary"><i class="fas fa-calendar-plus"></i> Book Appointment</a>
+                            <button type="button" class="nh-btn nh-btn--outline"
+                                    data-doctor='{{ {"name": doctor.name, "specialization": doctor.specialization, "email": doctor.email, "phone": doctor.phone, "image": doctor.image, "available_days": doctor.available_days, "available_time": doctor.available_time}|tojson }}'
+                                    onclick="openDoctorProfile(this)">
+                                <i class="fas fa-user-md"></i> View Profile
+                            </button>
+                        </div>
                     </div>
                 </div>
+
+                <span class="nh-doc-watermark">{{ '%02d'|format(loop.index) }}</span>
             </article>
             {% endfor %}
         </div>
