@@ -35,7 +35,7 @@ from database import (
     get_doctor_patients, get_doctor_records, get_doctors_with_departments,
     get_appointments_for_doctor, update_patient_face_image,
     save_patient_photo_data, get_patient_photo_data, has_patient_photo,
-    get_home_stats
+    get_home_stats, get_public_doctors
 )
 from database import get_patients_admin_overview, remove_patient_record, log_audit_row
 from modules import journey as patient_journey
@@ -200,7 +200,11 @@ logger.info('Chatbot config: groq key %s', 'set' if Config.GROQ_API_KEY else 'mi
 @app.route('/')
 def index():
     """Home page."""
-    doctors = get_all_doctors()
+    try:
+        doctors = get_public_doctors()
+    except Exception as exc:
+        logger.warning('Public doctor list unavailable, using basic list: %s', exc)
+        doctors = get_all_doctors()
     # Real counts only. A failed query hides that number instead of faking it.
     try:
         stats = get_home_stats()

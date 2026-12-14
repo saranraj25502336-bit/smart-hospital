@@ -364,6 +364,18 @@
             }
         });
 
+        /* Preselect a doctor from the homepage link (?doctor_id=...) */
+        (function preselectDoctor() {
+            var wanted = new URLSearchParams(window.location.search).get('doctor_id');
+            if (!wanted) return;
+            var select = document.getElementById('doctorSelect');
+            if (!select) return;
+            select.value = wanted;
+            if (select.value === wanted) {
+                select.dispatchEvent(new Event('change'));
+            }
+        })();
+
         /* Book Modal */
         function openBookModal() {
             document.getElementById('bookModal').classList.add('active');

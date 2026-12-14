@@ -184,6 +184,18 @@ body.nh-site {
     transform: translateY(-2px);
 }
 
+/* Generic action row used by the split sections */
+.nh-doc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.nh-doc-actions .nh-btn {
+    padding: 12px 20px;
+    font-size: 0.84rem;
+}
+
 /* ---------- Navigation ---------- */
 .nh-nav {
     position: fixed;
@@ -580,378 +592,497 @@ body.nh-site {
     60% { transform: translateY(12px); opacity: 0.2; }
 }
 
-/* ---------- Doctor showcase (circular reveal) ---------- */
-.nh-doctors {
+/* ---------- Interactive specialist stage ---------- */
+.nh-specialists {
     position: relative;
+    padding: 104px 0 96px;
     background: linear-gradient(180deg, #ffffff 0%, var(--nh-ice) 100%);
+    overflow: hidden;
 }
 
-.nh-doc-pin {
+.nh-stage {
     position: relative;
-    height: 100vh;
-    height: 100svh;
-    min-height: 620px;
-    overflow: hidden;
-    background: var(--nh-ice);
+    height: 520px;
+    margin-top: 14px;
+    perspective: 1400px;
+    outline: none;
+    touch-action: pan-y;
 }
 
-.nh-doc-stage {
+.nh-stage:focus-visible {
+    box-shadow: 0 0 0 3px rgba(23, 105, 194, 0.18);
+    border-radius: 24px;
+}
+
+.nh-stage-cards {
     position: absolute;
     inset: 0;
+    transform-style: preserve-3d;
 }
 
-.nh-doc {
+.nh-doctor-card {
     position: absolute;
-    inset: 0;
-    opacity: 0;
-    visibility: hidden;
-}
-
-.nh-doc.is-active {
-    opacity: 1;
-    visibility: visible;
-}
-
-.nh-doc-visual {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-}
-
-.nh-doc-content {
-    position: absolute;
-    inset: 0;
-}
-
-/* The circle mask sits in the left column and opens into a large portrait. */
-.nh-doc-mask {
-    position: absolute;
-    left: max(32px, 5vw);
+    left: 50%;
     top: 50%;
-    width: min(44vw, 560px);
-    height: min(70vh, 610px);
-    transform: translateY(-50%);
-    border-radius: 34px;
-    clip-path: circle(150% at 50% 50%);
-    will-change: clip-path;
-    overflow: hidden;
-    background: var(--nh-ice);
-    box-shadow: 0 40px 90px rgba(25, 59, 89, 0.22);
+    width: 310px;
+    height: 430px;
+    margin: -215px 0 0 -155px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    will-change: transform, opacity;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: var(--nh-font);
+    opacity: 0;
 }
 
-.nh-doc-mask img {
+.nh-doctor-photo {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 376px;
+    border-radius: 26px;
+    overflow: hidden;
+    background: linear-gradient(165deg, var(--nh-blue-100), var(--nh-cyan));
+    box-shadow: 0 22px 50px rgba(25, 59, 89, 0.16);
+    transition: box-shadow 0.35s ease;
+}
+
+.nh-doctor-photo img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 50% 16%;
-    transform-origin: 50% 40%;
-    will-change: transform;
+    object-position: 50% 18%;
+    display: block;
 }
 
-.nh-doc-mask .nh-doc-initials {
+.nh-doctor-photo::after {
+    content: '';
     position: absolute;
     inset: 0;
-    display: none;
-    place-items: center;
-    font-family: var(--nh-display);
-    font-size: clamp(4rem, 9vw, 7rem);
-    color: rgba(25, 59, 89, 0.28);
-    letter-spacing: 0.04em;
-    background: linear-gradient(160deg, var(--nh-blue-100), var(--nh-cyan));
+    border-radius: 26px;
+    border: 3px solid transparent;
+    transition: border-color 0.35s ease;
+    pointer-events: none;
 }
 
-.nh-doc-mask.no-photo .nh-doc-initials {
+.nh-doctor-card.is-current .nh-doctor-photo {
+    box-shadow: 0 34px 80px rgba(23, 105, 194, 0.28);
+}
+
+.nh-doctor-card.is-current .nh-doctor-photo::after {
+    border-color: var(--nh-blue-strong);
+}
+
+.nh-doctor-card:hover .nh-doctor-photo {
+    box-shadow: 0 30px 64px rgba(25, 59, 89, 0.22);
+}
+
+.nh-doctor-card:focus-visible {
+    outline: none;
+}
+
+.nh-doctor-card:focus-visible .nh-doctor-photo::after {
+    border-color: var(--nh-blue);
+    box-shadow: inset 0 0 0 3px #fff;
+}
+
+.nh-doctor-initial {
+    display: none;
+    font-family: var(--nh-display);
+    font-size: 4.4rem;
+    color: rgba(25, 59, 89, 0.3);
+}
+
+.nh-doctor-name {
+    display: block;
+    margin-top: 12px;
+    font-size: 0.82rem;
+    letter-spacing: 0.01em;
+    color: var(--nh-navy);
+    opacity: 0.62;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: opacity 0.3s ease;
+}
+
+.nh-doctor-card.is-current .nh-doctor-name {
+    opacity: 0.9;
+}
+
+.nh-doctor-photo.no-photo .nh-doctor-initial {
     display: grid;
 }
 
-.nh-doc-tint {
-    display: none;
-}
-
-/* Soft medical shapes behind the presentation. */
-.nh-doc::before,
-.nh-doc::after {
-    content: '';
+/* Stage arrows */
+.nh-stage-arrow {
     position: absolute;
+    top: 50%;
+    z-index: 30;
+    width: 48px;
+    height: 48px;
+    margin-top: -24px;
     border-radius: 50%;
-    pointer-events: none;
-}
-
-.nh-doc::before {
-    width: 420px;
-    height: 420px;
-    right: -120px;
-    top: -100px;
-    background: radial-gradient(circle, rgba(220, 238, 255, 0.85), rgba(220, 238, 255, 0));
-}
-
-.nh-doc::after {
-    width: 520px;
-    height: 520px;
-    left: -180px;
-    bottom: -220px;
-    background: radial-gradient(circle, rgba(221, 245, 245, 0.9), rgba(221, 245, 245, 0));
-}
-
-.nh-doc-content {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    width: min(1220px, 100% - 48px);
-    margin-inline: auto;
-    padding: 96px 0 70px;
-    pointer-events: none;
-}
-
-.nh-doc-card {
-    pointer-events: auto;
-    width: min(430px, 100%);
-    background: #ffffff;
     border: 1px solid var(--nh-line);
-    border-radius: var(--nh-radius-lg);
-    padding: 34px 32px;
-    box-shadow: 0 30px 80px rgba(25, 59, 89, 0.14);
+    background: #ffffff;
+    color: var(--nh-blue-strong);
+    font-size: 0.95rem;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 10px 26px rgba(25, 59, 89, 0.12);
+    transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
 }
 
-.nh-doc-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
+.nh-stage-arrow:hover {
+    transform: translateY(-2px);
+    background: var(--nh-blue-strong);
+    color: #ffffff;
+    box-shadow: 0 14px 32px rgba(23, 105, 194, 0.28);
+}
+
+.nh-stage-arrow--prev {
+    left: 4px;
+}
+
+.nh-stage-arrow--next {
+    right: 4px;
+}
+
+.nh-stage-counter {
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    transform: translateX(-50%);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--nh-blue);
+    padding: 7px 16px;
+    border-radius: 50px;
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: var(--nh-shadow-sm);
+}
+
+/* Information panel */
+.nh-doctor-info {
+    max-width: 640px;
+    margin: 10px auto 0;
+    text-align: center;
+}
+
+.nh-doctor-dept {
+    display: inline-block;
     background: var(--nh-blue-100);
     color: var(--nh-blue-strong);
     border-radius: 50px;
-    padding: 7px 16px;
-    font-size: 0.7rem;
+    padding: 6px 15px;
+    font-size: 0.67rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
 }
 
-.nh-doc-name {
-    font-size: clamp(1.9rem, 3.2vw, 2.8rem);
-    margin: 16px 0 8px;
+.nh-doctor-title {
+    font-size: clamp(1.75rem, 3vw, 2.45rem);
+    margin: 14px 0 6px;
 }
 
-.nh-doc-spec {
+.nh-doctor-role {
     font-size: 0.98rem;
     font-weight: 600;
     color: var(--nh-blue);
     margin-bottom: 18px;
 }
 
-.nh-doc-meta {
+.nh-doctor-facts {
     display: flex;
+    justify-content: center;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
     margin-bottom: 22px;
 }
 
-.nh-doc-meta span {
+.nh-doctor-facts span {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    background: var(--nh-grey);
+    gap: 8px;
+    background: #ffffff;
     border: 1px solid var(--nh-line);
-    border-radius: 10px;
-    padding: 7px 11px;
-    font-size: 0.74rem;
+    border-radius: 12px;
+    padding: 9px 14px;
+    font-size: 0.8rem;
     color: #4b5f73;
 }
 
-.nh-doc-meta i {
+.nh-doctor-facts i {
     color: var(--nh-blue);
 }
 
-.nh-doc-actions {
+.nh-doctor-facts b {
+    font-weight: 600;
+    color: #6b7c8e;
+}
+
+.nh-doctor-facts em {
+    font-style: normal;
+    font-weight: 600;
+    color: var(--nh-navy);
+}
+
+.nh-doctor-actions {
     display: flex;
+    justify-content: center;
     flex-wrap: wrap;
-    gap: 10px;
-}
-
-.nh-doc-actions .nh-btn {
-    padding: 12px 20px;
-    font-size: 0.84rem;
-}
-
-.nh-doc-content {
-    z-index: 1;
-}
-
-.nh-doc-watermark {
-    position: absolute;
-    right: max(24px, 6vw);
-    top: 64px;
-    font-family: var(--nh-display);
-    font-size: clamp(4rem, 9vw, 8rem);
-    line-height: 1;
-    color: rgba(25, 59, 89, 0.07);
-    letter-spacing: -0.02em;
-    pointer-events: none;
-    z-index: 0;
-}
-
-/* Progress */
-.nh-doc-progress {
-    position: absolute;
-    left: 50%;
-    bottom: 26px;
-    transform: translateX(-50%);
-    z-index: 3;
-    display: flex;
-    align-items: center;
     gap: 12px;
-    padding: 8px 16px;
-    border-radius: 50px;
-    background: rgba(255, 255, 255, 0.9);
-    box-shadow: var(--nh-shadow-sm);
 }
 
-.nh-doc-dots {
-    display: flex;
-    gap: 7px;
+/* ---------- Doctor profile drawer ---------- */
+.nh-drawer {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    visibility: hidden;
+    pointer-events: none;
 }
 
-.nh-doc-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: rgba(25, 59, 89, 0.22);
-    transition: background 0.3s ease, transform 0.3s ease;
-}
-
-.nh-doc-dot.is-on {
-    background: var(--nh-blue-strong);
-    transform: scale(1.35);
-}
-
-.nh-doc-count {
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    color: var(--nh-blue);
-}
-
-.nh-doc-hint {
-    position: absolute;
-    right: 28px;
-    bottom: 26px;
-    z-index: 3;
-    font-size: 0.66rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: #5a6b7d;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-/* Fallback: no pin (mobile, tablet, reduced motion, no GSAP) */
-.nh-doctors.no-pin .nh-doc-pin {
-    height: auto;
-    min-height: 0;
-    background: transparent;
-}
-
-.nh-doctors.no-pin .nh-doc-stage {
-    position: relative;
-    inset: auto;
-}
-
-.nh-doctors.no-pin .nh-doc {
-    position: relative;
-    inset: auto;
-    opacity: 1;
+.nh-drawer.is-open {
     visibility: visible;
-    display: flex;
-    flex-direction: column;
-    padding: 44px 16px 56px;
-    border-top: 1px solid var(--nh-line);
+    pointer-events: auto;
 }
 
-.nh-doctors.no-pin .nh-doc:first-child {
-    border-top: 0;
+.nh-drawer-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(12, 38, 61, 0.5);
+    opacity: 0;
+    transition: opacity 0.35s ease;
 }
 
-.nh-doctors.no-pin .nh-doc-visual {
-    position: relative;
-    inset: auto;
+.nh-drawer.is-open .nh-drawer-scrim {
+    opacity: 1;
+}
+
+.nh-drawer-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    width: min(440px, 100%);
+    background: #ffffff;
+    padding: 34px 30px 40px;
+    overflow-y: auto;
+    box-shadow: -30px 0 80px rgba(12, 38, 61, 0.22);
+    transform: translateX(100%);
+    transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+    font-family: var(--nh-font);
+}
+
+.nh-drawer.is-open .nh-drawer-panel {
+    transform: none;
+}
+
+.nh-drawer-close {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--nh-line);
+    background: #ffffff;
+    color: var(--nh-navy);
+    cursor: pointer;
     display: grid;
     place-items: center;
 }
 
-.nh-doctors.no-pin .nh-doc-mask {
-    position: relative;
-    inset: auto;
-    left: auto;
-    top: auto;
-    transform: none;
-    width: min(72vw, 330px);
-    height: min(72vw, 330px);
-    border-radius: 50%;
-    clip-path: none;
-    box-shadow: 0 24px 60px rgba(12, 38, 61, 0.18);
+.nh-drawer-close:hover {
+    background: var(--nh-ice);
+    color: var(--nh-blue-strong);
 }
 
-.nh-doctors.no-pin .nh-doc::before,
-.nh-doctors.no-pin .nh-doc::after {
-    display: none;
-}
-
-.nh-doctors.no-pin .nh-doc-mask img {
-    object-position: 50% 20%;
-}
-
-.nh-doctors.no-pin .nh-doc-tint,
-.nh-doctors.no-pin .nh-doc-watermark {
-    display: none;
-}
-
-.nh-doctors.no-pin .nh-doc-content {
-    position: relative;
-    inset: auto;
-    display: block;
+.nh-drawer-photo {
     width: 100%;
-    max-width: 520px;
-    margin: 0 auto;
-    padding: 26px 0 0;
+    aspect-ratio: 1 / 1;
+    border-radius: 22px;
+    overflow: hidden;
+    background: linear-gradient(165deg, var(--nh-blue-100), var(--nh-cyan));
+    display: grid;
+    place-items: center;
+    margin-bottom: 22px;
 }
 
-.nh-doctors.no-pin .nh-doc-card {
-    background: #ffffff;
-    border: 1px solid var(--nh-line);
-    box-shadow: var(--nh-shadow-sm);
-    backdrop-filter: none;
-    padding: 24px 20px;
-}
-
-.nh-doctors.no-pin .nh-doc-name {
-    font-size: 1.6rem;
-}
-
-.nh-doctors.no-pin .nh-doc-hint,
-.nh-doctors.no-pin .nh-doc-progress {
+.nh-drawer-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 18%;
     display: none;
+}
+
+.nh-drawer-photo img.is-on {
+    display: block;
+}
+
+.nh-drawer-initial {
+    display: none;
+    font-family: var(--nh-display);
+    font-size: 5rem;
+    color: rgba(25, 59, 89, 0.3);
+}
+
+.nh-drawer-photo.no-photo .nh-drawer-initial {
+    display: grid;
+}
+
+.nh-drawer-name {
+    font-size: 1.7rem;
+    margin: 12px 0 4px;
+}
+
+.nh-drawer-facts {
+    margin: 22px 0;
+    display: grid;
+    gap: 10px;
+}
+
+.nh-drawer-facts > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed var(--nh-line);
+    font-size: 0.85rem;
+}
+
+.nh-drawer-facts dt {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #6b7c8e;
+}
+
+.nh-drawer-facts dt i {
+    color: var(--nh-blue);
+}
+
+.nh-drawer-facts dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--nh-navy);
+    text-align: right;
+}
+
+.nh-drawer-note {
+    font-size: 0.8rem;
+    color: #6b7c8e;
+    background: var(--nh-grey);
+    border: 1px solid var(--nh-line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 20px;
+}
+
+.nh-drawer-note i {
+    color: var(--nh-blue);
+    margin-right: 6px;
+}
+
+.nh-drawer-book {
+    width: 100%;
 }
 
 @media (max-width: 1080px) {
-    .nh-doc-card {
-        width: min(390px, 100%);
-        padding: 26px;
+    .nh-stage {
+        height: 480px;
     }
 
-    .nh-doc-mask {
-        width: min(42vw, 460px);
-        height: min(62vh, 520px);
+    .nh-doctor-card {
+        width: 270px;
+        height: 380px;
+        margin: -190px 0 0 -135px;
+    }
+
+    .nh-doctor-photo {
+        height: 330px;
     }
 }
 
 @media (max-width: 860px) {
-    .nh-doc-name {
-        font-size: 1.55rem;
+    .nh-specialists {
+        padding: 76px 0 72px;
     }
 
-    .nh-doc-watermark {
-        display: none;
+    .nh-stage {
+        height: 430px;
+    }
+
+    .nh-doctor-card {
+        width: 220px;
+        height: 320px;
+        margin: -160px 0 0 -110px;
+    }
+
+    .nh-doctor-photo {
+        height: 276px;
+        border-radius: 20px;
+    }
+
+    .nh-stage-arrow {
+        width: 42px;
+        height: 42px;
+        margin-top: -21px;
+    }
+
+    .nh-stage-arrow--prev {
+        left: 0;
+    }
+
+    .nh-stage-arrow--next {
+        right: 0;
+    }
+}
+
+@media (max-width: 560px) {
+    .nh-stage {
+        height: 370px;
+    }
+
+    .nh-doctor-card {
+        width: 190px;
+        height: 276px;
+        margin: -138px 0 0 -95px;
+    }
+
+    .nh-doctor-photo {
+        height: 236px;
+        border-radius: 18px;
+    }
+
+    .nh-stage-counter {
+        bottom: -2px;
+    }
+
+    .nh-doctor-facts span {
+        font-size: 0.76rem;
+        padding: 8px 11px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nh-drawer-panel,
+    .nh-drawer-scrim,
+    .nh-doctor-name,
+    .nh-doctor-photo {
+        transition: none;
     }
 }
 

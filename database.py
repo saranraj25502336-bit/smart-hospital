@@ -606,6 +606,21 @@ def get_all_doctors():
     return db.fetch_all("SELECT * FROM doctors ORDER BY name")
 
 
+def get_public_doctors():
+    """Doctors for the public homepage, with the department they serve.
+
+    One row per doctor. The department comes from departments.doctor_id.
+    """
+    db = Database()
+    return db.fetch_all(
+        "SELECT d.doctor_id, d.name, d.specialization, d.email, d.phone, "
+        "d.available_days, d.available_time, d.image, "
+        "(SELECT dep.name FROM departments dep WHERE dep.doctor_id = d.doctor_id "
+        " ORDER BY dep.department_id LIMIT 1) AS department_name "
+        "FROM doctors d ORDER BY d.name"
+    )
+
+
 def get_home_stats():
     """Real counts for the public homepage.
 
