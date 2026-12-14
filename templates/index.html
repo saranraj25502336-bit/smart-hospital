@@ -33,9 +33,10 @@
 
         <ul class="nh-nav-links" id="nhNavLinks">
             <li><a href="#home">Home</a></li>
-            <li><a href="#departments">Departments</a></li>
+            <li><a href="#departments">Specialties</a></li>
             <li><a href="#doctors">Our Doctors</a></li>
             <li><a href="#services">Services</a></li>
+            <li><a href="#packages">Health Packages</a></li>
             <li><a href="#about">About</a></li>
             <li><a href="#contact">Contact</a></li>
         </ul>
@@ -103,6 +104,34 @@
     </a>
 </header>
 
+<!-- ================= QUICK ACCESS ================= -->
+<section class="nh-quick" aria-label="Quick access">
+    <div class="nh-wrap">
+        <div class="nh-quick-grid">
+            <a class="nh-quick-item" href="#doctors">
+                <span class="nh-quick-icon"><i class="fas fa-user-md"></i></span>
+                <span><strong>Find a Doctor</strong><small>Meet our specialists</small></span>
+                <i class="fas fa-arrow-right nh-quick-arrow"></i>
+            </a>
+            <a class="nh-quick-item" href="#departments">
+                <span class="nh-quick-icon"><i class="fas fa-stethoscope"></i></span>
+                <span><strong>Our Specialties</strong><small>12 medical departments</small></span>
+                <i class="fas fa-arrow-right nh-quick-arrow"></i>
+            </a>
+            <button type="button" class="nh-quick-item" onclick="startAppointment()">
+                <span class="nh-quick-icon"><i class="fas fa-calendar-plus"></i></span>
+                <span><strong>Book Appointment</strong><small>Pick a doctor and a time</small></span>
+                <i class="fas fa-arrow-right nh-quick-arrow"></i>
+            </button>
+            <button type="button" class="nh-quick-item" onclick="openLogin('patient')">
+                <span class="nh-quick-icon"><i class="fas fa-right-to-bracket"></i></span>
+                <span><strong>Patient Login</strong><small>Face ID or patient ID</small></span>
+                <i class="fas fa-arrow-right nh-quick-arrow"></i>
+            </button>
+        </div>
+    </div>
+</section>
+
 <!-- ================= DOCTORS (PINNED FULL-SCREEN SHOWCASE) ================= -->
 {% if doctors %}
 <section class="nh-doctors" id="doctors">
@@ -167,36 +196,41 @@
 </section>
 {% endif %}
 
-<!-- ================= DEPARTMENTS ================= -->
+<!-- ================= SPECIALTIES ================= -->
 <section class="nh-section nh-section--ice" id="departments">
     <div class="nh-wrap">
         <div class="nh-section-head center nh-reveal">
-            <span class="nh-eyebrow"><i class="fas fa-building-circle-check"></i> Medical Departments</span>
-            <h2>Specialist care under one roof</h2>
-            <p>Every department is connected to the same patient record, queue and pharmacy system.</p>
+            <span class="nh-eyebrow"><i class="fas fa-building-circle-check"></i> Centres of medical excellence</span>
+            <h2>Our medical specialties</h2>
+            <p>Twelve departments, one patient record. Every specialty connects to the same appointment, queue and pharmacy system.</p>
         </div>
 
-        <div class="nh-dept-grid">
-            {% set departments = [
-                ('General Medicine', 'fas fa-stethoscope', 'Everyday illness, fever, infection and long-term care.'),
-                ('Cardiology', 'fas fa-heart-pulse', 'Heart check-ups, ECG and cardiac follow-up.'),
-                ('Dermatology', 'fas fa-allergies', 'Skin, hair and nail conditions.'),
-                ('Ophthalmology', 'fas fa-eye', 'Vision tests, eye pressure and eye surgery.'),
-                ('Orthopaedics', 'fas fa-bone', 'Bones, joints, sports injury and fractures.'),
-                ('Paediatrics', 'fas fa-child', 'Care for infants, children and teenagers.'),
-                ('Neurology', 'fas fa-brain', 'Brain, spine and nerve conditions.'),
-                ('ENT', 'fas fa-ear-listen', 'Ear, nose, throat and hearing care.'),
-                ('Pharmacy', 'fas fa-prescription-bottle-medical', 'Prescription review and medicine pickup.'),
-                ('Pathology Lab', 'fas fa-vial-virus', 'Blood tests and sample collection.'),
-                ('Billing', 'fas fa-file-invoice-dollar', 'Bills, insurance papers and receipts.'),
-                ('Imaging', 'fas fa-x-ray', 'X-ray, scan and ultrasound services.')
+        <div class="nh-spec-grid">
+            {% set specialties = [
+                ('cardiology', 'Cardiology', 'Heart check-ups, ECG, chest pain and cardiac follow-up.'),
+                ('dermatology', 'Dermatology', 'Skin, hair and nail conditions for every age.'),
+                ('ophthalmology', 'Ophthalmology', 'Vision tests, eye pressure and eye surgery.'),
+                ('orthopaedics', 'Orthopaedics', 'Bones, joints, sports injury and fractures.'),
+                ('paediatrics', 'Paediatrics', 'Care for infants, children and teenagers.'),
+                ('neurology', 'Neurology', 'Brain, spine and nerve conditions.'),
+                ('ent', 'ENT', 'Ear, nose, throat and hearing care.'),
+                ('general-medicine', 'General Medicine', 'Everyday illness, fever, infection and long-term care.'),
+                ('pharmacy', 'Pharmacy', 'Prescription review, medicine stock and pickup.'),
+                ('pathology', 'Pathology Lab', 'Blood tests, sample collection and reports.'),
+                ('billing', 'Billing', 'Bills, insurance papers and receipts.'),
+                ('imaging', 'Imaging', 'X-ray, CT, ultrasound and scan services.')
             ] %}
-            {% for name, icon, text in departments %}
-            <a class="nh-dept nh-reveal" href="{{ '/pharmacy-login' if name == 'Pharmacy' else '#appointment' }}">
-                <span class="nh-dept-icon"><i class="{{ icon }}"></i></span>
-                <h3>{{ name }}</h3>
-                <p>{{ text }}</p>
-                <span>{{ 'Open pharmacy' if name == 'Pharmacy' else 'Book a visit' }} <i class="fas fa-arrow-right"></i></span>
+            {% for slug, name, text in specialties %}
+            <a class="nh-spec nh-reveal" href="{{ '/pharmacy-login' if slug == 'pharmacy' else '#appointment' }}">
+                <div class="nh-spec-media">
+                    <img src="{{ url_for('static', filename='img/specialties/' ~ slug ~ '.jpg') }}"
+                         alt="{{ name }} department" loading="lazy">
+                </div>
+                <div class="nh-spec-body">
+                    <h3>{{ name }}</h3>
+                    <p>{{ text }}</p>
+                    <span class="nh-spec-link">{{ 'Open pharmacy' if slug == 'pharmacy' else 'Explore department' }} <i class="fas fa-arrow-right"></i></span>
+                </div>
             </a>
             {% endfor %}
         </div>
@@ -244,6 +278,60 @@
                 <p>Ask health questions in your own language. The assistant answers in text and in voice.</p>
             </article>
         </div>
+    </div>
+</section>
+
+<!-- ================= HEALTH PACKAGES ================= -->
+<section class="nh-section nh-section--grey" id="packages">
+    <div class="nh-wrap">
+        <div class="nh-section-head center nh-reveal">
+            <span class="nh-eyebrow"><i class="fas fa-notes-medical"></i> Preventive healthcare</span>
+            <h2>Health check packages</h2>
+            <p>Start with a consultation. The doctor adds the tests you need, and you get the report in your patient portal.</p>
+        </div>
+
+        <div class="nh-pack-grid">
+            <article class="nh-pack nh-reveal">
+                <span class="nh-pack-tag">General</span>
+                <h3>General Health Check</h3>
+                <p>For a yearly review and common complaints.</p>
+                <ul>
+                    <li><i class="fas fa-check"></i> General medicine consultation</li>
+                    <li><i class="fas fa-check"></i> Blood pressure and pulse check</li>
+                    <li><i class="fas fa-check"></i> Blood sample at the pathology lab</li>
+                    <li><i class="fas fa-check"></i> Report saved to your portal</li>
+                </ul>
+                <button type="button" class="nh-btn nh-btn--soft" onclick="startAppointment()">Book consultation</button>
+            </article>
+
+            <article class="nh-pack nh-pack--featured nh-reveal">
+                <span class="nh-pack-tag">Popular</span>
+                <h3>Cardiac Screening</h3>
+                <p>For chest pain, high blood pressure or family history.</p>
+                <ul>
+                    <li><i class="fas fa-check"></i> Cardiology consultation</li>
+                    <li><i class="fas fa-check"></i> ECG and heart rate review</li>
+                    <li><i class="fas fa-check"></i> Imaging when the doctor asks for it</li>
+                    <li><i class="fas fa-check"></i> Follow-up appointment slot</li>
+                </ul>
+                <button type="button" class="nh-btn nh-btn--primary" onclick="startAppointment()">Book consultation</button>
+            </article>
+
+            <article class="nh-pack nh-reveal">
+                <span class="nh-pack-tag">Family</span>
+                <h3>Child Wellness</h3>
+                <p>For growth checks, fever and vaccination advice.</p>
+                <ul>
+                    <li><i class="fas fa-check"></i> Paediatrics consultation</li>
+                    <li><i class="fas fa-check"></i> Growth and weight check</li>
+                    <li><i class="fas fa-check"></i> Fever and infection advice</li>
+                    <li><i class="fas fa-check"></i> Prescription at the pharmacy</li>
+                </ul>
+                <button type="button" class="nh-btn nh-btn--soft" onclick="startAppointment()">Book consultation</button>
+            </article>
+        </div>
+
+        <p class="nh-pack-note nh-reveal"><i class="fas fa-circle-info"></i> Package contents and prices are confirmed at reception. The doctor decides which tests you need.</p>
     </div>
 </section>
 
@@ -355,6 +443,44 @@
 </section>
 {% endif %}
 
+<!-- ================= FAQ ================= -->
+<section class="nh-section" id="faq">
+    <div class="nh-wrap">
+        <div class="nh-section-head center nh-reveal">
+            <span class="nh-eyebrow"><i class="fas fa-circle-question"></i> Help and answers</span>
+            <h2>Frequently asked questions</h2>
+            <p>Short answers about appointments, login, queue and pharmacy.</p>
+        </div>
+
+        <div class="nh-faq">
+            <details class="nh-reveal">
+                <summary>How do I book an appointment?</summary>
+                <p>Register as a patient, then open Appointments. Choose the department, the doctor, a date and a time. The doctor reviews the request. You get a message on your phone when it is approved.</p>
+            </details>
+            <details class="nh-reveal">
+                <summary>Can I log in without a password?</summary>
+                <p>Yes. Use Face Login and look at the camera, or enter your patient ID or email on the manual tab.</p>
+            </details>
+            <details class="nh-reveal">
+                <summary>What is the QR pass?</summary>
+                <p>Your appointment gives a QR ticket. Reception can scan it for check-in, or you can paste the token on the check-in page.</p>
+            </details>
+            <details class="nh-reveal">
+                <summary>How does the queue work?</summary>
+                <p>After check-in you get a token. The live queue page shows your token, your position and the department status.</p>
+            </details>
+            <details class="nh-reveal">
+                <summary>Where do I collect my medicines?</summary>
+                <p>After the doctor writes the prescription, go to the hospital pharmacy. The pharmacist checks your identity and hands over the medicine.</p>
+            </details>
+            <details class="nh-reveal">
+                <summary>Does the AI assistant speak my language?</summary>
+                <p>Yes. The assistant answers in the language you choose, in text and in voice. Voice speed can be changed in the chat window.</p>
+            </details>
+        </div>
+    </div>
+</section>
+
 <!-- ================= CONTACT ================= -->
 <section class="nh-section" id="contact">
     <div class="nh-wrap">
@@ -432,6 +558,8 @@
                     <li><a href="/register">Patient registration</a></li>
                     <li><a href="#" onclick="openLogin('patient'); return false;">Face login</a></li>
                     <li><a href="#appointment">Book appointment</a></li>
+                    <li><a href="#packages">Health packages</a></li>
+                    <li><a href="#faq">FAQ</a></li>
                     <li><a href="/pharmacy-login">Pharmacy</a></li>
                 </ul>
             </div>
