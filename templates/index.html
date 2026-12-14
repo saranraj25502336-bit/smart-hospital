@@ -132,101 +132,67 @@
     </div>
 </section>
 
-<!-- ================= SPECIALISTS (INTERACTIVE STAGE) ================= -->
+<!-- ================= SPECIALISTS (CINEMATIC STAGE) ================= -->
 {% if doctors %}
-<section class="nh-specialists" id="doctors">
-    <div class="nh-wrap">
-        <div class="nh-section-head center nh-reveal">
-            <span class="nh-eyebrow"><i class="fas fa-user-md"></i> Meet your specialists</span>
-            <h2>Experienced professionals. Personalised care.</h2>
-            <p>Meet our medical specialists and find the right doctor for your healthcare needs.</p>
+<section class="nh-team" id="doctors" aria-labelledby="nhTeamName">
+    <div class="nh-team-bg" aria-hidden="true">
+        <img src="{{ url_for('static', filename='img/doctors/corridor.jpg') }}" alt="">
+    </div>
+    <div class="nh-team-shade" aria-hidden="true"></div>
+
+    <div class="nh-team-inner">
+        <div class="nh-team-info">
+            <span class="nh-team-kicker" id="nhTeamDept">Specialist</span>
+            <h2 class="nh-team-name" id="nhTeamName">Our specialists</h2>
+            <p class="nh-team-role" id="nhTeamSpec">Medical specialist</p>
+            <p class="nh-team-bio" id="nhTeamBio">Meet our medical specialists and find the right doctor for your healthcare needs.</p>
+
+            <dl class="nh-team-facts">
+                <div><dt>Department</dt><dd id="nhTeamDeptValue">—</dd></div>
+                <div><dt>Consulting days</dt><dd id="nhTeamDays">—</dd></div>
+                <div><dt>Timings</dt><dd id="nhTeamTime">—</dd></div>
+            </dl>
+
+            <p class="nh-team-note">Qualifications and experience are confirmed by the hospital office.</p>
+
+            <button type="button" class="nh-team-book" id="nhTeamBook">
+                <i class="fas fa-calendar-plus"></i> Book Appointment
+            </button>
         </div>
 
-        <div class="nh-stage" id="nhStage" tabindex="0" role="group" aria-label="Choose a doctor">
-            <div class="nh-stage-cards">
-                {% for doctor in doctors[:10] %}
-                {% set dept = doctor.department_name or doctor.specialization %}
-                <button type="button" class="nh-doctor-card{{ ' is-current' if loop.first else '' }}"
-                        data-index="{{ loop.index0 }}"
-                        data-doctor-id="{{ doctor.doctor_id or '' }}"
-                        data-name="{{ doctor.name }}"
-                        data-spec="{{ doctor.specialization or '' }}"
-                        data-dept="{{ dept }}"
-                        data-days="{{ doctor.available_days or '' }}"
-                        data-time="{{ doctor.available_time or '' }}"
-                        data-image="{{ url_for('static', filename='uploads/' ~ doctor.image) if doctor.image else '' }}"
-                        aria-label="Show {{ doctor.name }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
-                    <span class="nh-doctor-photo">
-                        {% if doctor.image %}
-                        <img src="{{ url_for('static', filename='uploads/' ~ doctor.image) }}"
-                             alt="{{ doctor.name }}" loading="{{ 'eager' if loop.first else 'lazy' }}"
-                             onerror="this.parentNode.classList.add('no-photo'); this.remove();">
-                        {% endif %}
-                        <span class="nh-doctor-initial">{{ doctor.name|replace('Dr. ', '')|replace('Dr ', '')|trim|first|upper }}</span>
-                    </span>
-                    <span class="nh-doctor-name">{{ doctor.name }}</span>
-                </button>
-                {% endfor %}
-            </div>
-
-            <button type="button" class="nh-stage-arrow nh-stage-arrow--prev" id="nhStagePrev" aria-label="Previous doctor">
-                <i class="fas fa-arrow-left"></i>
+        <div class="nh-team-stage" id="nhTeamStage" role="group" aria-label="Choose a specialist">
+            {% for doctor in doctors[:8] %}
+            {% set dept = doctor.department_name or doctor.specialization %}
+            {% set cut = doctor.image|replace('.jpg', '.png')|replace('.jpeg', '.png') if doctor.image else '' %}
+            <button type="button" class="nh-team-figure{{ ' is-current' if loop.first else '' }}"
+                    data-doctor-id="{{ doctor.doctor_id or '' }}"
+                    data-name="{{ doctor.name }}"
+                    data-spec="{{ doctor.specialization or '' }}"
+                    data-dept="{{ dept }}"
+                    data-days="{{ doctor.available_days or '' }}"
+                    data-time="{{ doctor.available_time or '' }}"
+                    aria-label="Show {{ doctor.name }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+                {% if doctor.image %}
+                <img src="{{ url_for('static', filename='img/' ~ cut) }}"
+                     alt="{{ doctor.name }}" loading="{{ 'eager' if loop.first else 'lazy' }}"
+                     onerror="this.onerror=null;this.classList.add('is-raw');this.src='{{ url_for('static', filename='uploads/' ~ doctor.image) }}';">
+                {% else %}
+                <span class="nh-team-initial">{{ doctor.name|replace('Dr. ', '')|replace('Dr ', '')|trim|first|upper }}</span>
+                {% endif %}
             </button>
-            <button type="button" class="nh-stage-arrow nh-stage-arrow--next" id="nhStageNext" aria-label="Next doctor">
-                <i class="fas fa-arrow-right"></i>
-            </button>
-            <span class="nh-stage-counter" id="nhStageCounter">01 / {{ '%02d'|format(doctors[:10]|length) }}</span>
-        </div>
-
-        <div class="nh-doctor-info" id="nhDoctorInfo">
-            <span class="nh-doctor-dept nh-anim" id="nhInfoDept">Department</span>
-            <h3 class="nh-doctor-title nh-anim" id="nhInfoName">Doctor</h3>
-            <p class="nh-doctor-role nh-anim" id="nhInfoSpec">Specialty</p>
-            <div class="nh-doctor-facts nh-anim">
-                <span id="nhInfoDays"><i class="fas fa-calendar-day"></i> <b>Working days</b> <em>—</em></span>
-                <span id="nhInfoTime"><i class="fas fa-clock"></i> <b>Timings</b> <em>—</em></span>
-            </div>
-            <div class="nh-doctor-actions nh-anim">
-                <button type="button" class="nh-btn nh-btn--primary" id="nhBookBtn">
-                    <i class="fas fa-calendar-plus"></i> Book Appointment
-                </button>
-                <button type="button" class="nh-btn nh-btn--outline" id="nhProfileBtn">
-                    <i class="fas fa-id-card"></i> View Full Profile
-                </button>
-            </div>
+            {% endfor %}
         </div>
     </div>
-</section>
 
-<!-- Doctor profile drawer -->
-<div class="nh-drawer" id="nhDrawer" aria-hidden="true">
-    <div class="nh-drawer-scrim" data-close-drawer></div>
-    <aside class="nh-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="nhDrawerName">
-        <button type="button" class="nh-drawer-close" data-close-drawer aria-label="Close profile">
-            <i class="fas fa-times"></i>
-        </button>
-
-        <div class="nh-drawer-photo" id="nhDrawerPhotoWrap">
-            <img id="nhDrawerPhoto" alt="">
-            <span class="nh-drawer-initial" id="nhDrawerInitial">D</span>
+    <aside class="nh-team-panel">
+        <p>Tap a portrait — or use ← → to meet each expert</p>
+        <div class="nh-team-nav">
+            <button type="button" id="nhTeamPrev" aria-label="Previous specialist"><i class="fas fa-arrow-left"></i></button>
+            <span class="nh-team-counter" id="nhTeamCounter">01 / {{ '%02d'|format(doctors[:8]|length) }}</span>
+            <button type="button" id="nhTeamNext" aria-label="Next specialist"><i class="fas fa-arrow-right"></i></button>
         </div>
-        <span class="nh-doctor-dept" id="nhDrawerDept">Department</span>
-        <h3 class="nh-drawer-name" id="nhDrawerName">Doctor</h3>
-        <p class="nh-doctor-role" id="nhDrawerSpec">Specialty</p>
-
-        <dl class="nh-drawer-facts">
-            <div><dt><i class="fas fa-hospital"></i> Department</dt><dd id="nhDrawerDeptValue">—</dd></div>
-            <div><dt><i class="fas fa-calendar-day"></i> Working days</dt><dd id="nhDrawerDays">—</dd></div>
-            <div><dt><i class="fas fa-clock"></i> Timings</dt><dd id="nhDrawerTime">—</dd></div>
-        </dl>
-
-        <p class="nh-drawer-note"><i class="fas fa-circle-info"></i> Qualifications and experience are confirmed by the hospital office. Ask reception for the full record.</p>
-
-        <button type="button" class="nh-btn nh-btn--primary nh-drawer-book" id="nhDrawerBook">
-            <i class="fas fa-calendar-plus"></i> Book Appointment
-        </button>
     </aside>
-</div>
+</section>
 {% endif %}
 
 <!-- ================= SPECIALTIES ================= -->

@@ -592,500 +592,368 @@ body.nh-site {
     60% { transform: translateY(12px); opacity: 0.2; }
 }
 
-/* ---------- Interactive specialist stage ---------- */
-.nh-specialists {
+/* ---------- Cinematic specialist stage ---------- */
+.nh-team {
     position: relative;
-    padding: 104px 0 96px;
-    background: linear-gradient(180deg, #ffffff 0%, var(--nh-ice) 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: stretch;
     overflow: hidden;
+    background: #06121f;
+    color: #ffffff;
+    isolation: isolate;
 }
 
-.nh-stage {
-    position: relative;
-    height: 520px;
-    margin-top: 14px;
-    perspective: 1400px;
-    outline: none;
-    touch-action: pan-y;
-}
-
-.nh-stage:focus-visible {
-    box-shadow: 0 0 0 3px rgba(23, 105, 194, 0.18);
-    border-radius: 24px;
-}
-
-.nh-stage-cards {
+.nh-team-bg {
     position: absolute;
     inset: 0;
-    transform-style: preserve-3d;
+    z-index: 0;
 }
 
-.nh-doctor-card {
+.nh-team-bg img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 42%;
+    transform: scale(1.04);
+}
+
+.nh-team-shade {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background:
+        radial-gradient(60% 70% at 62% 45%, rgba(23, 105, 194, 0.22), transparent 70%),
+        linear-gradient(90deg, rgba(4, 12, 22, 0.95) 0%, rgba(4, 12, 22, 0.82) 30%, rgba(4, 12, 22, 0.38) 56%, rgba(4, 12, 22, 0.62) 100%),
+        linear-gradient(180deg, rgba(4, 12, 22, 0.72) 0%, rgba(4, 12, 22, 0.1) 34%, rgba(4, 12, 22, 0.9) 100%);
+}
+
+.nh-team-inner {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+    gap: 32px;
+    width: 100%;
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 92px 48px 0;
+}
+
+/* Left information panel */
+.nh-team-info {
+    align-self: center;
+    max-width: 400px;
+    padding-bottom: 56px;
+}
+
+.nh-team-kicker {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: #7fd6e8;
+}
+
+.nh-team .nh-team-name {
+    margin: 14px 0 6px;
+    font-family: var(--nh-display);
+    font-size: clamp(2.4rem, 3.9vw, 3.7rem);
+    font-weight: 500;
+    line-height: 1.04;
+    color: #ffffff;
+}
+
+.nh-team .nh-team-role {
+    margin: 0;
+    font-size: 1rem;
+    letter-spacing: 0.04em;
+    color: #cfe6f5;
+}
+
+.nh-team .nh-team-bio {
+    margin: 18px 0 22px;
+    max-width: 360px;
+    font-size: 0.94rem;
+    line-height: 1.7;
+    color: rgba(255, 255, 255, 0.74);
+}
+
+.nh-team-facts {
+    margin: 0 0 14px;
+    display: grid;
+    gap: 0;
+}
+
+.nh-team-facts div {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 9px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.nh-team-facts dt {
+    min-width: 128px;
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.48);
+}
+
+.nh-team-facts dd {
+    margin: 0;
+    font-size: 0.88rem;
+    color: #eaf4fc;
+}
+
+.nh-team-note {
+    margin: 0 0 22px;
+    font-size: 0.72rem;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.42);
+}
+
+.nh-team-book {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 26px;
+    border: 1px solid rgba(127, 214, 232, 0.5);
+    border-radius: 3px;
+    background: linear-gradient(135deg, #1769c2, #397db8);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.35);
+}
+
+.nh-team-book:hover {
+    transform: translateY(-2px);
+    background: linear-gradient(135deg, #1d7ad8, #4a8fc9);
+    box-shadow: 0 20px 40px rgba(23, 105, 194, 0.4);
+}
+
+/* Stage with the standing doctors */
+.nh-team-stage {
+    position: relative;
+    min-height: 640px;
+    height: 100%;
+}
+
+.nh-team-figure {
     position: absolute;
     left: 50%;
-    top: 50%;
-    width: 310px;
-    height: 430px;
-    margin: -215px 0 0 -155px;
+    bottom: 0;
     padding: 0;
     border: 0;
     background: none;
     cursor: pointer;
-    transform-style: preserve-3d;
-    will-change: transform, opacity;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    font-family: var(--nh-font);
-    opacity: 0;
+    transform-origin: 50% 100%;
+    will-change: transform;
+    transition: opacity 0.5s ease, filter 0.5s ease;
 }
 
-.nh-doctor-photo {
-    position: relative;
+.nh-team-figure img {
+    display: block;
+    height: min(74vh, 700px);
+    width: auto;
+    filter: drop-shadow(0 26px 34px rgba(0, 0, 0, 0.55));
+    -webkit-mask-image: linear-gradient(to bottom, #000 90%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 90%, transparent 100%);
+}
+
+.nh-team-figure img.is-raw {
+    -webkit-mask-image: radial-gradient(70% 80% at 50% 40%, #000 55%, transparent 100%);
+    mask-image: radial-gradient(70% 80% at 50% 40%, #000 55%, transparent 100%);
+}
+
+.nh-team-initial {
     display: grid;
     place-items: center;
-    width: 100%;
-    height: 376px;
-    border-radius: 26px;
-    overflow: hidden;
-    background: linear-gradient(165deg, var(--nh-blue-100), var(--nh-cyan));
-    box-shadow: 0 22px 50px rgba(25, 59, 89, 0.16);
-    transition: box-shadow 0.35s ease;
+    width: min(30vh, 280px);
+    height: min(30vh, 280px);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    font-family: var(--nh-display);
+    font-size: 4rem;
+    color: rgba(255, 255, 255, 0.7);
 }
 
-.nh-doctor-photo img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: 50% 18%;
-    display: block;
+.nh-team-figure.is-side {
+    filter: brightness(0.55) saturate(0.85) blur(0.8px);
 }
 
-.nh-doctor-photo::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 26px;
-    border: 3px solid transparent;
-    transition: border-color 0.35s ease;
+.nh-team-figure.is-far {
+    filter: brightness(0.36) saturate(0.75) blur(1.8px);
+}
+
+.nh-team-figure.is-off {
+    opacity: 0;
     pointer-events: none;
 }
 
-.nh-doctor-card.is-current .nh-doctor-photo {
-    box-shadow: 0 34px 80px rgba(23, 105, 194, 0.28);
+.nh-team-figure.is-current {
+    filter: none;
 }
 
-.nh-doctor-card.is-current .nh-doctor-photo::after {
-    border-color: var(--nh-blue-strong);
+.nh-team-figure.is-current img {
+    filter: drop-shadow(0 30px 50px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 26px rgba(127, 214, 232, 0.28));
 }
 
-.nh-doctor-card:hover .nh-doctor-photo {
-    box-shadow: 0 30px 64px rgba(25, 59, 89, 0.22);
+.nh-team-figure:focus-visible {
+    outline: 2px solid #7fd6e8;
+    outline-offset: 6px;
 }
 
-.nh-doctor-card:focus-visible {
-    outline: none;
-}
-
-.nh-doctor-card:focus-visible .nh-doctor-photo::after {
-    border-color: var(--nh-blue);
-    box-shadow: inset 0 0 0 3px #fff;
-}
-
-.nh-doctor-initial {
-    display: none;
-    font-family: var(--nh-display);
-    font-size: 4.4rem;
-    color: rgba(25, 59, 89, 0.3);
-}
-
-.nh-doctor-name {
-    display: block;
-    margin-top: 12px;
-    font-size: 0.82rem;
-    letter-spacing: 0.01em;
-    color: var(--nh-navy);
-    opacity: 0.62;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    transition: opacity 0.3s ease;
-}
-
-.nh-doctor-card.is-current .nh-doctor-name {
-    opacity: 0.9;
-}
-
-.nh-doctor-photo.no-photo .nh-doctor-initial {
-    display: grid;
-}
-
-/* Stage arrows */
-.nh-stage-arrow {
+/* Top-right selection panel */
+.nh-team-panel {
     position: absolute;
-    top: 50%;
-    z-index: 30;
-    width: 48px;
-    height: 48px;
-    margin-top: -24px;
-    border-radius: 50%;
-    border: 1px solid var(--nh-line);
-    background: #ffffff;
-    color: var(--nh-blue-strong);
-    font-size: 0.95rem;
-    cursor: pointer;
-    display: grid;
-    place-items: center;
-    box-shadow: 0 10px 26px rgba(25, 59, 89, 0.12);
-    transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    top: 76px;
+    right: 48px;
+    z-index: 3;
+    width: 296px;
+    padding: 16px 22px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 3px;
+    background: rgba(6, 18, 32, 0.62);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
 }
 
-.nh-stage-arrow:hover {
-    transform: translateY(-2px);
-    background: var(--nh-blue-strong);
-    color: #ffffff;
-    box-shadow: 0 14px 32px rgba(23, 105, 194, 0.28);
-}
-
-.nh-stage-arrow--prev {
-    left: 4px;
-}
-
-.nh-stage-arrow--next {
-    right: 4px;
-}
-
-.nh-stage-counter {
-    position: absolute;
-    left: 50%;
-    bottom: -6px;
-    transform: translateX(-50%);
-    font-size: 0.78rem;
-    font-weight: 700;
+.nh-team-panel p {
+    margin: 0;
+    font-size: 0.6rem;
     letter-spacing: 0.14em;
-    color: var(--nh-blue);
-    padding: 7px 16px;
-    border-radius: 50px;
-    background: rgba(255, 255, 255, 0.9);
-    box-shadow: var(--nh-shadow-sm);
-}
-
-/* Information panel */
-.nh-doctor-info {
-    max-width: 640px;
-    margin: 10px auto 0;
-    text-align: center;
-}
-
-.nh-doctor-dept {
-    display: inline-block;
-    background: var(--nh-blue-100);
-    color: var(--nh-blue-strong);
-    border-radius: 50px;
-    padding: 6px 15px;
-    font-size: 0.67rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
+    line-height: 1.8;
     text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.55);
 }
 
-.nh-doctor-title {
-    font-size: clamp(1.75rem, 3vw, 2.45rem);
-    margin: 14px 0 6px;
-}
-
-.nh-doctor-role {
-    font-size: 0.98rem;
-    font-weight: 600;
-    color: var(--nh-blue);
-    margin-bottom: 18px;
-}
-
-.nh-doctor-facts {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 22px;
-}
-
-.nh-doctor-facts span {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    background: #ffffff;
-    border: 1px solid var(--nh-line);
-    border-radius: 12px;
-    padding: 9px 14px;
-    font-size: 0.8rem;
-    color: #4b5f73;
-}
-
-.nh-doctor-facts i {
-    color: var(--nh-blue);
-}
-
-.nh-doctor-facts b {
-    font-weight: 600;
-    color: #6b7c8e;
-}
-
-.nh-doctor-facts em {
-    font-style: normal;
-    font-weight: 600;
-    color: var(--nh-navy);
-}
-
-.nh-doctor-actions {
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 12px;
-}
-
-/* ---------- Doctor profile drawer ---------- */
-.nh-drawer {
-    position: fixed;
-    inset: 0;
-    z-index: 2000;
-    visibility: hidden;
-    pointer-events: none;
-}
-
-.nh-drawer.is-open {
-    visibility: visible;
-    pointer-events: auto;
-}
-
-.nh-drawer-scrim {
-    position: absolute;
-    inset: 0;
-    background: rgba(12, 38, 61, 0.5);
-    opacity: 0;
-    transition: opacity 0.35s ease;
-}
-
-.nh-drawer.is-open .nh-drawer-scrim {
-    opacity: 1;
-}
-
-.nh-drawer-panel {
-    position: absolute;
-    top: 0;
-    right: 0;
-    height: 100%;
-    width: min(440px, 100%);
-    background: #ffffff;
-    padding: 34px 30px 40px;
-    overflow-y: auto;
-    box-shadow: -30px 0 80px rgba(12, 38, 61, 0.22);
-    transform: translateX(100%);
-    transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
-    font-family: var(--nh-font);
-}
-
-.nh-drawer.is-open .nh-drawer-panel {
-    transform: none;
-}
-
-.nh-drawer-close {
-    position: absolute;
-    top: 18px;
-    right: 18px;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    border: 1px solid var(--nh-line);
-    background: #ffffff;
-    color: var(--nh-navy);
-    cursor: pointer;
-    display: grid;
-    place-items: center;
-}
-
-.nh-drawer-close:hover {
-    background: var(--nh-ice);
-    color: var(--nh-blue-strong);
-}
-
-.nh-drawer-photo {
-    width: 100%;
-    aspect-ratio: 1 / 1;
-    border-radius: 22px;
-    overflow: hidden;
-    background: linear-gradient(165deg, var(--nh-blue-100), var(--nh-cyan));
-    display: grid;
-    place-items: center;
-    margin-bottom: 22px;
-}
-
-.nh-drawer-photo img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: 50% 18%;
-    display: none;
-}
-
-.nh-drawer-photo img.is-on {
-    display: block;
-}
-
-.nh-drawer-initial {
-    display: none;
-    font-family: var(--nh-display);
-    font-size: 5rem;
-    color: rgba(25, 59, 89, 0.3);
-}
-
-.nh-drawer-photo.no-photo .nh-drawer-initial {
-    display: grid;
-}
-
-.nh-drawer-name {
-    font-size: 1.7rem;
-    margin: 12px 0 4px;
-}
-
-.nh-drawer-facts {
-    margin: 22px 0;
-    display: grid;
-    gap: 10px;
-}
-
-.nh-drawer-facts > div {
+.nh-team-nav {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
-    padding-bottom: 10px;
-    border-bottom: 1px dashed var(--nh-line);
-    font-size: 0.85rem;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
 }
 
-.nh-drawer-facts dt {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    color: #6b7c8e;
-}
-
-.nh-drawer-facts dt i {
-    color: var(--nh-blue);
-}
-
-.nh-drawer-facts dd {
-    margin: 0;
-    font-weight: 600;
-    color: var(--nh-navy);
-    text-align: right;
-}
-
-.nh-drawer-note {
+.nh-team-nav button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 50%;
+    background: transparent;
+    color: #ffffff;
     font-size: 0.8rem;
-    color: #6b7c8e;
-    background: var(--nh-grey);
-    border: 1px solid var(--nh-line);
-    border-radius: 12px;
-    padding: 12px 14px;
-    margin-bottom: 20px;
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
 }
 
-.nh-drawer-note i {
-    color: var(--nh-blue);
-    margin-right: 6px;
+.nh-team-nav button:hover {
+    background: rgba(127, 214, 232, 0.18);
+    border-color: #7fd6e8;
 }
 
-.nh-drawer-book {
-    width: 100%;
+.nh-team-counter {
+    font-size: 0.7rem;
+    letter-spacing: 0.22em;
+    color: rgba(255, 255, 255, 0.7);
 }
 
-@media (max-width: 1080px) {
-    .nh-stage {
-        height: 480px;
+@media (max-width: 1180px) {
+    .nh-team-inner {
+        grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+        padding: 84px 32px 0;
     }
 
-    .nh-doctor-card {
-        width: 270px;
-        height: 380px;
-        margin: -190px 0 0 -135px;
+    .nh-team-panel {
+        top: 74px;
+        right: 32px;
+        width: 260px;
     }
 
-    .nh-doctor-photo {
-        height: 330px;
-    }
-}
-
-@media (max-width: 860px) {
-    .nh-specialists {
-        padding: 76px 0 72px;
-    }
-
-    .nh-stage {
-        height: 430px;
-    }
-
-    .nh-doctor-card {
-        width: 220px;
-        height: 320px;
-        margin: -160px 0 0 -110px;
-    }
-
-    .nh-doctor-photo {
-        height: 276px;
-        border-radius: 20px;
-    }
-
-    .nh-stage-arrow {
-        width: 42px;
-        height: 42px;
-        margin-top: -21px;
-    }
-
-    .nh-stage-arrow--prev {
-        left: 0;
-    }
-
-    .nh-stage-arrow--next {
-        right: 0;
+    .nh-team-figure img {
+        height: min(64vh, 560px);
     }
 }
 
-@media (max-width: 560px) {
-    .nh-stage {
-        height: 370px;
+@media (max-width: 900px) {
+    .nh-team {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        padding: 72px 0 0;
     }
 
-    .nh-doctor-card {
-        width: 190px;
-        height: 276px;
-        margin: -138px 0 0 -95px;
+    .nh-team-inner {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding: 0 20px 40px;
     }
 
-    .nh-doctor-photo {
-        height: 236px;
-        border-radius: 18px;
+    .nh-team-panel {
+        position: static;
+        order: -1;
+        width: auto;
+        margin: 16px 20px 18px;
+        padding: 14px 16px 12px;
     }
 
-    .nh-stage-counter {
-        bottom: -2px;
+    .nh-team-stage {
+        order: 0;
+        min-height: 0;
+        height: 46vh;
+        margin-bottom: 18px;
     }
 
-    .nh-doctor-facts span {
-        font-size: 0.76rem;
-        padding: 8px 11px;
+    .nh-team-figure img {
+        height: 44vh;
+    }
+
+    .nh-team-info {
+        order: 1;
+        max-width: none;
+        padding-bottom: 0;
+    }
+
+    .nh-team .nh-team-name {
+        font-size: clamp(1.9rem, 8vw, 2.6rem);
+    }
+
+    .nh-team .nh-team-bio {
+        margin: 14px 0 18px;
+    }
+
+    .nh-team-facts dt {
+        min-width: 110px;
+    }
+
+    .nh-team-book {
+        width: 100%;
+        justify-content: center;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .nh-drawer-panel,
-    .nh-drawer-scrim,
-    .nh-doctor-name,
-    .nh-doctor-photo {
+    .nh-team-figure,
+    .nh-team-book,
+    .nh-team-nav button {
         transition: none;
     }
 }
-
 /* ---------- Departments ---------- */
 .nh-dept-grid {
     display: grid;
