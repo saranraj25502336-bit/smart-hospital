@@ -122,7 +122,7 @@
         }
     }
 
-    /* ---------------- Pinned doctor showcase ---------------- */
+    /* ---------------- Pinned doctor showcase (circular reveal) ---------------- */
     var doctorSection = document.getElementById('doctors');
 
     function setupDoctorShowcase() {
@@ -147,46 +147,129 @@
             }
         }
 
-        var canPin = !reduceMotion && window.innerWidth >= 900 &&
-            window.gsap && window.ScrollTrigger;
-
-        if (!canPin) {
+        if (reduceMotion || !window.gsap || !window.ScrollTrigger) {
             doctorSection.classList.add('no-pin');
             markActive(0);
             return;
         }
 
         gsap.registerPlugin(ScrollTrigger);
-        gsap.set(docs, { autoAlpha: 0, y: 50 });
-        gsap.set(docs[0], { autoAlpha: 1, y: 0 });
+
+        /* Pinned only on wide screens. GSAP reverts the tweens when the
+           media query stops matching, so a rotate or resize stays correct. */
+        var media = gsap.matchMedia();
+        media.add('(min-width: 900px)', buildPinned);
+        media.add('(max-width: 899px)', function () {
+            doctorSection.classList.add('no-pin');
+            markActive(0);
+            return function () {
+                doctorSection.classList.remove('no-pin');
+            };
+        });
+
+        function buildPinned() {
+
+        var masks = docs.map(function (d) { return d.querySelector('.nh-doc-mask'); });
+        var images = docs.map(function (d) { return d.querySelector('.nh-doc-mask img'); });
+        var lines = docs.map(function (d) {
+            return Array.prototype.slice.call(d.querySelectorAll('.nh-doc-line'));
+        });
+
+        /* Doctor 1 opens from a small circle as the section scrolls into view.
+           This runs before the pin, so the pinned view never looks empty. */
+        gsap.set(docs, { autoAlpha: 0 });
+        gsap.set(docs[0], { autoAlpha: 1 });
+
+        gsap.fromTo(masks[0],
+            { clipPath: 'circle(16% at 50% 50%)' },
+            {
+                clipPath: 'circle(150% at 50% 50%)',
+                ease: 'none',
+                scrollTrigger: {
+                    trigger: doctorSection,
+                    start: 'top bottom',
+                    end: 'top top',
+                    scrub: 0.4
+                }
+            });
+
+        if (images[0]) {
+            gsap.fromTo(images[0],
+                { scale: 1.15 },
+                {
+                    scale: 1,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: doctorSection,
+                        start: 'top bottom',
+                        end: 'top top',
+                        scrub: 0.4
+                    }
+                });
+        }
+
+        /* The start time of each doctor, used to sync the dots. */
+        var starts = [0];
 
         var timeline = gsap.timeline({
             defaults: { ease: 'power2.inOut' },
             scrollTrigger: {
                 trigger: doctorSection,
                 start: 'top top',
-                end: '+=' + (docs.length * 90) + '%',
+                end: '+=' + (docs.length * 120) + '%',
                 pin: true,
-                scrub: 0.6,
+                scrub: 0.7,
                 anticipatePin: 1,
                 invalidateOnRefresh: true,
                 onUpdate: function (self) {
-                    var index = Math.min(
-                        docs.length - 1,
-                        Math.max(0, Math.round(self.progress * (docs.length - 1)))
-                    );
+                    var time = timeline.duration() * self.progress;
+                    var index = 0;
+                    for (var k = 0; k < starts.length; k++) {
+                        if (time >= starts[k] - 0.001) index = k;
+                    }
                     markActive(index);
                 }
             }
         });
 
+        /* Doctor 1 keeps its text visible from the first frame, so the card
+           is never empty while the circle opens. */
+
+        var slot = 2.1;
         docs.forEach(function (doc, i) {
             if (i === 0) return;
-            timeline.to(docs[i - 1], { autoAlpha: 0, y: -40, duration: 1 }, i)
-                .fromTo(doc, { autoAlpha: 0, y: 60 }, { autoAlpha: 1, y: 0, duration: 1 }, i + 0.05);
+            var at = 1.6 + (i - 1) * slot;
+            starts.push(at);
+
+            /* Old text leaves while the next circle starts to open, so the
+               card is never empty during the wipe. */
+            timeline.to(lines[i - 1], {
+                y: -28, autoAlpha: 0, duration: 0.5, stagger: 0.05
+            }, at + 0.75);
+
+            /* The next portrait grows out of the centre as a circle. */
+            timeline.set(doc, { autoAlpha: 1, immediateRender: false }, at + 0.25);
+            timeline.fromTo(masks[i],
+                { clipPath: 'circle(0% at 50% 50%)' },
+                { clipPath: 'circle(150% at 50% 50%)', duration: 1.5, ease: 'power2.inOut' },
+                at + 0.25);
+            if (images[i]) {
+                timeline.fromTo(images[i],
+                    { scale: 1.18 },
+                    { scale: 1, duration: 1.7, ease: 'power2.out' },
+                    at + 0.25);
+            }
+            timeline.fromTo(lines[i],
+                { y: 40, autoAlpha: 0 },
+                { y: 0, autoAlpha: 1, duration: 0.8, stagger: 0.1, ease: 'power3.out' },
+                at + 1.15);
+
+            /* Hide the old frame once the new one covers it. */
+            timeline.set(docs[i - 1], { autoAlpha: 0, immediateRender: false }, at + 1.85);
         });
 
-        markActive(0);
+            markActive(0);
+        }
 
         window.addEventListener('load', function () {
             ScrollTrigger.refresh();
@@ -194,6 +277,31 @@
     }
 
     setupDoctorShowcase();
+
+    /* ---------------- Subtle parallax on section photos ---------------- */
+    function setupParallax() {
+        if (reduceMotion || !window.gsap || !window.ScrollTrigger) return;
+        gsap.registerPlugin(ScrollTrigger);
+        gsap.utils.toArray('.nh-split-media').forEach(function (media) {
+            var img = media.querySelector('img');
+            if (!img) return;
+            gsap.fromTo(img,
+                { yPercent: -5, scale: 1.08 },
+                {
+                    yPercent: 5,
+                    scale: 1.08,
+                    ease: 'none',
+                    scrollTrigger: {
+                        trigger: media,
+                        start: 'top bottom',
+                        end: 'bottom top',
+                        scrub: true
+                    }
+                });
+        });
+    }
+
+    setupParallax();
 
     /* ---------------- Doctor profile modal ---------------- */
     window.openDoctorProfile = function (button) {
