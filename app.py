@@ -103,7 +103,10 @@ app.after_request(add_security_headers)
 
 @app.context_processor
 def inject_csrf():
-    return {'csrf_token': generate_csrf_token()}
+    return {
+        'csrf_token': generate_csrf_token(),
+        'current_year': datetime.now().year,
+    }
 
 # ---------------------------------------------------------------------------
 # Admin credentials (MUST be set via env vars — no defaults in production)

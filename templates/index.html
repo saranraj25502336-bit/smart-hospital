@@ -4,6 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+    <meta name="theme-color" content="#1b6ec2">
     <title>MediCare AI — Your Health, Our Priority</title>
     <meta name="description" content="MediCare AI is a smart hospital platform with face recognition check-in, QR patient identification, smart queues, digital records and a multilingual AI assistant.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,6 +41,7 @@
             <li><a href="#packages">Health Packages</a></li>
             <li><a href="#about">About</a></li>
             <li><a href="#contact">Contact</a></li>
+            <li class="nh-nav-login-item"><a href="#" onclick="openLogin('patient'); return false;">Patient Login</a></li>
         </ul>
 
         <div class="nh-nav-actions">
@@ -104,39 +107,11 @@
     </a>
 </header>
 
-<!-- ================= QUICK ACCESS ================= -->
-<section class="nh-quick" aria-label="Quick access">
-    <div class="nh-wrap">
-        <div class="nh-quick-grid">
-            <a class="nh-quick-item" href="#doctors">
-                <span class="nh-quick-icon"><i class="fas fa-user-md"></i></span>
-                <span><strong>Find a Doctor</strong><small>Meet our specialists</small></span>
-                <i class="fas fa-arrow-right nh-quick-arrow"></i>
-            </a>
-            <a class="nh-quick-item" href="#departments">
-                <span class="nh-quick-icon"><i class="fas fa-stethoscope"></i></span>
-                <span><strong>Our Specialties</strong><small>12 medical departments</small></span>
-                <i class="fas fa-arrow-right nh-quick-arrow"></i>
-            </a>
-            <button type="button" class="nh-quick-item" onclick="startAppointment()">
-                <span class="nh-quick-icon"><i class="fas fa-calendar-plus"></i></span>
-                <span><strong>Book Appointment</strong><small>Pick a doctor and a time</small></span>
-                <i class="fas fa-arrow-right nh-quick-arrow"></i>
-            </button>
-            <button type="button" class="nh-quick-item" onclick="openLogin('patient')">
-                <span class="nh-quick-icon"><i class="fas fa-right-to-bracket"></i></span>
-                <span><strong>Patient Login</strong><small>Face ID or patient ID</small></span>
-                <i class="fas fa-arrow-right nh-quick-arrow"></i>
-            </button>
-        </div>
-    </div>
-</section>
-
 <!-- ================= SPECIALISTS (CINEMATIC STAGE) ================= -->
 {% if doctors %}
 <section class="nh-team" id="doctors" aria-labelledby="nhTeamName">
     <div class="nh-team-bg" aria-hidden="true">
-        <img src="{{ url_for('static', filename='img/doctors/corridor.jpg') }}" alt="">
+        <img src="{{ url_for('static', filename='img/doctors/corridor.webp') }}" alt="">
     </div>
     <div class="nh-team-shade" aria-hidden="true"></div>
 
@@ -163,7 +138,7 @@
         <div class="nh-team-stage" id="nhTeamStage" role="group" aria-label="Choose a specialist">
             {% for doctor in doctors[:8] %}
             {% set dept = doctor.department_name or doctor.specialization %}
-            {% set cut = doctor.image|replace('.jpg', '.png')|replace('.jpeg', '.png') if doctor.image else '' %}
+            {% set cut = doctor.image|replace('.jpg', '.webp')|replace('.jpeg', '.webp') if doctor.image else '' %}
             <button type="button" class="nh-team-figure{{ ' is-current' if loop.first else '' }}"
                     data-doctor-id="{{ doctor.doctor_id or '' }}"
                     data-name="{{ doctor.name }}"
@@ -185,7 +160,6 @@
     </div>
 
     <aside class="nh-team-panel">
-        <p>Tap a portrait — or use ← → to meet each expert</p>
         <div class="nh-team-nav">
             <button type="button" id="nhTeamPrev" aria-label="Previous specialist"><i class="fas fa-arrow-left"></i></button>
             <span class="nh-team-counter" id="nhTeamCounter">01 / {{ '%02d'|format(doctors[:8]|length) }}</span>
@@ -573,7 +547,7 @@
             </div>
         </div>
         <div class="nh-footer-bottom">
-            <span>&copy; 2026 MediCare AI. All rights reserved.</span>
+            <span>&copy; {{ current_year }} MediCare AI. All rights reserved.</span>
             <span>Face ID · QR passes · Smart queues · AI assistant</span>
         </div>
     </div>
