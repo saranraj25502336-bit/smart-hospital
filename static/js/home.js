@@ -122,161 +122,138 @@
         }
     }
 
-    /* ---------------- Interactive specialist stage ---------------- */
-    function setupSpecialistStage() {
-        var stage = document.getElementById('nhStage');
+    /* ---------------- Cinematic specialist stage ---------------- */
+    function setupTeamStage() {
+        var stage = document.getElementById('nhTeamStage');
         if (!stage) return;
 
-        var cards = Array.prototype.slice.call(stage.querySelectorAll('.nh-doctor-card'));
-        if (!cards.length) return;
+        var figures = Array.prototype.slice.call(stage.querySelectorAll('.nh-team-figure'));
+        if (!figures.length) return;
 
-        var total = cards.length;
+        var total = figures.length;
         var current = 0;
-        var counter = document.getElementById('nhStageCounter');
-        var infoRoot = document.getElementById('nhDoctorInfo');
-        var infoDept = document.getElementById('nhInfoDept');
-        var infoName = document.getElementById('nhInfoName');
-        var infoSpec = document.getElementById('nhInfoSpec');
-        var infoDays = document.getElementById('nhInfoDays');
-        var infoTime = document.getElementById('nhInfoTime');
+        var first = true;
+        var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        var counter = document.getElementById('nhTeamCounter');
+        var nameEl = document.getElementById('nhTeamName');
+        var specEl = document.getElementById('nhTeamSpec');
+        var deptEl = document.getElementById('nhTeamDept');
+        var deptValue = document.getElementById('nhTeamDeptValue');
+        var daysEl = document.getElementById('nhTeamDays');
+        var timeEl = document.getElementById('nhTeamTime');
+        var bioEl = document.getElementById('nhTeamBio');
 
         function pad(n) {
             return (n < 10 ? '0' : '') + n;
         }
 
-        function cardData(card) {
+        function data(fig) {
             return {
-                id: card.getAttribute('data-doctor-id') || '',
-                name: card.getAttribute('data-name') || '',
-                spec: card.getAttribute('data-spec') || '',
-                dept: card.getAttribute('data-dept') || '',
-                days: card.getAttribute('data-days') || '',
-                time: card.getAttribute('data-time') || '',
-                image: card.getAttribute('data-image') || ''
+                id: fig.getAttribute('data-doctor-id') || '',
+                name: fig.getAttribute('data-name') || '',
+                spec: fig.getAttribute('data-spec') || '',
+                dept: fig.getAttribute('data-dept') || '',
+                days: fig.getAttribute('data-days') || '',
+                time: fig.getAttribute('data-time') || ''
             };
         }
 
-        function setFact(element, value, fallback) {
-            if (!element) return;
-            var em = element.querySelector('em');
-            var text = value || fallback;
-            if (em) {
-                em.textContent = text;
-            } else {
-                element.textContent = text;
+        function paint(fig) {
+            var d = data(fig);
+            if (nameEl) nameEl.textContent = d.name;
+            if (specEl) specEl.textContent = d.spec || 'Medical specialist';
+            if (deptEl) deptEl.textContent = d.dept || 'Specialist';
+            if (deptValue) deptValue.textContent = d.dept || 'Not listed';
+            if (daysEl) daysEl.textContent = d.days || 'Ask at reception';
+            if (timeEl) timeEl.textContent = d.time || 'Ask at reception';
+            if (bioEl) {
+                /* Only facts that exist in the database. */
+                bioEl.textContent = d.dept
+                    ? d.dept + ' specialist at MediCare AI.' + (d.days ? ' Consulting on ' + d.days + '.' : '')
+                    : 'Medical specialist at MediCare AI.';
+            }
+
+            if (window.gsap && !reduceMotion) {
+                gsap.fromTo([nameEl, specEl, bioEl],
+                    { y: 10 },
+                    { y: 0, duration: 0.5, stagger: 0.04, ease: 'power2.out', overwrite: true });
             }
         }
-
-        function paintInfo(card) {
-            var d = cardData(card);
-            if (infoDept) infoDept.textContent = d.dept || 'Specialist';
-            if (infoName) infoName.textContent = d.name;
-            if (infoSpec) infoSpec.textContent = d.spec || 'Medical specialist';
-            setFact(infoDays, d.days, 'Ask at reception');
-            setFact(infoTime, d.time, 'Ask at reception');
-
-            if (window.gsap && !reduceMotion && infoRoot) {
-                gsap.fromTo(infoRoot.querySelectorAll('.nh-anim'),
-                    { y: 12 },
-                    { y: 0, duration: 0.45, stagger: 0.05, ease: 'power2.out', overwrite: true });
-            }
-        }
-
-        var firstLayout = true;
 
         function layout() {
-            var width = stage.clientWidth || 1000;
-            var unit = Math.max(120, Math.min(250, width * 0.24));
-            var baseScale = width < 700 ? 0.82 : 1;
+            var width = stage.clientWidth || 900;
+            var unit = Math.max(110, Math.min(290, width * 0.235));
+            if (width < 640) unit = Math.max(88, width * 0.3);
 
-            cards.forEach(function (card, i) {
+            figures.forEach(function (fig, i) {
                 var off = i - current;
-                /* Wrap around, so the last doctor stands to the left of the first. */
                 if (off > total / 2) off -= total;
                 if (off < -total / 2) off += total;
                 var abs = Math.abs(off);
                 var dir = off === 0 ? 0 : (off > 0 ? 1 : -1);
-                var x = dir * (abs === 1 ? unit : abs === 2 ? unit * 1.75 : unit * 2.4);
-                var scale = (abs === 0 ? 1.06 : abs === 1 ? 0.84 : abs === 2 ? 0.66 : 0.52) * baseScale;
-                var opacity = abs === 0 ? 1 : abs === 1 ? 0.92 : abs === 2 ? 0.5 : 0;
-                var rotate = dir * (abs === 1 ? 9 : 14);
-                var depth = -abs * 80;
+                var x = dir * (abs === 1 ? unit : unit * 1.7);
+                var scale = abs === 0 ? 1 : abs === 1 ? 0.72 : 0.54;
+                var y = abs === 0 ? 0 : -6;
+                var hidden = abs > 2 || (width < 640 && abs > 1);
 
-                card.classList.toggle('is-current', abs === 0);
-                card.style.zIndex = String(20 - abs);
-                card.style.pointerEvents = abs > 2 ? 'none' : '';
-                card.setAttribute('aria-pressed', abs === 0 ? 'true' : 'false');
+                fig.classList.toggle('is-current', abs === 0);
+                fig.classList.toggle('is-side', abs === 1);
+                fig.classList.toggle('is-far', abs === 2);
+                fig.classList.toggle('is-off', hidden);
+                fig.style.zIndex = String(20 - abs);
+                fig.setAttribute('aria-pressed', abs === 0 ? 'true' : 'false');
 
                 if (window.gsap && !reduceMotion) {
-                    var state = {
-                        x: x,
-                        y: 0,
-                        scale: scale,
-                        rotationY: rotate,
-                        z: depth,
-                        opacity: opacity
-                    };
-                    if (firstLayout) {
-                        /* Place the cards at once, before the first animation tick. */
-                        gsap.set(card, state);
+                    if (first) {
+                        gsap.set(fig, { xPercent: -50, x: x, y: y, scale: scale });
                     } else {
-                        gsap.to(card, {
+                        gsap.to(fig, {
                             x: x,
-                            y: 0,
+                            y: y,
                             scale: scale,
-                            rotationY: rotate,
-                            z: depth,
-                            opacity: opacity,
-                            duration: 0.7,
+                            duration: 0.85,
                             ease: 'power3.out',
                             overwrite: 'auto'
                         });
                     }
                 } else {
-                    card.style.transform = 'translateX(' + x + 'px) scale(' + scale + ')';
-                    card.style.opacity = String(opacity);
+                    fig.style.transform = 'translateX(-50%) translateX(' + x + 'px) translateY(' + y + 'px) scale(' + scale + ')';
                 }
             });
 
-            if (counter) {
-                counter.textContent = pad(current + 1) + ' / ' + pad(total);
-            }
-
-            firstLayout = false;
+            if (counter) counter.textContent = pad(current + 1) + ' / ' + pad(total);
+            first = false;
         }
 
-        function select(index, moveFocus) {
+        function select(index) {
             current = ((index % total) + total) % total;
             layout();
-            paintInfo(cards[current]);
-            if (moveFocus) {
-                cards[current].focus({ preventScroll: true });
-            }
+            paint(figures[current]);
         }
 
-        cards.forEach(function (card, i) {
-            card.addEventListener('click', function () {
+        figures.forEach(function (fig, i) {
+            fig.addEventListener('click', function () {
                 if (i !== current) select(i);
             });
         });
 
-        var prev = document.getElementById('nhStagePrev');
-        var next = document.getElementById('nhStageNext');
+        var prev = document.getElementById('nhTeamPrev');
+        var next = document.getElementById('nhTeamNext');
         if (prev) prev.addEventListener('click', function () { select(current - 1); });
         if (next) next.addEventListener('click', function () { select(current + 1); });
 
-        /* Arrow keys while the stage is in view. */
-        var stageVisible = false;
+        var inView = false;
         if ('IntersectionObserver' in window) {
             new IntersectionObserver(function (entries) {
-                stageVisible = !!entries[0].isIntersecting;
-            }, { threshold: 0.35 }).observe(stage);
+                inView = !!entries[0].isIntersecting;
+            }, { threshold: 0.3 }).observe(stage);
         } else {
-            stageVisible = true;
+            inView = true;
         }
 
         document.addEventListener('keydown', function (e) {
-            if (!stageVisible) return;
+            if (!inView) return;
             var tag = (e.target.tagName || '').toLowerCase();
             if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
             if (e.key === 'ArrowLeft') {
@@ -288,7 +265,6 @@
             }
         });
 
-        /* Touch and mouse swipe. */
         var startX = null;
         stage.addEventListener('pointerdown', function (e) { startX = e.clientX; });
         stage.addEventListener('pointerup', function (e) {
@@ -300,111 +276,37 @@
         });
         stage.addEventListener('pointercancel', function () { startX = null; });
 
-        /* Profile drawer */
-        var drawer = document.getElementById('nhDrawer');
-        var drawerPhoto = document.getElementById('nhDrawerPhoto');
-        var drawerPhotoWrap = document.getElementById('nhDrawerPhotoWrap');
-        var drawerInitial = document.getElementById('nhDrawerInitial');
-        var drawerDept = document.getElementById('nhDrawerDept');
-        var drawerDeptValue = document.getElementById('nhDrawerDeptValue');
-        var drawerName = document.getElementById('nhDrawerName');
-        var drawerSpec = document.getElementById('nhDrawerSpec');
-        var drawerDays = document.getElementById('nhDrawerDays');
-        var drawerTime = document.getElementById('nhDrawerTime');
-        var lastFocus = null;
+        var bookBtn = document.getElementById('nhTeamBook');
+        if (bookBtn) {
+            bookBtn.addEventListener('click', function () {
+                var d = data(figures[current]);
+                window.pendingDoctorId = d.id || '';
+                var target = '/appointments' + (d.id ? '?doctor_id=' + encodeURIComponent(d.id) : '');
 
-        window.openDoctorPanel = function () {
-            if (!drawer) return;
-            var d = cardData(cards[current]);
-            lastFocus = document.activeElement;
-
-            if (drawerName) drawerName.textContent = d.name;
-            if (drawerSpec) drawerSpec.textContent = d.spec || 'Medical specialist';
-            if (drawerDept) drawerDept.textContent = d.dept || 'Specialist';
-            if (drawerDeptValue) drawerDeptValue.textContent = d.dept || 'Not listed';
-            if (drawerDays) drawerDays.textContent = d.days || 'Ask at reception';
-            if (drawerTime) drawerTime.textContent = d.time || 'Ask at reception';
-
-            if (drawerPhoto && drawerPhotoWrap) {
-                if (d.image) {
-                    drawerPhoto.src = d.image;
-                    drawerPhoto.alt = d.name;
-                    drawerPhoto.classList.add('is-on');
-                    drawerPhotoWrap.classList.remove('no-photo');
-                } else {
-                    drawerPhoto.removeAttribute('src');
-                    drawerPhoto.classList.remove('is-on');
-                    drawerPhotoWrap.classList.add('no-photo');
+                if (!d.id) {
+                    window.startAppointment();
+                    return;
                 }
-            }
-            if (drawerInitial) {
-                drawerInitial.textContent = (d.name.replace(/^Dr\.?\s*/i, '').charAt(0) || 'D').toUpperCase();
-            }
 
-            drawer.classList.add('is-open');
-            drawer.setAttribute('aria-hidden', 'false');
-            document.body.style.overflow = 'hidden';
-
-            var closeBtn = drawer.querySelector('.nh-drawer-close');
-            if (closeBtn) closeBtn.focus({ preventScroll: true });
-        };
-
-        window.closeDoctorPanel = function () {
-            if (!drawer || !drawer.classList.contains('is-open')) return;
-            drawer.classList.remove('is-open');
-            drawer.setAttribute('aria-hidden', 'true');
-            document.body.style.overflow = '';
-            if (lastFocus && lastFocus.focus) {
-                lastFocus.focus({ preventScroll: true });
-            }
-        };
-
-        Array.prototype.forEach.call(document.querySelectorAll('[data-close-drawer]'), function (el) {
-            el.addEventListener('click', window.closeDoctorPanel);
-        });
-
-        var profileBtn = document.getElementById('nhProfileBtn');
-        if (profileBtn) profileBtn.addEventListener('click', window.openDoctorPanel);
-
-        /* Booking keeps the chosen doctor when the visitor signs in. */
-        function bookCurrent() {
-            var d = cardData(cards[current]);
-            window.pendingDoctorId = d.id || '';
-            var target = '/appointments' + (d.id ? '?doctor_id=' + encodeURIComponent(d.id) : '');
-
-            if (!d.id) {
-                window.startAppointment();
-                return;
-            }
-
-            fetch('/api/check-session', { credentials: 'same-origin' })
-                .then(function (r) { return r.json(); })
-                .then(function (res) {
-                    if (res && res.logged_in) {
+                fetch('/api/check-session', { credentials: 'same-origin' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        if (res && res.logged_in) {
+                            window.location.href = target;
+                        } else {
+                            window.pendingAppointmentRedirect = true;
+                            window.openLogin('patient');
+                            window.showToast('info', 'Please sign in first to book an appointment');
+                        }
+                    })
+                    .catch(function () {
                         window.location.href = target;
-                    } else {
-                        window.pendingAppointmentRedirect = true;
-                        window.openLogin('patient');
-                        window.showToast('info', 'Please sign in first to book an appointment');
-                    }
-                })
-                .catch(function () {
-                    window.location.href = target;
-                });
-        }
-
-        var bookBtn = document.getElementById('nhBookBtn');
-        if (bookBtn) bookBtn.addEventListener('click', bookCurrent);
-        var drawerBook = document.getElementById('nhDrawerBook');
-        if (drawerBook) {
-            drawerBook.addEventListener('click', function () {
-                window.closeDoctorPanel();
-                bookCurrent();
+                    });
             });
         }
 
         layout();
-        paintInfo(cards[0]);
+        paint(figures[0]);
 
         var resizeTimer = null;
         window.addEventListener('resize', function () {
@@ -413,7 +315,7 @@
         });
     }
 
-    setupSpecialistStage();
+    setupTeamStage();
 
     /* ---------------- Appointment start ---------------- */
     window.startAppointment = function () {
@@ -637,7 +539,6 @@
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
         window.closeLogin();
-        if (window.closeDoctorPanel) window.closeDoctorPanel();
         window.closeBookOptionsModal();
     });
 
