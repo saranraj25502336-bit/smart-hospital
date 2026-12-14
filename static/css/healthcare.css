@@ -1,0 +1,604 @@
+/* ============================================================
+   MediCare AI — shared bright medical theme
+   Used by the public homepage and every portal.
+   Loaded after style.css / portal.css so these rules win.
+   ============================================================ */
+
+:root {
+    --primary: #193b59;
+    --primary-light: #24527a;
+    --primary-dark: #12293d;
+    --royal: #1769c2;
+    --royal-light: #397db8;
+    --secondary: #397db8;
+    --secondary-light: #8fc0e6;
+    --secondary-dark: #1769c2;
+    --accent: #1769c2;
+    --accent-light: #dceeff;
+
+    --bg-primary: #ffffff;
+    --bg-card: #ffffff;
+    --bg-light: #f5f8fb;
+    --bg-cream: #eaf4fc;
+    --bg-dark: #193b59;
+    --bg-gradient: linear-gradient(145deg, #193b59 0%, #1f4d73 100%);
+    --bg-gradient-gold: linear-gradient(145deg, #1769c2 0%, #397db8 100%);
+    --bg-gradient-card: linear-gradient(145deg, #ffffff, #eaf4fc);
+
+    --text-primary: #203047;
+    --text-secondary: #5a6b7d;
+    --text-muted: #8095a8;
+    --text-gold: #397db8;
+
+    --shadow-sm: 0 2px 8px rgba(25, 59, 89, 0.06);
+    --shadow-md: 0 10px 30px rgba(25, 59, 89, 0.08);
+    --shadow-lg: 0 18px 48px rgba(25, 59, 89, 0.12);
+    --shadow-xl: 0 26px 70px rgba(25, 59, 89, 0.16);
+    --shadow-gold: 0 8px 24px rgba(57, 125, 184, 0.22);
+    --shadow-gold-lg: 0 16px 38px rgba(57, 125, 184, 0.26);
+}
+
+/* ============================================================
+   PORTAL SHELL
+   ============================================================ */
+.portal-body {
+    background: #f5f8fb;
+    color: #203047;
+    font-family: 'Inter', sans-serif;
+}
+
+.portal-body h1,
+.portal-body h2,
+.portal-body h3,
+.portal-body h4,
+.portal-body h5,
+.portal-body .portal-panel-head h3 {
+    font-family: 'Inter', sans-serif;
+    color: #193b59;
+    letter-spacing: -0.01em;
+}
+
+.portal-navbar {
+    background: #ffffff;
+    border-bottom: 1px solid #dfeaf3;
+    box-shadow: 0 4px 20px rgba(25, 59, 89, 0.06);
+}
+
+.portal-navbar .navbar-brand {
+    color: #193b59;
+}
+
+.portal-navbar .navbar-brand .brand-icon {
+    background: linear-gradient(140deg, #eaf4fc, #dceeff);
+    color: #1769c2;
+    box-shadow: none;
+}
+
+.nav-role-tag {
+    color: #1769c2;
+    border-color: #bcd9f0;
+    background: #eaf4fc;
+}
+
+.portal-navbar .navbar-nav li a {
+    color: #4b5f73;
+}
+
+.portal-navbar .navbar-nav li a:hover,
+.portal-navbar .navbar-nav li a.active {
+    color: #1769c2;
+    background: #eaf4fc;
+    box-shadow: none;
+}
+
+.portal-navbar .user-badge {
+    background: #f5f8fb;
+    border: 1px solid #dfeaf3;
+}
+
+.portal-navbar .user-badge .avatar {
+    background: #dceeff;
+    color: #1769c2;
+}
+
+.portal-navbar .user-name {
+    color: #203047;
+}
+
+.portal-navbar .nav-logout {
+    color: #b03a3a;
+}
+
+.nav-toggle {
+    color: #193b59;
+    border-color: #dfeaf3;
+}
+
+/* ---------- Panels and cards ---------- */
+.portal-panel,
+.card,
+.stat-card,
+.portal-card {
+    background: #ffffff;
+    border: 1px solid #dfeaf3;
+    border-radius: 18px;
+    box-shadow: 0 8px 24px rgba(25, 59, 89, 0.05);
+}
+
+.portal-panel-head h3 i,
+.card i,
+.portal-panel-head .meta i {
+    color: #1769c2;
+}
+
+.portal-empty i {
+    color: #8fc0e6;
+}
+
+/* ---------- Buttons ---------- */
+.btn-gold {
+    background: #1769c2;
+    color: #ffffff;
+}
+
+.btn-gold:hover {
+    background: #1257a3;
+}
+
+.btn-royal {
+    background: #193b59;
+    color: #ffffff;
+}
+
+.btn-royal:hover {
+    background: #24527a;
+}
+
+.btn-outline-royal {
+    color: #1769c2;
+    border-color: #8fc0e6;
+}
+
+.btn-outline-royal:hover {
+    background: #eaf4fc;
+}
+
+.portal-body .btn-primary {
+    background: #1769c2;
+    color: #ffffff;
+    box-shadow: 0 8px 20px rgba(23, 105, 194, 0.22);
+}
+
+.portal-body .btn-secondary {
+    background: #eaf4fc;
+    color: #193b59;
+}
+
+/* ---------- Tables ---------- */
+.portal-body table thead th {
+    background: #eaf4fc;
+    color: #193b59;
+    border-bottom: 1px solid #dfeaf3;
+}
+
+.portal-body table tbody tr:hover {
+    background: #f5f8fb;
+}
+
+/* ---------- Status pills ---------- */
+.status-pill,
+.badge {
+    border-radius: 50px;
+}
+
+.status-pill.approved,
+.status-pill.completed,
+.badge-success {
+    background: #e7f2ed;
+    color: #2c7a5b;
+}
+
+.status-pill.pending,
+.badge-warning {
+    background: #fff4e0;
+    color: #a86a12;
+}
+
+/* ---------- Journey (patient dashboard) ---------- */
+.journey-step.done .journey-dot {
+    background: #1769c2;
+    border-color: #1769c2;
+}
+
+.journey-step .journey-dot {
+    background: #ffffff;
+    border-color: #cfe2f1;
+    color: #6b7c8e;
+}
+
+/* ============================================================
+   HOMEPAGE MODALS (login, book options, doctor profile)
+   ============================================================ */
+.login-overlay,
+.modal-overlay {
+    background: rgba(12, 38, 61, 0.55);
+    backdrop-filter: blur(6px);
+}
+
+.nh-login-modal.modal,
+.nh-login-modal {
+    background: #ffffff;
+    border: 1px solid #dfeaf3;
+    border-radius: 24px;
+    padding: 26px;
+    width: min(420px, 100%);
+    max-width: 420px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 30px 80px rgba(12, 38, 61, 0.28);
+    font-family: 'Inter', sans-serif;
+}
+
+.nh-login-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.nh-login-head h3 {
+    font-family: 'Inter', sans-serif;
+    font-size: 1.12rem;
+    color: #193b59;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+
+.nh-login-head h3 i {
+    color: #1769c2;
+}
+
+.nh-login-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid #dfeaf3;
+    background: #f5f8fb;
+    color: #193b59;
+    cursor: pointer;
+}
+
+.nh-login-close:hover {
+    background: #eaf4fc;
+    color: #1769c2;
+}
+
+.nh-login-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 16px;
+    background: #f5f8fb;
+    padding: 5px;
+    border-radius: 50px;
+}
+
+.nh-login-tab {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 8px;
+    border: none;
+    border-radius: 50px;
+    background: transparent;
+    color: #5a6b7d;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.nh-login-tab.active {
+    background: #1769c2;
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(23, 105, 194, 0.24);
+}
+
+.nh-login-camera {
+    background: #f5f8fb;
+    border: 1px solid #dfeaf3;
+    border-radius: 16px;
+    padding: 12px;
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+.nh-login-camera video {
+    width: 100%;
+    max-width: 290px;
+    border-radius: 12px;
+    display: block;
+    margin: 0 auto;
+    background: #dceeff;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+
+.nh-login-camera p {
+    margin: 8px 0 0;
+    font-size: 0.78rem;
+    color: #5a6b7d;
+}
+
+.nh-login-label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #193b59;
+    margin-bottom: 6px;
+}
+
+.nh-login-input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #dfeaf3;
+    border-radius: 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.9rem;
+    color: #203047;
+    background: #f5f8fb;
+    margin-bottom: 12px;
+    outline: none;
+}
+
+.nh-login-input:focus {
+    border-color: #1769c2;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(23, 105, 194, 0.12);
+}
+
+.nh-login-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #eaf4fc;
+    color: #1769c2;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    margin-bottom: 12px;
+}
+
+.nh-login-foot {
+    text-align: center;
+    margin-top: 12px;
+    font-size: 0.8rem;
+}
+
+.nh-login-foot a {
+    color: #1769c2;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.nh-book-modal,
+.nh-profile-modal {
+    border: 1px solid #dfeaf3;
+    border-radius: 22px;
+    font-family: 'Inter', sans-serif;
+}
+
+.nh-book-modal .modal-header,
+.nh-profile-modal .modal-header {
+    border-bottom: 1px solid #dfeaf3;
+    padding: 18px 22px;
+}
+
+.nh-book-modal .modal-header h3,
+.nh-profile-modal .modal-header h3 {
+    font-family: 'Inter', sans-serif;
+    color: #193b59;
+    font-size: 1.02rem;
+    margin: 0;
+}
+
+.nh-book-text {
+    font-size: 0.88rem;
+    color: #5a6b7d;
+    margin-bottom: 18px;
+}
+
+.nh-book-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.nh-profile-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.nh-profile-avatar {
+    width: 70px;
+    height: 70px;
+    border-radius: 18px;
+    object-fit: cover;
+    background: #eaf4fc;
+}
+
+.nh-profile-spec {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #1769c2;
+    margin-bottom: 4px;
+}
+
+.nh-profile-list {
+    margin: 0 0 20px;
+    display: grid;
+    gap: 10px;
+}
+
+.nh-profile-list > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px dashed #dfeaf3;
+    padding-bottom: 8px;
+    font-size: 0.85rem;
+}
+
+.nh-profile-list dt {
+    color: #5a6b7d;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.nh-profile-list dt i {
+    color: #1769c2;
+}
+
+.nh-profile-list dd {
+    margin: 0;
+    color: #203047;
+    font-weight: 600;
+    text-align: right;
+    word-break: break-word;
+}
+
+/* ============================================================
+   CHATBOT — bright medical styling
+   ============================================================ */
+.chatbot-panel {
+    border: 1px solid #dfeaf3;
+    box-shadow: 0 24px 60px rgba(25, 59, 89, 0.18);
+}
+
+.chatbot-header {
+    background: linear-gradient(135deg, #1769c2, #397db8);
+    color: #ffffff;
+}
+
+.chatbot-header i.fa-robot {
+    color: #d9f0ff;
+    animation: none;
+}
+
+.chatbot-header-tools .chatbot-lang-select {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #ffffff;
+}
+
+.chatbot-messages {
+    background: #f5f8fb;
+}
+
+.chatbot-speech-bar {
+    background: #ffffff;
+    border-top: 1px solid #dfeaf3;
+}
+
+.message.bot .message-content {
+    background: #ffffff;
+    border: 1px solid #dfeaf3;
+    color: #203047;
+}
+
+.message.user .message-content {
+    background: #1769c2;
+    color: #ffffff;
+}
+
+.chatbot-input input {
+    background: #f5f8fb;
+    border: 1px solid #dfeaf3;
+    color: #203047;
+}
+
+.chatbot-toggle {
+    background: linear-gradient(135deg, #1769c2, #397db8);
+    box-shadow: 0 12px 30px rgba(23, 105, 194, 0.32);
+}
+
+.msg-speak-btn {
+    border-color: #cfe2f1;
+    color: #1769c2;
+}
+
+.msg-speak-btn:hover {
+    background: #1769c2;
+    color: #ffffff;
+}
+
+.tts-toggle-btn.active {
+    background: #ffffff;
+    color: #1769c2;
+    border-color: #ffffff;
+    box-shadow: none;
+}
+
+/* ---------- Toasts ---------- */
+.toast {
+    border-radius: 14px;
+}
+
+/* ---------- Forms ---------- */
+.form-control,
+.portal-body input[type="text"],
+.portal-body input[type="email"],
+.portal-body input[type="tel"],
+.portal-body input[type="number"],
+.portal-body input[type="password"],
+.portal-body select,
+.portal-body textarea {
+    border-color: #dfeaf3;
+    background: #f5f8fb;
+    color: #203047;
+}
+
+.form-control:focus,
+.portal-body input:focus,
+.portal-body select:focus,
+.portal-body textarea:focus {
+    border-color: #1769c2;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(23, 105, 194, 0.12);
+    outline: none;
+}
+
+.btn-submit,
+.btn-primary {
+    background: #1769c2;
+    color: #ffffff;
+}
+
+.btn-submit:hover,
+.btn-primary:hover {
+    background: #1257a3;
+    color: #ffffff;
+}
+
+/* ---------- Login and auth pages ---------- */
+.login-container,
+.auth-card,
+.login-card {
+    border-color: #dfeaf3;
+    box-shadow: 0 22px 60px rgba(25, 59, 89, 0.12);
+}
+
+/* ---------- Mobile portal navbar ---------- */
+@media (max-width: 1100px) {
+    .portal-navbar {
+        flex-wrap: wrap;
+    }
+}

@@ -34,7 +34,8 @@ from database import (
     get_departments_for_doctor, get_department_queue_stats,
     get_doctor_patients, get_doctor_records, get_doctors_with_departments,
     get_appointments_for_doctor, update_patient_face_image,
-    save_patient_photo_data, get_patient_photo_data, has_patient_photo
+    save_patient_photo_data, get_patient_photo_data, has_patient_photo,
+    get_home_stats
 )
 from database import get_patients_admin_overview, remove_patient_record, log_audit_row
 from modules import journey as patient_journey
@@ -200,7 +201,13 @@ logger.info('Chatbot config: groq key %s', 'set' if Config.GROQ_API_KEY else 'mi
 def index():
     """Home page."""
     doctors = get_all_doctors()
-    return render_template('index.html', doctors=doctors)
+    # Real counts only. A failed query hides that number instead of faking it.
+    try:
+        stats = get_home_stats()
+    except Exception as exc:
+        logger.warning('Home statistics unavailable: %s', exc)
+        stats = {}
+    return render_template('index.html', doctors=doctors, stats=stats)
 
 
 # ============================================================================
