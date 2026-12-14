@@ -87,6 +87,36 @@
   .links a:hover { color: #c9a227; }
   @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } .topline h1 { font-size: 1.3rem; } }
 </style>
+<style>
+  /* Bright medical theme overrides */
+  body { background: linear-gradient(180deg, #eaf4fc 0%, #ffffff 55%, #f5f8fb 100%); color: #203047; }
+  .topline .badge { color: #1769c2; border-color: #bcd9f0; background: #fff; }
+  .topline h1 { color: #193b59; }
+  .topline p { color: #5a6b7d; }
+  .topline p b { color: #1769c2; }
+  .doc-card { background: #fff; border-color: #dfeaf3; box-shadow: 0 6px 18px rgba(25, 59, 89, .06); }
+  .doc-card:hover, .doc-card:focus-visible { border-color: #8fc0e6; background: #f5f8fb; box-shadow: 0 14px 30px rgba(25, 59, 89, .12); }
+  .doc-photo { border-color: #bcd9f0; background: #eaf4fc; color: #1769c2; }
+  .doc-name { color: #193b59; }
+  .doc-spec { color: #5a6b7d; }
+  .doc-dept { color: #1769c2; background: #eaf4fc; border-color: #bcd9f0; }
+  .doc-go { color: #8fa3b5; }
+  .doc-card:hover .doc-go { color: #1769c2; }
+  .status { color: #5a6b7d; }
+  .status.err { color: #c0392b; }
+  .status.ok { color: #2c7a5b; }
+  details.password-box { background: #fff; border-color: #dfeaf3; box-shadow: 0 6px 18px rgba(25, 59, 89, .05); }
+  details.password-box summary { color: #5a6b7d; }
+  details.password-box summary:hover { color: #1769c2; }
+  .field { border-color: #dfeaf3; background: #f5f8fb; }
+  .field:focus-within { border-color: #1769c2; box-shadow: 0 0 0 3px rgba(23, 105, 194, .12); }
+  .field i { color: #1769c2; }
+  .field input { color: #203047; }
+  .btn-pw { background: #1769c2; color: #fff; }
+  .btn-pw:hover { background: #1257a3; }
+  .links a { color: #5a6b7d; }
+  .links a:hover { color: #1769c2; }
+</style>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
 </head>
 <body>

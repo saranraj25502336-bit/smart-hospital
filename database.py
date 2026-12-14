@@ -606,6 +606,29 @@ def get_all_doctors():
     return db.fetch_all("SELECT * FROM doctors ORDER BY name")
 
 
+def get_home_stats():
+    """Real counts for the public homepage.
+
+    Each query is independent, so a missing table only hides that number.
+    No value is invented.
+    """
+    db = Database()
+    stats = {}
+    for key, sql in (
+        ('patients', 'SELECT COUNT(*) AS c FROM patients'),
+        ('doctors', 'SELECT COUNT(*) AS c FROM doctors'),
+        ('departments', 'SELECT COUNT(*) AS c FROM departments'),
+        ('appointments', 'SELECT COUNT(*) AS c FROM appointments'),
+    ):
+        try:
+            row = db.fetch_one(sql)
+            if row and row.get('c') is not None:
+                stats[key] = int(row['c'])
+        except Exception as exc:
+            logger.debug('home stat %s unavailable: %s', key, exc)
+    return stats
+
+
 def get_doctor_by_id(doctor_id):
     db = Database()
     return db.fetch_one("SELECT * FROM doctors WHERE doctor_id = %s", (doctor_id,))
