@@ -176,8 +176,8 @@
 
             if (window.gsap && !reduceMotion) {
                 gsap.fromTo([nameEl, specEl, bioEl],
-                    { y: 10 },
-                    { y: 0, duration: 0.5, stagger: 0.04, ease: 'power2.out', overwrite: true });
+                    { y: 10, opacity: 0 },
+                    { y: 0, opacity: 1, duration: 0.55, stagger: 0.05, ease: 'power2.out', overwrite: true });
             }
         }
 
@@ -226,10 +226,25 @@
             first = false;
         }
 
+        /* Auto advance: one smooth step every 3 seconds, paused when the
+           section is off screen, the tab is hidden or the user is hovering. */
+        var AUTO_MS = 3000;
+        var autoTimer = null;
+        var autoPaused = false;
+
+        function scheduleAuto() {
+            clearTimeout(autoTimer);
+            autoTimer = setTimeout(function () {
+                if (inView && !autoPaused && !document.hidden) select(current + 1);
+                else scheduleAuto();
+            }, AUTO_MS);
+        }
+
         function select(index) {
             current = ((index % total) + total) % total;
             layout();
             paint(figures[current]);
+            scheduleAuto();
         }
 
         figures.forEach(function (fig, i) {
@@ -276,6 +291,15 @@
         });
         stage.addEventListener('pointercancel', function () { startX = null; });
 
+        stage.addEventListener('pointerenter', function () {
+            autoPaused = true;
+            clearTimeout(autoTimer);
+        });
+        stage.addEventListener('pointerleave', function () {
+            autoPaused = false;
+            scheduleAuto();
+        });
+
         var bookBtn = document.getElementById('nhTeamBook');
         if (bookBtn) {
             bookBtn.addEventListener('click', function () {
@@ -307,6 +331,7 @@
 
         layout();
         paint(figures[0]);
+        scheduleAuto();
 
         var resizeTimer = null;
         window.addEventListener('resize', function () {
