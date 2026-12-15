@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
 <meta name="theme-color" content="#1b6ec2">
-<meta name="description" content="Doctor sign-in for the MediCare AI hospital console: consultation lists, prescriptions and patient records.">
-<title>Doctor Sign-In | MediCare AI Hospital</title>
+<meta name="description" content="Doctor sign-in for the MediCare Hospital hospital console: consultation lists, prescriptions and patient records.">
+<title>Doctor Sign-In | MediCare Hospital</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -126,8 +129,8 @@
 <div class="shell">
   <div class="topline">
     <div class="badge">Doctor Console</div>
-    <h1>Tap your name to sign in</h1>
-    <p>No ID, email or password — <b>one click</b> opens your clinical dashboard.</p>
+    <h1>Select your name to sign in</h1>
+    <p>Open your clinical dashboard with the doctor account assigned to you.</p>
   </div>
 
   {% if doctors %}
