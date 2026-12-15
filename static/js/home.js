@@ -1,12 +1,20 @@
 /* ============================================================
-   MediCare AI — public homepage behaviour
-   Navbar, reveal, counters, pinned doctor showcase, login
+   MediCare Hospital — public homepage behaviour
+   Navigation dropdowns, mobile menu, reveal, counters,
+   specialist stage, modals, patient login, hero video
    ============================================================ */
 (function () {
     'use strict';
 
     var reduceMotion = !!(window.matchMedia &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    function paintIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+    }
+    paintIcons();
 
     /* ---------------- Toast ---------------- */
     window.showToast = function (type, message) {
@@ -16,16 +24,23 @@
             return;
         }
         var icons = {
-            success: 'fa-check-circle',
-            error: 'fa-times-circle',
-            warning: 'fa-exclamation-triangle',
-            info: 'fa-info-circle'
+            success: 'circle-check',
+            error: 'circle-x',
+            warning: 'triangle-alert',
+            info: 'info'
         };
         var toast = document.createElement('div');
         toast.className = 'toast toast-' + type;
-        toast.innerHTML = '<i class="fas ' + (icons[type] || icons.info) + '"></i> ' + message;
+
+        var icon = document.createElement('i');
+        icon.setAttribute('data-lucide', icons[type] || icons.info);
+        icon.setAttribute('aria-hidden', 'true');
+        toast.appendChild(icon);
+        toast.appendChild(document.createTextNode(' ' + message));
+
         toast.onclick = function () { toast.remove(); };
         box.appendChild(toast);
+        paintIcons();
         setTimeout(function () {
             toast.style.opacity = '0';
             toast.style.transform = 'translateX(100%)';
@@ -33,10 +48,9 @@
         }, 5000);
     };
 
-    /* ---------------- Navbar ---------------- */
+    /* ---------------- Navbar scroll state ---------------- */
     var nav = document.getElementById('nhNav');
     var navToggle = document.getElementById('nhNavToggle');
-    var navLinks = document.getElementById('nhNavLinks');
 
     function syncNav() {
         if (nav) nav.classList.toggle('is-stuck', window.scrollY > 24);
@@ -44,27 +58,212 @@
     window.addEventListener('scroll', syncNav, { passive: true });
     syncNav();
 
-    if (navToggle && nav) {
-        navToggle.addEventListener('click', function () {
-            var open = nav.classList.toggle('nh-open');
-            navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-            navToggle.innerHTML = open ? '<i class="fas fa-times"></i>' : '<i class="fas fa-bars"></i>';
+    /* ---------------- Desktop dropdowns ---------------- */
+    var dropdowns = Array.prototype.slice.call(document.querySelectorAll('[data-dd]'));
+
+    function closeDropdown(dd, returnFocus) {
+        if (!dd) return;
+        dd.classList.remove('is-open');
+        var btn = dd.querySelector('.nh-dd-btn');
+        if (btn) {
+            btn.setAttribute('aria-expanded', 'false');
+            if (returnFocus) btn.focus();
+        }
+    }
+
+    function closeAllDropdowns(except, returnFocus) {
+        dropdowns.forEach(function (dd) {
+            if (dd !== except) closeDropdown(dd, returnFocus && dd.contains(document.activeElement));
         });
     }
 
-    if (navLinks) {
-        navLinks.addEventListener('click', function (e) {
-            if (e.target.closest('a') && nav) {
-                nav.classList.remove('nh-open');
-                if (navToggle) {
-                    navToggle.setAttribute('aria-expanded', 'false');
-                    navToggle.innerHTML = '<i class="fas fa-bars"></i>';
+    function openDropdown(dd) {
+        closeAllDropdowns(dd, false);
+        dd.classList.add('is-open');
+        var btn = dd.querySelector('.nh-dd-btn');
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+    }
+
+    var hoverQuery = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
+
+    dropdowns.forEach(function (dd) {
+        var btn = dd.querySelector('.nh-dd-btn');
+        var menu = dd.querySelector('.nh-dd-menu');
+        if (!btn || !menu) return;
+
+        var items = function () {
+            return Array.prototype.slice.call(menu.querySelectorAll('a'));
+        };
+
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            if (dd.classList.contains('is-open')) {
+                closeDropdown(dd, false);
+            } else {
+                openDropdown(dd);
+            }
+        });
+
+        btn.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                openDropdown(dd);
+                var list = items();
+                if (list.length) {
+                    (e.key === 'ArrowDown' ? list[0] : list[list.length - 1]).focus();
                 }
+            }
+        });
+
+        menu.addEventListener('keydown', function (e) {
+            var list = items();
+            var idx = list.indexOf(document.activeElement);
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                list[(idx + 1) % list.length].focus();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                list[(idx - 1 + list.length) % list.length].focus();
+            } else if (e.key === 'Home') {
+                e.preventDefault();
+                list[0].focus();
+            } else if (e.key === 'End') {
+                e.preventDefault();
+                list[list.length - 1].focus();
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closeDropdown(dd, true);
+            }
+        });
+
+        /* Hover open only on devices with a real pointer. */
+        if (hoverQuery && hoverQuery.matches) {
+            var hoverTimer = null;
+            dd.addEventListener('mouseenter', function () {
+                clearTimeout(hoverTimer);
+                hoverTimer = setTimeout(function () { openDropdown(dd); }, 40);
+            });
+            dd.addEventListener('mouseleave', function () {
+                clearTimeout(hoverTimer);
+                if (!dd.contains(document.activeElement)) closeDropdown(dd, false);
+            });
+        }
+
+        /* Close when focus moves outside the dropdown. */
+        dd.addEventListener('focusout', function (e) {
+            if (!dd.contains(e.relatedTarget)) closeDropdown(dd, false);
+        });
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('[data-dd]')) closeAllDropdowns(null, false);
+    });
+
+    /* ---------------- Mobile slide-out menu ---------------- */
+    var mobileMenu = document.getElementById('nhMobileMenu');
+    var mobileBackdrop = document.getElementById('nhMobileBackdrop');
+    var mobileClose = document.getElementById('nhMobileClose');
+    var lastFocused = null;
+
+    function focusablesInMenu() {
+        if (!mobileMenu) return [];
+        return Array.prototype.slice.call(
+            mobileMenu.querySelectorAll('a[href], button:not([disabled])')
+        ).filter(function (el) {
+            return el.offsetParent !== null;
+        });
+    }
+
+    function openMobileMenu() {
+        if (!mobileMenu) return;
+        lastFocused = document.activeElement;
+        mobileMenu.classList.add('is-open');
+        mobileMenu.setAttribute('aria-hidden', 'false');
+        if (mobileBackdrop) {
+            mobileBackdrop.hidden = false;
+            requestAnimationFrame(function () { mobileBackdrop.classList.add('is-open'); });
+        }
+        document.body.classList.add('nh-menu-open');
+        if (navToggle) {
+            navToggle.setAttribute('aria-expanded', 'true');
+            navToggle.setAttribute('aria-label', 'Close menu');
+        }
+        if (mobileClose) mobileClose.focus();
+    }
+
+    function closeMobileMenu(returnFocus) {
+        if (!mobileMenu) return;
+        var wasOpen = mobileMenu.classList.contains('is-open');
+        mobileMenu.classList.remove('is-open');
+        mobileMenu.setAttribute('aria-hidden', 'true');
+        if (mobileBackdrop) {
+            mobileBackdrop.classList.remove('is-open');
+            setTimeout(function () { mobileBackdrop.hidden = true; }, 210);
+        }
+        document.body.classList.remove('nh-menu-open');
+        if (navToggle) {
+            navToggle.setAttribute('aria-expanded', 'false');
+            navToggle.setAttribute('aria-label', 'Open menu');
+        }
+        if (wasOpen && returnFocus && lastFocused && typeof lastFocused.focus === 'function') {
+            lastFocused.focus();
+        }
+    }
+
+    if (navToggle) {
+        navToggle.addEventListener('click', function () {
+            if (mobileMenu && mobileMenu.classList.contains('is-open')) closeMobileMenu(true);
+            else openMobileMenu();
+        });
+    }
+    if (mobileClose) mobileClose.addEventListener('click', function () { closeMobileMenu(true); });
+    if (mobileBackdrop) mobileBackdrop.addEventListener('click', function () { closeMobileMenu(true); });
+
+    if (mobileMenu) {
+        /* Accordion sections inside the mobile menu. */
+        Array.prototype.slice.call(mobileMenu.querySelectorAll('.nh-m-acc-btn')).forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var panel = document.getElementById(btn.getAttribute('aria-controls'));
+                var isOpen = btn.getAttribute('aria-expanded') === 'true';
+                btn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+                if (panel) panel.hidden = isOpen;
+            });
+        });
+
+        /* Close after a navigation choice. Accordion buttons are not links. */
+        mobileMenu.addEventListener('click', function (e) {
+            var link = e.target.closest('a[href]');
+            if (link) closeMobileMenu(false);
+        });
+
+        /* Keep keyboard focus inside the open panel. */
+        mobileMenu.addEventListener('keydown', function (e) {
+            if (e.key !== 'Tab') return;
+            var list = focusablesInMenu();
+            if (!list.length) return;
+            var first = list[0];
+            var last = list[list.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
             }
         });
     }
 
-    /* ---------------- Reveal on scroll ---------------- */
+    /* ---------------- Open patient login from any [data-open-login] ---------------- */
+    document.addEventListener('click', function (e) {
+        var trigger = e.target.closest('[data-open-login]');
+        if (!trigger) return;
+        e.preventDefault();
+        closeAllDropdowns(null, false);
+        closeMobileMenu(false);
+        if (typeof window.openLogin === 'function') window.openLogin(trigger.getAttribute('data-open-login') || 'patient');
+    });
+
+    /* ---------------- Reveal (opacity only) ---------------- */
     var revealItems = Array.prototype.slice.call(document.querySelectorAll('.nh-reveal'));
     if (revealItems.length && 'IntersectionObserver' in window && !reduceMotion) {
         var revealObserver = new IntersectionObserver(function (entries) {
@@ -74,27 +273,34 @@
                     revealObserver.unobserve(entry.target);
                 }
             });
-        }, { threshold: 0.12, rootMargin: '0px 0px -5% 0px' });
+        }, { threshold: 0.1, rootMargin: '0px 0px -4% 0px' });
         revealItems.forEach(function (el) { revealObserver.observe(el); });
     } else {
         revealItems.forEach(function (el) { el.classList.add('is-visible'); });
     }
 
-    /* ---------------- Count-up statistics ---------------- */
+    /* ---------------- Statistics (real counts) ---------------- */
     var counters = Array.prototype.slice.call(document.querySelectorAll('.nh-count'));
     var countersDone = false;
+
+    function showCounters() {
+        counters.forEach(function (el) {
+            var target = parseInt(el.getAttribute('data-target'), 10) || 0;
+            el.textContent = target.toLocaleString();
+        });
+    }
 
     function runCounters() {
         if (countersDone) return;
         countersDone = true;
+        if (reduceMotion) {
+            showCounters();
+            return;
+        }
         counters.forEach(function (el) {
             var target = parseInt(el.getAttribute('data-target'), 10) || 0;
             var started = null;
-            var duration = 1500;
-            if (reduceMotion) {
-                el.textContent = target.toLocaleString();
-                return;
-            }
+            var duration = 1200;
             function step(now) {
                 if (started === null) started = now;
                 var progress = Math.min((now - started) / duration, 1);
@@ -118,11 +324,11 @@
             }, { threshold: 0.4 });
             counterObserver.observe(counters[0].closest('.nh-stats') || counters[0]);
         } else {
-            runCounters();
+            showCounters();
         }
     }
 
-    /* ---------------- Cinematic specialist stage ---------------- */
+    /* ---------------- Specialist stage ---------------- */
     function setupTeamStage() {
         var stage = document.getElementById('nhTeamStage');
         if (!stage) return;
@@ -133,7 +339,6 @@
         var total = figures.length;
         var current = 0;
         var first = true;
-        var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
         var counter = document.getElementById('nhTeamCounter');
         var nameEl = document.getElementById('nhTeamName');
@@ -170,14 +375,8 @@
             if (bioEl) {
                 /* Only facts that exist in the database. */
                 bioEl.textContent = d.dept
-                    ? d.dept + ' specialist at MediCare AI.' + (d.days ? ' Consulting on ' + d.days + '.' : '')
-                    : 'Medical specialist at MediCare AI.';
-            }
-
-            if (window.gsap && !reduceMotion) {
-                gsap.fromTo([nameEl, specEl, bioEl],
-                    { y: 10, opacity: 0 },
-                    { y: 0, opacity: 1, duration: 0.55, stagger: 0.05, ease: 'power2.out', overwrite: true });
+                    ? d.dept + ' specialist at MediCare Hospital.' + (d.days ? ' Consulting on ' + d.days + '.' : '')
+                    : 'Medical specialist at MediCare Hospital.';
             }
         }
 
@@ -203,34 +402,25 @@
                 fig.classList.toggle('is-off', hidden);
                 fig.style.zIndex = String(20 - abs);
                 fig.setAttribute('aria-pressed', abs === 0 ? 'true' : 'false');
-
-                if (window.gsap && !reduceMotion) {
-                    if (first) {
-                        gsap.set(fig, { xPercent: -50, x: x, y: y, scale: scale });
-                    } else {
-                        gsap.to(fig, {
-                            x: x,
-                            y: y,
-                            scale: scale,
-                            duration: 0.85,
-                            ease: 'power3.out',
-                            overwrite: 'auto'
-                        });
-                    }
-                } else {
-                    fig.style.transform = 'translateX(-50%) translateX(' + x + 'px) translateY(' + y + 'px) scale(' + scale + ')';
-                }
+                fig.style.transform = 'translateX(-50%) translateX(' + x + 'px) translateY(' + y + 'px) scale(' + scale + ')';
             });
 
             if (counter) counter.textContent = pad(current + 1) + ' / ' + pad(total);
-            first = false;
+
+            if (first) {
+                first = false;
+                /* Enable transform transitions after the first placement. */
+                requestAnimationFrame(function () {
+                    figures.forEach(function (fig) { fig.classList.add('is-ready'); });
+                });
+            }
         }
 
-        /* Auto advance: one smooth step every 3 seconds, paused when the
-           section is off screen, the tab is hidden or the user is hovering. */
-        var AUTO_MS = 3000;
+        /* Auto advance every 4 seconds, paused off screen, on hover or hidden tab. */
+        var AUTO_MS = 4000;
         var autoTimer = null;
         var autoPaused = false;
+        var inView = false;
 
         function scheduleAuto() {
             clearTimeout(autoTimer);
@@ -258,11 +448,10 @@
         if (prev) prev.addEventListener('click', function () { select(current - 1); });
         if (next) next.addEventListener('click', function () { select(current + 1); });
 
-        var inView = false;
         if ('IntersectionObserver' in window) {
             new IntersectionObserver(function (entries) {
                 inView = !!entries[0].isIntersecting;
-            }, { threshold: 0.3 }).observe(stage);
+            }, { threshold: 0.25 }).observe(stage);
         } else {
             inView = true;
         }
@@ -386,10 +575,9 @@
 
     /* ---------------- Patient login ---------------- */
     var loginStream = null;
-    var loginType = 'patient';
 
     window.openLogin = function (type) {
-        loginType = type || 'patient';
+        var loginType = type || 'patient';
         var overlay = document.getElementById('loginOverlay');
         if (!overlay) return;
         overlay.classList.add('active');
@@ -400,13 +588,13 @@
         var doctorTab = document.getElementById('doctorTab');
 
         if (loginType === 'doctor') {
-            if (title) title.innerHTML = '<i class="fas fa-user-md"></i> Staff Login';
+            if (title) title.textContent = 'Staff Login';
             if (faceTab) faceTab.style.display = 'none';
             if (manualTab) manualTab.style.display = 'none';
             if (doctorTab) doctorTab.style.display = 'inline-flex';
             window.showLoginTab('doctor');
         } else {
-            if (title) title.innerHTML = '<i class="fas fa-right-to-bracket"></i> Patient Login';
+            if (title) title.textContent = 'Patient Login';
             if (faceTab) faceTab.style.display = 'inline-flex';
             if (manualTab) manualTab.style.display = 'inline-flex';
             if (doctorTab) doctorTab.style.display = 'none';
@@ -415,6 +603,10 @@
         }
 
         if (document.body) document.body.style.overflow = 'hidden';
+        if (title && title.parentNode) {
+            title.insertAdjacentHTML('afterbegin', '<i data-lucide="log-in" aria-hidden="true"></i> ');
+            paintIcons();
+        }
     };
 
     window.closeLogin = function () {
@@ -455,7 +647,7 @@
         var status = document.getElementById('loginStatus');
         if (!video) return;
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            if (status) status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Camera not supported on this browser';
+            if (status) status.textContent = 'Camera not supported on this browser';
             return;
         }
         stopLoginCamera();
@@ -465,7 +657,7 @@
                 video.srcObject = stream;
             })
             .catch(function () {
-                if (status) status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Camera access denied. Use ID or email.';
+                if (status) status.textContent = 'Camera access denied. Use ID or email.';
             });
     }
 
@@ -500,7 +692,7 @@
         canvas.height = video.videoHeight;
         canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
         var imageData = canvas.toDataURL('image/jpeg', 0.9);
-        if (status) status.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Recognizing face...';
+        if (status) status.textContent = 'Recognizing face...';
 
         fetch('/face-login', {
             method: 'POST',
@@ -513,12 +705,12 @@
                     window.showToast('success', 'Login successful. Redirecting...');
                     setTimeout(goAfterLogin, 1200);
                 } else {
-                    if (status) status.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + (result.message || 'Face not recognized');
+                    if (status) status.textContent = result.message || 'Face not recognized';
                     window.showToast('error', result.message || 'Face not recognized');
                 }
             })
             .catch(function () {
-                if (status) status.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Connection error';
+                if (status) status.textContent = 'Connection error';
                 window.showToast('error', 'Connection error');
             });
     };
@@ -563,19 +755,36 @@
 
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
+        closeAllDropdowns(null, false);
+        if (mobileMenu && mobileMenu.classList.contains('is-open')) {
+            closeMobileMenu(true);
+            return;
+        }
         window.closeLogin();
         window.closeBookOptionsModal();
     });
 
-    /* ---------------- Video fallback ---------------- */
+    /* ---------------- Hero video ---------------- */
     var heroVideo = document.getElementById('nhHeroVideo');
     if (heroVideo) {
-        var playAttempt = heroVideo.play();
-        if (playAttempt && typeof playAttempt.catch === 'function') {
-            playAttempt.catch(function () { /* poster image stays visible */ });
-        }
-        heroVideo.addEventListener('error', function () {
+        if (reduceMotion) {
+            /* Keep the poster image; do not autoplay. */
+            heroVideo.removeAttribute('autoplay');
             heroVideo.style.display = 'none';
-        });
+        } else {
+            var playAttempt = heroVideo.play();
+            if (playAttempt && typeof playAttempt.catch === 'function') {
+                playAttempt.catch(function () { /* poster image stays visible */ });
+            }
+            heroVideo.addEventListener('error', function () {
+                heroVideo.style.display = 'none';
+            });
+            var lastSource = heroVideo.querySelector('source:last-of-type');
+            if (lastSource) {
+                lastSource.addEventListener('error', function () {
+                    heroVideo.style.display = 'none';
+                });
+            }
+        }
     }
 })();

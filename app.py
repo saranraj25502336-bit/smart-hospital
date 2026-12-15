@@ -6,6 +6,7 @@
 import os
 import json
 import base64
+import mimetypes
 import threading
 import logging
 from datetime import datetime
@@ -195,6 +196,10 @@ logger.info(
 )
 logger.info('Email config: enabled=%s', Config.EMAIL_ENABLED)
 logger.info('Chatbot config: groq key %s', 'set' if Config.GROQ_API_KEY else 'missing')
+
+# Serve WebP doctor cut-outs with the correct MIME type on Windows hosts.
+if not mimetypes.guess_type('doctor.webp')[0] == 'image/webp':
+    mimetypes.add_type('image/webp', '.webp')
 
 # ============================================================================
 # ROUTES – HOME

@@ -6,8 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
 <meta name="theme-color" content="#1b6ec2">
-<meta name="description" content="Register as a MediCare AI patient to book appointments, enrol face recognition login and get a digital health record.">
-    <title>Patient Registration | MediCare AI</title>
+<meta name="description" content="Register as a MediCare Hospital patient to book appointments, enrol face recognition login and get a digital health record.">
+    <title>Patient Registration | MediCare Hospital</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600&display=swap">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/healthcare.css') }}">
@@ -20,7 +23,7 @@
     <nav class="navbar">
         <a href="/" class="navbar-brand">
             <div class="brand-icon"><i class="fas fa-hospital"></i></div>
-            <span>MediCare AI</span>
+            <span>MediCare Hospital</span>
         </a>
         <ul class="navbar-nav">
             <li><a href="/"><i class="fas fa-home"></i> Home</a></li>
@@ -37,7 +40,7 @@
                     <i class="fas fa-user-plus"></i>
                 </div>
                 <h2>New Patient Registration</h2>
-                <p>Register your details and enroll your face for AI-powered access</p>
+                <p>Register your details and enroll your face for faster check-in</p>
             </div>
 
             <form id="registerForm" method="POST" action="/register" style="padding: 0 30px 30px;">

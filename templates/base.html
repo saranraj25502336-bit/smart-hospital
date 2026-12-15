@@ -6,8 +6,11 @@
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
     <meta name="theme-color" content="#1b6ec2">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <title>{% block title %}Smart Hospital Management{% endblock %} | MediCare AI Hospital</title>
-    <meta name="description" content="{% block meta_description %}MediCare AI connects patients, doctors, reception and pharmacy on one hospital record, with face check-in, QR passes, smart queues and an AI assistant.{% endblock %}">
+    <title>{% block title %}Multispecialty Hospital{% endblock %} | MediCare Hospital</title>
+    <meta name="description" content="{% block meta_description %}MediCare Hospital connects patients, doctors, reception and pharmacy on one hospital record, with face check-in, QR passes, smart queues and an AI assistant.{% endblock %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600&display=swap">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
@@ -21,7 +24,7 @@
 <nav class="navbar portal-navbar">
     <a href="{% if role == 'admin' %}/admin/analytics{% elif role == 'pharmacist' %}/pharmacy{% elif role == 'patient' %}/dashboard{% elif session.get('doctor_id') %}/doctor{% else %}/reception{% endif %}" class="navbar-brand">
         <div class="brand-icon"><i class="fas fa-hospital"></i></div>
-        <span>MediCare AI</span>
+        <span>MediCare Hospital</span>
         <span class="nav-role-tag">{{ role|capitalize }} Portal</span>
     </a>
     <button type="button" class="nav-toggle" onclick="document.body.classList.toggle('nav-open')" aria-label="Toggle menu">
@@ -36,7 +39,7 @@
         <li><a href="/admin/analytics" class="{{ 'active' if path == '/admin/analytics' else '' }}"><i class="fas fa-chart-line"></i> Analytics</a></li>
         <li><a href="/admin/patients" class="{{ 'active' if path == '/admin/patients' else '' }}"><i class="fas fa-users"></i> Patients</a></li>
         <li><a href="/admin/departments" class="{{ 'active' if path == '/admin/departments' else '' }}"><i class="fas fa-building"></i> Departments</a></li>
-        <li><a href="/admin/train" class="{{ 'active' if path == '/admin/train' else '' }}"><i class="fas fa-brain"></i> AI Training</a></li>
+        <li><a href="/admin/train" class="{{ 'active' if path == '/admin/train' else '' }}"><i class="fas fa-brain"></i> Training</a></li>
         <li><a href="/pharmacy" class="{{ 'active' if path.startswith('/pharmacy') else '' }}"><i class="fas fa-prescription-bottle-medical"></i> Pharmacy</a></li>
         <li><a href="/admin/pharmacists" class="{{ 'active' if path == '/admin/pharmacists' else '' }}"><i class="fas fa-user-nurse"></i> Pharmacists</a></li>
         <li><a href="/calls" class="{{ 'active' if path == '/calls' else '' }}"><i class="fas fa-phone"></i> Call Log</a></li>
