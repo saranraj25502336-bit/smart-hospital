@@ -57,6 +57,7 @@
         catch (e) { return false; }
     })();
     var walk = { on: false, curve: null, u: 0 };
+    var gameKeys = { w: false, a: false, s: false, d: false, shift: false };
 
     /* ---------------- mini-game: clickable people and soft props ---------- */
     var raycaster = new THREE.Raycaster();
@@ -2268,7 +2269,7 @@
         if (!helpCard) {
             helpCard = document.createElement('div');
             helpCard.className = 'sim-game-help';
-            helpCard.innerHTML = '<i class="fas fa-hand-pointer"></i> Tap people to interact';
+            helpCard.innerHTML = '<i class="fas fa-keyboard"></i> W/A/S/D move &middot; tap people to interact';
             stage.appendChild(helpCard);
             setTimeout(function () {
                 if (helpCard) helpCard.classList.add('is-faded');
@@ -2710,6 +2711,36 @@
         window.addEventListener('resize', resize);
     }
 
+    /* Game-style keyboard movement: W forward, S back, A/D strafe.
+       The camera and its orbit target move together, so the view keeps its
+       angle while you walk through the hospital. */
+    function updateGameMovement(dt) {
+        var f = (gameKeys.w ? 1 : 0) - (gameKeys.s ? 1 : 0);
+        var r = (gameKeys.d ? 1 : 0) - (gameKeys.a ? 1 : 0);
+        if ((!f && !r) || !camera || !controls || walk.on) return;
+
+        if (cameraAnim) cameraAnim = null;
+
+        var forward = new THREE.Vector3();
+        camera.getWorldDirection(forward);
+        forward.y = 0;
+        if (forward.lengthSq() < 0.000001) return;
+        forward.normalize();
+        var right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+        var move = new THREE.Vector3();
+        move.addScaledVector(forward, f).addScaledVector(right, r);
+        if (move.lengthSq() > 0) move.normalize();
+
+        var step = 9 * speed * dt * (gameKeys.shift ? 1.8 : 1);
+        camera.position.addScaledVector(move, step);
+        camera.position.x = Math.max(-160, Math.min(160, camera.position.x));
+        camera.position.z = Math.max(-160, Math.min(160, camera.position.z));
+        controls.target.addScaledVector(move, step);
+        controls.target.x = Math.max(-160, Math.min(160, controls.target.x));
+        controls.target.z = Math.max(-160, Math.min(160, controls.target.z));
+    }
+
     function tick() {
         requestAnimationFrame(tick);
         var dt = Math.min(clock.getDelta(), 0.05);
@@ -2731,6 +2762,8 @@
             controls.target.set(ahead.x, 1.55, ahead.z);
             if (walk.u >= 1) stopWalk();
         }
+
+        updateGameMovement(dt);
 
         if (running) {
             for (var i = characters.length - 1; i >= 0; i--) {
@@ -2791,11 +2824,34 @@
             if (e.key === 'Escape' && walk.on) stopWalk();
             var tag = (e.target && e.target.tagName) || '';
             if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
+
+            var key = String(e.key || '').toLowerCase();
+            if (key === 'shift') {
+                gameKeys.shift = true;
+                return;
+            }
+            if (gameKeys.hasOwnProperty(key)) {
+                e.preventDefault();
+                if (walk.on) stopWalk();
+                gameKeys[key] = true;
+                return;
+            }
+
             var keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
             if (keys[e.key]) {
                 e.preventDefault();
                 moveView(keys[e.key]);
             }
+        });
+
+        document.addEventListener('keyup', function (e) {
+            var key = String(e.key || '').toLowerCase();
+            if (key === 'shift') gameKeys.shift = false;
+            if (gameKeys.hasOwnProperty(key)) gameKeys[key] = false;
+        });
+
+        window.addEventListener('blur', function () {
+            Object.keys(gameKeys).forEach(function (k) { gameKeys[k] = false; });
         });
 
         document.getElementById('btnFocus').addEventListener('click', function () {
