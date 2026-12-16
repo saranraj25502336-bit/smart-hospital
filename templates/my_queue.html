@@ -242,6 +242,7 @@
     Patients walk in from reception, take a seat in the waiting lounge and are called through to their department.
     Doctors and nurses move through the hospital too.{% if journey.token %}
     Your own token <b>{{ journey.token.token_code }}</b> is marked with a gold ring.{% endif %}
+    <b>Tap a person to interact:</b> wave, cheer or tease them. Tap the coloured props for bonus kindness points.
   </p>
   <div class="sim-embed sim-embed-lg">
     {% set in_room = journey.token and journey.token.status in ['called', 'consulting'] %}

@@ -51,13 +51,25 @@
         try { return new URLSearchParams(window.location.search).get('view'); }
         catch (e) { return null; }
     })();
+    var embeddedMode = /[?&]embed=1(?:&|$)/.test(window.location.search);
     var overviewOnly = (function () {
         try { return new URLSearchParams(window.location.search).get('overview') === '1'; }
         catch (e) { return false; }
     })();
     var walk = { on: false, curve: null, u: 0 };
-    var moveKeys = {};
-    var MOVE_SPEED = 10;
+
+    /* ---------------- mini-game: clickable people and soft props ---------- */
+    var raycaster = new THREE.Raycaster();
+    var pointerNdc = new THREE.Vector2();
+    var pointerDown = null;
+    var hoveredCharacter = null;
+    var selectedCharacter = null;
+    var score = 0;
+    var combo = 0;
+    var lastReactionAt = 0;
+    var softProps = [];
+    var hoverLabel = null;
+    var helpCard = null;
 
     var FACILITY_NAMES = {
         pharmacy: 'Pharmacy', lab: 'Pathology Lab', billing: 'Billing', imaging: 'Imaging'
@@ -1474,7 +1486,12 @@
 
         return {
             group: group, hips: hips, spine: spine, headPivot: headPivot,
-            torso: torso, legL: legL, legR: legR, armL: armL, armR: armR, role: role
+            torso: torso, legL: legL, legR: legR, armL: armL, armR: armR, role: role,
+            // Keep a flat list of pickable meshes for raycasting. Tiny face
+            // details are excluded so a click lands on the body reliably.
+            pickTargets: [pelvis, torso, shoulders, head, jaw, waist,
+                          legL.hip.children[0], legR.hip.children[0],
+                          armL.shoulder.children[0], armR.shoulder.children[0]].filter(Boolean)
         };
     }
 
@@ -1601,6 +1618,38 @@
         }
     }
 
+    /* A friendly reaction that overrides the idle pose for a short time. */
+    function poseReact(rig, t, kind) {
+        if (kind === 'wave') {
+            rig.armR.shoulder.rotation.x = -1.25 + Math.sin(t * 9) * 0.16;
+            rig.armR.shoulder.rotation.z = -0.20;
+            rig.armR.elbow.rotation.x = -0.55 + Math.sin(t * 9) * 0.18;
+            rig.headPivot.rotation.y = 0.16 + Math.sin(t * 3) * 0.08;
+            rig.headPivot.rotation.x = -0.04;
+            rig.spine.rotation.z = 0.03;
+        } else if (kind === 'happy') {
+            var hop = Math.abs(Math.sin(t * 7)) * 0.09;
+            rig.hips.position.y = 0.94 + hop;
+            rig.spine.rotation.x = -0.06;
+            rig.armL.shoulder.rotation.x = -1.15;
+            rig.armR.shoulder.rotation.x = -1.15;
+            rig.armL.shoulder.rotation.z = 0.28;
+            rig.armR.shoulder.rotation.z = -0.28;
+            rig.armL.elbow.rotation.x = -0.35;
+            rig.armR.elbow.rotation.x = -0.35;
+            rig.headPivot.rotation.x = -0.08;
+            rig.headPivot.rotation.y = Math.sin(t * 5) * 0.18;
+        } else if (kind === 'shy') {
+            rig.headPivot.rotation.x = 0.22;
+            rig.headPivot.rotation.y = -0.15 + Math.sin(t * 2) * 0.05;
+            rig.armL.shoulder.rotation.x = -0.35;
+            rig.armR.shoulder.rotation.x = -0.35;
+            rig.armL.elbow.rotation.x = -1.25;
+            rig.armR.elbow.rotation.x = -1.25;
+            rig.spine.rotation.x = 0.08;
+        }
+    }
+
     /* ---------------- waiting lounge ---------------- */
 
     function buildWaitingLounge() {
@@ -1623,6 +1672,19 @@
         });
         add(box(0.42, 1.15, 0.42, 0xe8eef6), -4.5, 0.58, 30.4);
         add(box(0.34, 0.3, 0.3, 0x7dd3fc, { cast: false }), -4.5, 1.18, 30.4);
+
+        // Bouncy props for the mini-game: tapping one makes it wobble.
+        softProps = [];
+        [[-3.55, 29.35, 0xe0b625], [3.55, 29.35, 0x38bdf8], [4.5, 30.4, 0x34d399]].forEach(function (p) {
+            var mesh = box(0.34, 0.34, 0.34, p[2], { cast: false });
+            mesh.position.set(p[0], 0.60, p[1]);
+            mesh.userData.softProp = true;
+            mesh.userData.baseY = 0.60;
+            mesh.userData.phase = Math.random() * Math.PI * 2;
+            mesh.userData.bounce = 0;
+            softProps.push(mesh);
+            scene.add(mesh);
+        });
     }
 
     function claimSeat(tokenId) {
@@ -1677,6 +1739,38 @@
         return curveThrough(points);
     }
 
+    function spawnAmbientVisitors() {
+        if (!embeddedMode || !stateData) return;
+        if (characters.some(function (c) { return !c.demo && !c.fading; })) return;
+        var visitors = [[-2.5, 27.1], [2.5, 27.1], [0, 28.2]];
+        visitors.forEach(function (pos, i) {
+            var rig = makeHuman({ role: 'visitor', seed: 900 + i });
+            rig.group.position.set(pos[0], 0, pos[1]);
+            rig.group.rotation.y = Math.PI;
+            scene.add(rig.group);
+            var tag = signSprite('DEMO ' + (i + 1), 'Visitor', 1.2);
+            tag.position.set(0, 2.08, 0);
+            rig.group.add(tag);
+            characters.push({
+                tokenId: 'demo-' + i,
+                code: 'DEMO-' + (i + 1),
+                departmentId: null,
+                status: 'visitor',
+                rig: rig, tag: tag,
+                curve: null, length: 1, progress: 0, onArrive: null,
+                mode: 'standing',
+                idleT: Math.random() * 10,
+                behaviour: pickBehaviour(true),
+                behaviourTimer: 3 + Math.random() * 6,
+                reaction: null, reactionTime: 0,
+                seat: null, fading: false,
+                phase: Math.random() * Math.PI * 2,
+                isYou: false,
+                demo: true
+            });
+        });
+    }
+
     function pickBehaviour(standing) {
         var list = standing
             ? ['look', 'phone', 'talk', 'look']
@@ -1713,6 +1807,8 @@
             idleT: Math.random() * 10,
             behaviour: pickBehaviour(false),
             behaviourTimer: 4 + Math.random() * 7,
+            reaction: null,
+            reactionTime: 0,
             seat: null,
             fading: false,
             phase: Math.random() * Math.PI * 2,
@@ -1857,7 +1953,14 @@
             ch.behaviour = pickBehaviour(ch.mode !== 'seated');
         }
 
-        if (ch.mode === 'seated') {
+        if (ch.reaction) {
+            ch.reactionTime += dt;
+            poseReact(rig, ch.reactionTime, ch.reaction);
+            if (ch.reactionTime > 1.35) {
+                ch.reaction = null;
+                ch.reactionTime = 0;
+            }
+        } else if (ch.mode === 'seated') {
             poseSit(rig, ch.idleT, ch.behaviour);
         } else {
             poseStand(rig, ch.idleT, ch.behaviour);
@@ -1980,41 +2083,6 @@
         }
     }
 
-    function applyKeyboardMove(dt) {
-        if (!camera || !controls) return;
-        var forwardInput = (moveKeys['KeyW'] ? 1 : 0) - (moveKeys['KeyS'] ? 1 : 0);
-        var strafeInput = (moveKeys['KeyD'] ? 1 : 0) - (moveKeys['KeyA'] ? 1 : 0);
-        if (!forwardInput && !strafeInput) return;
-
-        if (walk.on) stopWalk();
-        if (cameraAnim) cameraAnim = null;
-        orbitTo = null;
-
-        var forward = new THREE.Vector3();
-        camera.getWorldDirection(forward);
-        forward.y = 0;
-        if (forward.lengthSq() < 0.0001) forward.set(0, 0, -1);
-        forward.normalize();
-
-        var right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
-        var move = new THREE.Vector3();
-        move.addScaledVector(forward, forwardInput);
-        move.addScaledVector(right, strafeInput);
-        if (move.lengthSq() < 0.0001) return;
-        move.normalize().multiplyScalar(MOVE_SPEED * dt);
-
-        camera.position.add(move);
-        controls.target.add(move);
-
-        // Keep the camera within a reasonable area around the hospital.
-        var limit = 140;
-        camera.position.x = Math.max(-limit, Math.min(limit, camera.position.x));
-        camera.position.z = Math.max(-limit, Math.min(limit, camera.position.z));
-        controls.target.x = Math.max(-limit, Math.min(limit, controls.target.x));
-        controls.target.z = Math.max(-limit, Math.min(limit, controls.target.z));
-        camera.position.y = Math.max(1.2, Math.min(140, camera.position.y));
-    }
-
     function bindNavPad() {
         var pad = app.querySelector('.sim-nav-pad');
         if (!pad) return;
@@ -2050,6 +2118,256 @@
     /* ------------------------------------------------------------------ */
     /* UI                                                                  */
     /* ------------------------------------------------------------------ */
+
+    /* ---------------- mini-game UI and picking ---------------- */
+
+    function updateScoreHud() {
+        var scoreEl = document.getElementById('simScore');
+        if (scoreEl) scoreEl.textContent = String(score);
+        var comboEl = document.getElementById('simCombo');
+        if (comboEl) {
+            comboEl.textContent = combo > 1 ? 'x' + combo : '';
+            comboEl.style.display = combo > 1 ? '' : 'none';
+        }
+    }
+
+    function characterLabel(ch) {
+        if (!ch) return '';
+        return ch.code + (ch.isYou ? ' (You)' : ch.demo ? ' (Demo visitor)' : '') + ' · ' +
+               (ch.status || 'waiting').replace(/^./, function (c) { return c.toUpperCase(); });
+    }
+
+    function setHoveredCharacter(ch) {
+        if (hoveredCharacter === ch) return;
+        hoveredCharacter = ch;
+        var stage = document.getElementById('simStage');
+        if (!stage || !hoverLabel) return;
+        if (!ch) {
+            hoverLabel.classList.remove('is-visible');
+            stage.style.cursor = '';
+            return;
+        }
+        hoverLabel.textContent = characterLabel(ch);
+        hoverLabel.classList.add('is-visible');
+        stage.style.cursor = 'pointer';
+    }
+
+    function selectCharacter(ch) {
+        selectedCharacter = ch;
+        var panel = document.getElementById('simCharCard');
+        if (!panel) return;
+        if (!ch) {
+            panel.classList.remove('is-visible');
+            return;
+        }
+        document.getElementById('simCharName').textContent = characterLabel(ch);
+        document.getElementById('simCharHint').textContent = ch.demo
+            ? 'Demo visitor — tap to wave, cheer or make them shy.'
+            : ch.isYou ? 'Tap again to wave back at yourself.'
+                       : 'Tap again to wave, cheer or make them shy.';
+        panel.classList.add('is-visible');
+    }
+
+    function reactTo(ch, kind) {
+        if (!ch || ch.fading) return;
+        ch.reaction = kind;
+        ch.reactionTime = 0;
+        ch.behaviourTimer = 2.5 + Math.random() * 3;
+        var now = Date.now();
+        combo = (now - lastReactionAt < 2600) ? Math.min(9, combo + 1) : 1;
+        lastReactionAt = now;
+        score += combo * 10;
+        updateScoreHud();
+        toast(ch.code + (kind === 'wave' ? ' waved back!' :
+                         kind === 'happy' ? ' is smiling!' : ' got shy.'), 'arrived');
+        var hud = document.getElementById('simGameHud');
+        if (hud) {
+            hud.classList.remove('is-bump');
+            void hud.offsetWidth;
+            hud.classList.add('is-bump');
+        }
+    }
+
+    function pickAt(clientX, clientY) {
+        if (!camera || !renderer || !host || !renderer.domElement) return null;
+        var rect = renderer.domElement.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNdc, camera);
+
+        var targets = [];
+        characters.forEach(function (ch) {
+            if (ch.fading || !ch.rig) return;
+            (ch.rig.pickTargets || []).forEach(function (mesh) {
+                mesh.userData.character = ch;
+                targets.push(mesh);
+            });
+        });
+        softProps.forEach(function (mesh) { targets.push(mesh); });
+        if (!targets.length) return null;
+
+        var hits = raycaster.intersectObjects(targets, false);
+        return hits.length ? hits[0].object : null;
+    }
+
+    function onPointerDown(e) {
+        pointerDown = { x: e.clientX, y: e.clientY, t: Date.now() };
+    }
+
+    function onPointerUp(e) {
+        if (!pointerDown) return;
+        var moved = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y);
+        var held = Date.now() - pointerDown.t;
+        pointerDown = null;
+        if (moved > 8 || held > 650) return; // a camera drag, not a tap
+
+        var hit = pickAt(e.clientX, e.clientY);
+        if (!hit) {
+            selectCharacter(null);
+            return;
+        }
+        if (hit.userData.softProp) {
+            hit.userData.bounce = 1;
+            score += 5;
+            updateScoreHud();
+            toast('Nice tap! +5', 'arrived');
+            return;
+        }
+        var ch = hit.userData.character;
+        if (!ch) return;
+        selectCharacter(ch);
+        if (selectedCharacter === ch && ch.lastTapAt && Date.now() - ch.lastTapAt < 2600) {
+            var kinds = ['wave', 'happy', 'shy'];
+            var next = kinds[(Math.random() * kinds.length) | 0];
+            if (ch.reaction === next) next = kinds[(kinds.indexOf(next) + 1) % kinds.length];
+            reactTo(ch, next);
+        } else if (Math.random() < 0.55) {
+            reactTo(ch, 'wave');
+        } else {
+            reactTo(ch, Math.random() < 0.6 ? 'happy' : 'shy');
+        }
+        ch.lastTapAt = Date.now();
+    }
+
+    function onPointerMove(e) {
+        if (pointerDown) return;
+        var hit = pickAt(e.clientX, e.clientY);
+        setHoveredCharacter(hit ? hit.userData.character || null : null);
+    }
+
+    function buildMiniGameUi() {
+        var stage = document.getElementById('simStage');
+        if (!stage || !renderer || !renderer.domElement) return;
+
+        if (!hoverLabel) {
+            hoverLabel = document.createElement('div');
+            hoverLabel.className = 'sim-hover-label';
+            stage.appendChild(hoverLabel);
+        }
+        if (!helpCard) {
+            helpCard = document.createElement('div');
+            helpCard.className = 'sim-game-help';
+            helpCard.innerHTML = '<i class="fas fa-hand-pointer"></i> Tap people to interact';
+            stage.appendChild(helpCard);
+            setTimeout(function () {
+                if (helpCard) helpCard.classList.add('is-faded');
+            }, 9000);
+        }
+
+        var hud = document.createElement('div');
+        hud.id = 'simGameHud';
+        hud.className = 'sim-game-hud';
+        hud.innerHTML =
+            '<span class="sim-hud-label">Kindness</span>' +
+            '<span class="sim-hud-score" id="simScore">0</span>' +
+            '<span class="sim-hud-combo" id="simCombo"></span>';
+        stage.appendChild(hud);
+
+        var card = document.createElement('div');
+        card.id = 'simCharCard';
+        card.className = 'sim-char-card';
+        card.innerHTML =
+            '<button type="button" class="sim-char-close" aria-label="Close">&times;</button>' +
+            '<b id="simCharName">Patient</b>' +
+            '<span id="simCharHint">Tap again to interact.</span>';
+        stage.appendChild(card);
+        card.querySelector('.sim-char-close').addEventListener('click', function () {
+            selectCharacter(null);
+        });
+
+        var actions = document.createElement('div');
+        actions.id = 'simGameActions';
+        actions.className = 'sim-game-actions';
+        actions.innerHTML =
+            '<button type="button" data-react="wave"><i class="fas fa-hand"></i> Wave</button>' +
+            '<button type="button" data-react="happy"><i class="fas fa-face-smile"></i> Cheer</button>' +
+            '<button type="button" data-react="shy"><i class="fas fa-face-flushed"></i> Tease</button>';
+        stage.appendChild(actions);
+        actions.addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-react]');
+            if (!btn) return;
+            var ch = selectedCharacter || hoveredCharacter ||
+                     characters.filter(function (c) { return !c.fading; })[0];
+            if (!ch) { toast('Tap a person in the hospital first.'); return; }
+            selectCharacter(ch);
+            reactTo(ch, btn.getAttribute('data-react'));
+        });
+
+        renderer.domElement.addEventListener('pointerdown', onPointerDown);
+        renderer.domElement.addEventListener('pointerup', onPointerUp);
+        renderer.domElement.addEventListener('pointermove', onPointerMove);
+        renderer.domElement.addEventListener('pointerleave', function () {
+            setHoveredCharacter(null);
+            pointerDown = null;
+        });
+
+        if (embeddedMode) {
+            // In the small queue view the left/right panels are hidden, so put
+            // the common controls directly over the scene.
+            var mini = document.createElement('div');
+            mini.className = 'sim-mini-controls';
+            mini.innerHTML =
+                '<button type="button" id="miniPause"><i class="fas fa-pause"></i></button>' +
+                '<button type="button" id="miniView"><i class="fas fa-cube"></i></button>' +
+                '<button type="button" id="miniWave"><i class="fas fa-hand"></i></button>';
+            stage.appendChild(mini);
+            mini.querySelector('#miniPause').addEventListener('click', function () {
+                var pauseBtn = document.getElementById('btnPause');
+                if (pauseBtn) pauseBtn.click();
+                this.innerHTML = '<i class="fas ' +
+                    (running ? 'fa-pause' : 'fa-play') + '"></i>';
+            });
+            mini.querySelector('#miniView').addEventListener('click', function () {
+                if (requestedView === 'lobby') {
+                    setRoofVisible(false);
+                    setCamera(isoPosition(), new THREE.Vector3(0, 0, 0), true);
+                } else {
+                    setRoofVisible(false);
+                    setCamera(new THREE.Vector3(0, 15, 34),
+                              new THREE.Vector3(0, 0.6, 26.2), true);
+                }
+            });
+            mini.querySelector('#miniWave').addEventListener('click', function () {
+                var ch = selectedCharacter || characters.filter(function (c) {
+                    return c.isYou || (!c.fading && c.mode !== 'consulting');
+                })[0];
+                if (ch) { selectCharacter(ch); reactTo(ch, 'wave'); }
+            });
+        }
+    }
+
+    function updateSoftProps(dt) {
+        softProps.forEach(function (mesh) {
+            mesh.userData.phase += dt * 1.8;
+            mesh.userData.bounce = Math.max(0, mesh.userData.bounce - dt * 1.5);
+            var bounce = mesh.userData.bounce;
+            mesh.position.y = mesh.userData.baseY +
+                Math.sin(mesh.userData.phase) * 0.035 + Math.abs(Math.sin(bounce * Math.PI * 3)) * 0.22;
+            mesh.rotation.y += dt * 0.7;
+            mesh.rotation.z = Math.sin(mesh.userData.phase * 0.7) * 0.05;
+        });
+    }
 
     function toast(text, kind) {
         var el = document.createElement('div');
@@ -2267,6 +2585,7 @@
 
         // Completed or missing tokens fade out and free their seat.
         characters.forEach(function (ch) {
+            if (ch.demo) return; // Ambient visitors are not queue tokens.
             var still = active.filter(function (p) { return p.token_id === ch.tokenId; })[0];
             if (!still && !ch.fading) {
                 ch.fading = true;
@@ -2314,6 +2633,7 @@
                 renderDepartmentPanel();
                 updateStats();
                 syncPatients();
+                if (first) spawnAmbientVisitors();
             })
             .catch(function () {
                 connectionOk = false;
@@ -2402,8 +2722,6 @@
             if (cameraAnim.t >= 1) cameraAnim = null;
         }
 
-        applyKeyboardMove(dt);
-
         if (walk.on && walk.curve) {
             var length = walk.curve.getLength() || 1;
             walk.u = Math.min(1, walk.u + (dt * 1.35 * speed) / length);
@@ -2424,6 +2742,7 @@
                 }
             }
             updateStaff(dt);
+            updateSoftProps(dt);
         }
 
         updateOrbit(dt);
@@ -2472,27 +2791,12 @@
             if (e.key === 'Escape' && walk.on) stopWalk();
             var tag = (e.target && e.target.tagName) || '';
             if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
-
-            var moveCodes = { KeyW: true, KeyA: true, KeyS: true, KeyD: true };
-            if (moveCodes[e.code]) {
-                e.preventDefault();
-                moveKeys[e.code] = true;
-                return;
-            }
-
             var keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
             if (keys[e.key]) {
                 e.preventDefault();
                 moveView(keys[e.key]);
             }
         });
-
-        document.addEventListener('keyup', function (e) {
-            var moveCodes = { KeyW: true, KeyA: true, KeyS: true, KeyD: true };
-            if (moveCodes[e.code]) moveKeys[e.code] = false;
-        });
-
-        window.addEventListener('blur', function () { moveKeys = {}; });
 
         document.getElementById('btnFocus').addEventListener('click', function () {
             focusDepartment(selectedDept);
@@ -2541,6 +2845,7 @@
     initScene();
     bindUI();
     bindNavPad();
+    buildMiniGameUi();
     tick();
     loadState();
     pollTimer = setInterval(loadState, 4000);
