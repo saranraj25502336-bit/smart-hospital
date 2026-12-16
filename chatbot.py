@@ -333,6 +333,115 @@ HOSPITAL INFO (MediCare AI Hospital):
             print(f"[WARN] STT error: {e}")
         return None
 
+    # ------------------------------------------------------------------
+    # Voice booking: accurate multilingual speech-to-text
+    # ------------------------------------------------------------------
+    BOOKING_STT_MODEL = getattr(Config, 'VOICE_STT_MODEL', 'whisper-large-v3') or 'whisper-large-v3'
+
+    def transcribe_for_booking(self, audio_bytes, mime_type='audio/webm', language=None, prompt=None):
+        """Transcribe one voice-booking recording with Groq Whisper.
+
+        Returns a dict. ok=False never raises; the caller shows a clear
+        error or asks the receptionist to repeat.
+        {
+          'ok': bool, 'error': code or None, 'transcript': str,
+          'language': code or None, 'duration': float or None,
+          'avg_logprob': float or None, 'no_speech_prob': float or None,
+          'model': model name
+        }
+        """
+        result = {
+            'ok': False, 'error': None, 'transcript': '', 'language': None,
+            'duration': None, 'avg_logprob': None, 'no_speech_prob': None,
+            'model': self.BOOKING_STT_MODEL,
+        }
+        if not self.groq_api_key:
+            result['error'] = 'not_configured'
+            return result
+        if not audio_bytes:
+            result['error'] = 'empty'
+            return result
+
+        mime = (mime_type or 'audio/webm').split(';')[0].strip().lower()
+        ext_map = {
+            'audio/webm': 'webm', 'video/webm': 'webm', 'audio/ogg': 'ogg',
+            'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav',
+            'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/x-m4a': 'm4a',
+            'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/aac': 'aac',
+            'audio/amr': 'amr', 'audio/flac': 'flac', 'audio/x-flac': 'flac',
+        }
+        ext = ext_map.get(mime, 'webm')
+        data = {
+            'model': self.BOOKING_STT_MODEL,
+            'response_format': 'verbose_json',
+            'temperature': '0',
+        }
+        _, lang_code = resolve_language(language)
+        if lang_code in ('ta', 'en'):
+            data['language'] = lang_code
+        if prompt:
+            data['prompt'] = str(prompt)[:220]
+
+        try:
+            response = requests.post(
+                'https://api.groq.com/openai/v1/audio/transcriptions',
+                headers={'Authorization': f'Bearer {self.groq_api_key}'},
+                files={'file': (f'recording.{ext}', audio_bytes, mime or 'audio/webm')},
+                data=data,
+                timeout=getattr(Config, 'VOICE_STT_TIMEOUT', 45),
+            )
+        except requests.Timeout:
+            result['error'] = 'timeout'
+            return result
+        except requests.RequestException as exc:
+            print(f'[WARN] Booking STT network error: {type(exc).__name__}')
+            result['error'] = 'network'
+            return result
+
+        if response.status_code != 200:
+            print(f'[WARN] Booking STT failed: HTTP {response.status_code}')
+            if response.status_code in (401, 403):
+                result['error'] = 'not_configured'
+            elif response.status_code == 429:
+                result['error'] = 'rate_limited'
+            elif response.status_code == 413:
+                result['error'] = 'too_large'
+            elif response.status_code >= 500:
+                result['error'] = 'network'
+            else:
+                result['error'] = 'api_error'
+            return result
+
+        try:
+            payload = response.json() or {}
+        except ValueError:
+            result['error'] = 'api_error'
+            return result
+
+        text = str(payload.get('text') or '').strip()
+        result['transcript'] = text
+        result['language'] = payload.get('language')
+        try:
+            result['duration'] = float(payload.get('duration')) if payload.get('duration') is not None else None
+        except (TypeError, ValueError):
+            result['duration'] = None
+
+        segments = payload.get('segments') or []
+        if isinstance(segments, list) and segments:
+            logprobs = [float(s.get('avg_logprob')) for s in segments
+                        if isinstance(s, dict) and s.get('avg_logprob') is not None]
+            no_speech = [float(s.get('no_speech_prob')) for s in segments
+                         if isinstance(s, dict) and s.get('no_speech_prob') is not None]
+            if logprobs:
+                result['avg_logprob'] = sum(logprobs) / len(logprobs)
+            if no_speech:
+                result['no_speech_prob'] = max(no_speech)
+        if not text:
+            result['error'] = 'no_speech'
+            return result
+        result['ok'] = True
+        return result
+
     def _get_openrouter_response(self, user_message, language=None, history=None):
         """Fallback: response via OpenRouter API."""
         try:

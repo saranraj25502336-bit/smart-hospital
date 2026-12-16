@@ -1,0 +1,453 @@
+/* ============================================================
+   Voice appointment booking panel (inside the existing chatbot)
+   ============================================================ */
+.chatbot-panel {
+    position: relative;
+}
+
+.vb-launch-row {
+    padding: 8px 12px;
+    background: #ffffff;
+    border-top: 1px solid #dfeaf3;
+    flex-shrink: 0;
+}
+
+.vb-launch-btn {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid #14568f;
+    border-radius: 8px;
+    background: #14568f;
+    color: #fff;
+    font: 600 0.86rem/1.2 "Inter", Arial, sans-serif;
+    cursor: pointer;
+}
+
+.vb-launch-btn:hover { background: #0f4473; }
+.vb-launch-btn:focus-visible { outline: 2px solid #0f4473; outline-offset: 2px; }
+.vb-launch-btn svg { width: 16px; height: 16px; }
+
+.vb-launch-sub {
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, 0.2);
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+/* ---------- Overlay panel ---------- */
+.vb-panel {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    background: #f5f8fb;
+    color: #203047;
+    font-family: "Inter", Arial, sans-serif;
+}
+
+.vb-panel[hidden] { display: none; }
+
+.vb-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #14568f;
+    color: #fff;
+    padding: 10px 12px;
+    flex-shrink: 0;
+}
+
+.vb-head-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.vb-head-title svg { width: 18px; height: 18px; flex-shrink: 0; }
+.vb-head-title strong { display: block; font-size: 0.92rem; font-weight: 600; }
+.vb-head-title span { display: block; font-size: 0.7rem; opacity: 0.85; }
+
+.vb-head-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.vb-lang {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 6px;
+    font-size: 0.76rem;
+    padding: 4px 6px;
+    font-family: inherit;
+}
+
+.vb-lang option { color: #203047; background: #fff; }
+
+.vb-icon-btn {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 6px;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+}
+
+.vb-icon-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.vb-icon-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.vb-icon-btn svg { width: 15px; height: 15px; }
+
+.vb-staff-note {
+    margin: 12px;
+    padding: 12px;
+    border: 1px solid #e4c98a;
+    background: #fff8e6;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    line-height: 1.45;
+}
+
+.vb-staff-note p { margin: 0 0 8px; }
+.vb-staff-links { display: flex; gap: 14px; }
+.vb-staff-links a { color: #14568f; font-weight: 600; text-decoration: underline; }
+
+.vb-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.vb-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.vb-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #e8eef4;
+    color: #2a4661;
+    border: 1px solid #d5e0ea;
+}
+
+.vb-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #63798f;
+    flex-shrink: 0;
+}
+
+.vb-status--listening { background: #e7f2fb; color: #0f4473; border-color: #b8d6ee; }
+.vb-status--listening .vb-dot { background: #14568f; animation: vbPulse 1s infinite; }
+.vb-status--processing { background: #eef1f5; color: #324a61; }
+.vb-status--processing .vb-dot { background: #5f7b95; animation: vbPulse 1s infinite; }
+.vb-status--speaking { background: #e9f5ec; color: #1d6b3a; border-color: #bfe0c8; }
+.vb-status--speaking .vb-dot { background: #2a8a4c; animation: vbPulse 0.8s infinite; }
+.vb-status--booking { background: #fff4e5; color: #8a5600; border-color: #f0d5a8; }
+.vb-status--booking .vb-dot { background: #b97800; animation: vbPulse 0.9s infinite; }
+.vb-status--done { background: #e6f4ea; color: #17603a; border-color: #b9dfc6; }
+.vb-status--done .vb-dot { background: #1f7a42; }
+.vb-status--error { background: #fdecec; color: #9a2020; border-color: #f2c0c0; }
+.vb-status--error .vb-dot { background: #c23030; }
+
+.vb-voice-tag {
+    font-size: 0.68rem;
+    color: #5b7188;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 48%;
+}
+
+@keyframes vbPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+/* ---------- Mic stage ---------- */
+.vb-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0 2px;
+    flex-shrink: 0;
+}
+
+.vb-mic {
+    position: relative;
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    border: 0;
+    background: #14568f;
+    color: #fff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(20, 86, 143, 0.25);
+}
+
+.vb-mic svg { width: 26px; height: 26px; position: relative; z-index: 1; }
+.vb-mic:hover { background: #0f4473; }
+.vb-mic:focus-visible { outline: 2px solid #0f4473; outline-offset: 3px; }
+.vb-mic:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+.vb-mic.is-speaking { background: #2a8a4c; }
+.vb-mic.is-processing { background: #5f7b95; }
+
+.vb-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid #14568f;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.vb-mic.is-listening .vb-ring { animation: vbRing 1.4s infinite ease-out; }
+.vb-mic.is-listening .vb-ring--2 { animation-delay: 0.7s; }
+.vb-mic.is-speaking .vb-ring { border-color: #2a8a4c; animation: vbRing 1.1s infinite ease-out; }
+
+@keyframes vbRing {
+    0% { transform: scale(1); opacity: 0.55; }
+    100% { transform: scale(1.55); opacity: 0; }
+}
+
+.vb-level {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 14px;
+}
+
+.vb-level span {
+    width: 3px;
+    height: 4px;
+    border-radius: 2px;
+    background: #9db8cf;
+    transition: height 0.12s linear, background 0.2s linear;
+}
+
+.vb-level.is-active span { background: #14568f; }
+
+.vb-hint {
+    margin: 0;
+    font-size: 0.76rem;
+    color: #526b84;
+    text-align: center;
+    line-height: 1.35;
+}
+
+/* ---------- Controls ---------- */
+.vb-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.vb-ctl {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 8px;
+    border: 1px solid #cad8e4;
+    border-radius: 7px;
+    background: #fff;
+    color: #203047;
+    font: 600 0.75rem/1.2 "Inter", Arial, sans-serif;
+    cursor: pointer;
+}
+
+.vb-ctl svg { width: 14px; height: 14px; flex-shrink: 0; }
+.vb-ctl:hover { border-color: #14568f; color: #14568f; }
+.vb-ctl:focus-visible { outline: 2px solid #14568f; outline-offset: 2px; }
+.vb-ctl:disabled { opacity: 0.45; cursor: not-allowed; }
+.vb-ctl--primary { background: #14568f; border-color: #14568f; color: #fff; }
+.vb-ctl--primary:hover { background: #0f4473; color: #fff; }
+.vb-ctl.is-active { background: #e7f2fb; border-color: #14568f; color: #0f4473; }
+
+.vb-auto {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    color: #526b84;
+    flex-shrink: 0;
+}
+
+.vb-auto input { accent-color: #14568f; }
+
+.vb-error {
+    flex-shrink: 0;
+    background: #fdecec;
+    border: 1px solid #f2c0c0;
+    color: #8f1f1f;
+    border-radius: 7px;
+    padding: 6px 9px;
+    font-size: 0.76rem;
+    line-height: 1.35;
+}
+
+/* ---------- Transcript ---------- */
+.vb-log {
+    flex: 1;
+    min-height: 60px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    background: #fff;
+    border: 1px solid #dfeaf3;
+    border-radius: 8px;
+}
+
+.vb-log-empty {
+    color: #6a8198;
+    font-size: 0.78rem;
+    text-align: center;
+    margin: auto 0;
+}
+
+.vb-entry {
+    max-width: 92%;
+    padding: 6px 9px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.vb-entry small {
+    display: block;
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.7;
+    margin-bottom: 2px;
+}
+
+.vb-entry--staff { align-self: flex-end; background: #14568f; color: #fff; }
+.vb-entry--assistant { align-self: flex-start; background: #eef4f9; color: #203047; border: 1px solid #d8e5f0; }
+.vb-entry--system { align-self: center; background: #fff8e6; color: #7a5600; border: 1px solid #f0d5a8; font-size: 0.72rem; text-align: center; }
+
+/* ---------- Booking result ---------- */
+.vb-result {
+    flex-shrink: 0;
+    background: #e6f4ea;
+    border: 1px solid #b9dfc6;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 0.76rem;
+    line-height: 1.4;
+    color: #17603a;
+}
+
+.vb-result strong { display: block; font-size: 0.8rem; margin-bottom: 2px; }
+
+/* ---------- Manual text fallback ---------- */
+.vb-text-form {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.vb-text-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid #cad8e4;
+    border-radius: 7px;
+    font: 400 0.82rem/1.2 "Inter", Arial, sans-serif;
+    color: #203047;
+    background: #fff;
+}
+
+.vb-text-form input:focus { outline: 2px solid #14568f; outline-offset: 1px; border-color: #14568f; }
+
+.vb-text-form button {
+    width: 38px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 7px;
+    background: #14568f;
+    color: #fff;
+    cursor: pointer;
+}
+
+.vb-text-form button:hover { background: #0f4473; }
+.vb-text-form button:focus-visible { outline: 2px solid #0f4473; outline-offset: 2px; }
+.vb-text-form button svg { width: 16px; height: 16px; }
+
+.vb-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* ---------- Smaller chatbot panel (short screens, phones) ---------- */
+@media (max-height: 620px) {
+    .vb-stage { padding: 0; }
+    .vb-mic { width: 52px; height: 52px; }
+    .vb-mic svg { width: 22px; height: 22px; }
+    .vb-hint { display: none; }
+    .vb-auto { display: none; }
+}
+
+@media (max-width: 480px) {
+    .vb-head { padding: 8px 10px; }
+    .vb-head-title span { display: none; }
+    .vb-body { padding: 8px 10px 10px; gap: 6px; }
+    .vb-controls { gap: 5px; }
+    .vb-ctl { padding: 6px 6px; font-size: 0.72rem; }
+    .vb-stage { padding: 0; gap: 3px; }
+    .vb-mic { width: 46px; height: 46px; }
+    .vb-mic svg { width: 20px; height: 20px; }
+    .vb-hint { display: none; }
+    .vb-auto { font-size: 0.68rem; }
+    .vb-log { min-height: 42px; padding: 6px; }
+    .vb-text-form input { padding: 7px 8px; }
+    .vb-text-form button { height: 34px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vb-ring, .vb-dot { animation: none !important; }
+    .vb-level span { transition: none; }
+}
