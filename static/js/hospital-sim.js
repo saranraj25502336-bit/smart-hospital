@@ -56,6 +56,8 @@
         catch (e) { return false; }
     })();
     var walk = { on: false, curve: null, u: 0 };
+    var moveKeys = {};
+    var MOVE_SPEED = 10;
 
     var FACILITY_NAMES = {
         pharmacy: 'Pharmacy', lab: 'Pathology Lab', billing: 'Billing', imaging: 'Imaging'
@@ -1978,6 +1980,41 @@
         }
     }
 
+    function applyKeyboardMove(dt) {
+        if (!camera || !controls) return;
+        var forwardInput = (moveKeys['KeyW'] ? 1 : 0) - (moveKeys['KeyS'] ? 1 : 0);
+        var strafeInput = (moveKeys['KeyD'] ? 1 : 0) - (moveKeys['KeyA'] ? 1 : 0);
+        if (!forwardInput && !strafeInput) return;
+
+        if (walk.on) stopWalk();
+        if (cameraAnim) cameraAnim = null;
+        orbitTo = null;
+
+        var forward = new THREE.Vector3();
+        camera.getWorldDirection(forward);
+        forward.y = 0;
+        if (forward.lengthSq() < 0.0001) forward.set(0, 0, -1);
+        forward.normalize();
+
+        var right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+        var move = new THREE.Vector3();
+        move.addScaledVector(forward, forwardInput);
+        move.addScaledVector(right, strafeInput);
+        if (move.lengthSq() < 0.0001) return;
+        move.normalize().multiplyScalar(MOVE_SPEED * dt);
+
+        camera.position.add(move);
+        controls.target.add(move);
+
+        // Keep the camera within a reasonable area around the hospital.
+        var limit = 140;
+        camera.position.x = Math.max(-limit, Math.min(limit, camera.position.x));
+        camera.position.z = Math.max(-limit, Math.min(limit, camera.position.z));
+        controls.target.x = Math.max(-limit, Math.min(limit, controls.target.x));
+        controls.target.z = Math.max(-limit, Math.min(limit, controls.target.z));
+        camera.position.y = Math.max(1.2, Math.min(140, camera.position.y));
+    }
+
     function bindNavPad() {
         var pad = app.querySelector('.sim-nav-pad');
         if (!pad) return;
@@ -2365,6 +2402,8 @@
             if (cameraAnim.t >= 1) cameraAnim = null;
         }
 
+        applyKeyboardMove(dt);
+
         if (walk.on && walk.curve) {
             var length = walk.curve.getLength() || 1;
             walk.u = Math.min(1, walk.u + (dt * 1.35 * speed) / length);
@@ -2433,12 +2472,27 @@
             if (e.key === 'Escape' && walk.on) stopWalk();
             var tag = (e.target && e.target.tagName) || '';
             if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
+
+            var moveCodes = { KeyW: true, KeyA: true, KeyS: true, KeyD: true };
+            if (moveCodes[e.code]) {
+                e.preventDefault();
+                moveKeys[e.code] = true;
+                return;
+            }
+
             var keys = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
             if (keys[e.key]) {
                 e.preventDefault();
                 moveView(keys[e.key]);
             }
         });
+
+        document.addEventListener('keyup', function (e) {
+            var moveCodes = { KeyW: true, KeyA: true, KeyS: true, KeyD: true };
+            if (moveCodes[e.code]) moveKeys[e.code] = false;
+        });
+
+        window.addEventListener('blur', function () { moveKeys = {}; });
 
         document.getElementById('btnFocus').addEventListener('click', function () {
             focusDepartment(selectedDept);

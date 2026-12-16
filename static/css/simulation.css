@@ -719,6 +719,28 @@ body.sim-body {
 .sim-loading { background: #ffffff; color: #123470; }
 .sim-spinner { border-color: #dbe5f4; border-top-color: #e0b625; }
 
+.sim-hint {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    z-index: 6;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(201, 162, 39, 0.35);
+    box-shadow: 0 4px 12px rgba(18, 52, 112, 0.12);
+    color: #123470;
+    font-size: .72rem;
+    font-weight: 600;
+    pointer-events: none;
+}
+.sim-hint span { display: inline-flex; align-items: center; gap: 6px; }
+.sim-hint i { color: #c9a227; }
+.sim-compact .sim-hint { font-size: .66rem; padding: 7px 10px; gap: 6px 10px; }
+
 /* Arrow pad: move the view up, down, left and right */
 .sim-nav-pad {
     position: absolute;
