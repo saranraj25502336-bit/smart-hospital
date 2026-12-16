@@ -71,6 +71,10 @@
     var softProps = [];
     var hoverLabel = null;
     var helpCard = null;
+    var moveGoal = null;
+    var followTarget = null;
+    var moveMarker = null;
+    var floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
     var FACILITY_NAMES = {
         pharmacy: 'Pharmacy', lab: 'Pathology Lab', billing: 'Billing', imaging: 'Imaging'
@@ -1648,6 +1652,34 @@
             rig.armL.elbow.rotation.x = -1.25;
             rig.armR.elbow.rotation.x = -1.25;
             rig.spine.rotation.x = 0.08;
+        } else if (kind === 'highfive') {
+            var reach = -1.55 + Math.sin(t * 8) * 0.12;
+            rig.armR.shoulder.rotation.x = reach;
+            rig.armR.shoulder.rotation.z = -0.12;
+            rig.armR.elbow.rotation.x = -0.18;
+            rig.armL.shoulder.rotation.x = -0.5;
+            rig.headPivot.rotation.x = -0.12;
+            rig.headPivot.rotation.y = 0.12 + Math.sin(t * 4) * 0.06;
+            rig.hips.position.y = 0.94 + Math.abs(Math.sin(t * 8)) * 0.05;
+        } else if (kind === 'clap') {
+            rig.armL.shoulder.rotation.x = -0.95;
+            rig.armR.shoulder.rotation.x = -0.95;
+            rig.armL.shoulder.rotation.z = 0.12 + Math.sin(t * 11) * 0.10;
+            rig.armR.shoulder.rotation.z = -0.12 - Math.sin(t * 11) * 0.10;
+            rig.armL.elbow.rotation.x = -1.05;
+            rig.armR.elbow.rotation.x = -1.05;
+            rig.headPivot.rotation.x = -0.05;
+            rig.headPivot.rotation.y = Math.sin(t * 4) * 0.12;
+        } else if (kind === 'surprise') {
+            rig.armL.shoulder.rotation.x = -1.45;
+            rig.armR.shoulder.rotation.x = -1.45;
+            rig.armL.shoulder.rotation.z = 0.32;
+            rig.armR.shoulder.rotation.z = -0.32;
+            rig.armL.elbow.rotation.x = -0.25;
+            rig.armR.elbow.rotation.x = -0.25;
+            rig.headPivot.rotation.x = -0.28;
+            rig.headPivot.rotation.y = Math.sin(t * 6) * 0.14;
+            rig.hips.position.y = 0.94 + Math.sin(t * 6) * 0.035;
         }
     }
 
@@ -1682,7 +1714,9 @@
             mesh.userData.softProp = true;
             mesh.userData.baseY = 0.60;
             mesh.userData.phase = Math.random() * Math.PI * 2;
-            mesh.userData.bounce = 0;
+            mesh.userData.velY = 0;
+            mesh.userData.offsetY = 0;
+            mesh.userData.spin = 0;
             softProps.push(mesh);
             scene.add(mesh);
         });
@@ -2162,25 +2196,37 @@
             return;
         }
         document.getElementById('simCharName').textContent = characterLabel(ch);
-        document.getElementById('simCharHint').textContent = ch.demo
-            ? 'Demo visitor — tap to wave, cheer or make them shy.'
+        var hint = ch.demo
+            ? 'Demo visitor — tap again, or use Space to cheer.'
             : ch.isYou ? 'Tap again to wave back at yourself.'
-                       : 'Tap again to wave, cheer or make them shy.';
+                       : 'Tap again, or press Space to cheer.';
+        if (followTarget === ch) hint = 'Following ' + ch.code + ' — press F to stop.';
+        document.getElementById('simCharHint').textContent = hint;
         panel.classList.add('is-visible');
     }
 
+    var REACTIONS = {
+        wave: { points: 10, text: ' waved back!' },
+        happy: { points: 15, text: ' is smiling!' },
+        clap: { points: 15, text: ' clapped for you!' },
+        highfive: { points: 20, text: ' gave a high-five!' },
+        surprise: { points: 20, text: ' is surprised!' },
+        shy: { points: 10, text: ' got shy.' }
+    };
+
     function reactTo(ch, kind) {
         if (!ch || ch.fading) return;
+        if (!REACTIONS[kind]) kind = 'wave';
         ch.reaction = kind;
         ch.reactionTime = 0;
         ch.behaviourTimer = 2.5 + Math.random() * 3;
         var now = Date.now();
         combo = (now - lastReactionAt < 2600) ? Math.min(9, combo + 1) : 1;
         lastReactionAt = now;
-        score += combo * 10;
+        var gained = combo * REACTIONS[kind].points;
+        score += gained;
         updateScoreHud();
-        toast(ch.code + (kind === 'wave' ? ' waved back!' :
-                         kind === 'happy' ? ' is smiling!' : ' got shy.'), 'arrived');
+        toast(ch.code + REACTIONS[kind].text + ' +' + gained, 'arrived');
         var hud = document.getElementById('simGameHud');
         if (hud) {
             hud.classList.remove('is-bump');
@@ -2189,14 +2235,26 @@
         }
     }
 
-    function pickAt(clientX, clientY) {
-        if (!camera || !renderer || !host || !renderer.domElement) return null;
+    function cheer() {
+        var ch = selectedCharacter || hoveredCharacter ||
+                 characters.filter(function (c) { return !c.fading; })[0];
+        if (!ch) { toast('Tap a person in the hospital first.'); return; }
+        selectCharacter(ch);
+        reactTo(ch, 'happy');
+    }
+
+    function setRayFromPointer(clientX, clientY) {
+        if (!camera || !renderer || !host || !renderer.domElement) return false;
         var rect = renderer.domElement.getBoundingClientRect();
-        if (!rect.width || !rect.height) return null;
+        if (!rect.width || !rect.height) return false;
         pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
         pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointerNdc, camera);
+        return true;
+    }
 
+    function pickAt(clientX, clientY) {
+        if (!setRayFromPointer(clientX, clientY)) return null;
         var targets = [];
         characters.forEach(function (ch) {
             if (ch.fading || !ch.rig) return;
@@ -2212,6 +2270,14 @@
         return hits.length ? hits[0].object : null;
     }
 
+    function groundPointAt(clientX, clientY) {
+        if (!setRayFromPointer(clientX, clientY)) return null;
+        var point = new THREE.Vector3();
+        if (!raycaster.ray.intersectPlane(floorPlane, point)) return null;
+        if (point.x < -46 || point.x > 46 || point.z < -32 || point.z > 32) return null;
+        return point;
+    }
+
     function onPointerDown(e) {
         pointerDown = { x: e.clientX, y: e.clientY, t: Date.now() };
     }
@@ -2221,15 +2287,23 @@
         var moved = Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y);
         var held = Date.now() - pointerDown.t;
         pointerDown = null;
-        if (moved > 8 || held > 650) return; // a camera drag, not a tap
+        if (moved > 8 || held > 650) {
+            // A camera drag hands control back to the player.
+            clearMoveGoal();
+            if (followTarget) setFollowTarget(null, true);
+            return;
+        }
 
         var hit = pickAt(e.clientX, e.clientY);
         if (!hit) {
-            selectCharacter(null);
+            var point = groundPointAt(e.clientX, e.clientY);
+            if (point) moveToPoint(point);
+            else selectCharacter(null);
             return;
         }
         if (hit.userData.softProp) {
-            hit.userData.bounce = 1;
+            hit.userData.velY = 4.2;
+            hit.userData.spin = (Math.random() - 0.5) * 2.5;
             score += 5;
             updateScoreHud();
             toast('Nice tap! +5', 'arrived');
@@ -2238,16 +2312,10 @@
         var ch = hit.userData.character;
         if (!ch) return;
         selectCharacter(ch);
-        if (selectedCharacter === ch && ch.lastTapAt && Date.now() - ch.lastTapAt < 2600) {
-            var kinds = ['wave', 'happy', 'shy'];
-            var next = kinds[(Math.random() * kinds.length) | 0];
-            if (ch.reaction === next) next = kinds[(kinds.indexOf(next) + 1) % kinds.length];
-            reactTo(ch, next);
-        } else if (Math.random() < 0.55) {
-            reactTo(ch, 'wave');
-        } else {
-            reactTo(ch, Math.random() < 0.6 ? 'happy' : 'shy');
-        }
+        var kinds = ['wave', 'happy', 'clap', 'highfive', 'surprise', 'shy'];
+        var next = kinds[(Math.random() * kinds.length) | 0];
+        if (ch.reaction === next) next = kinds[(kinds.indexOf(next) + 1) % kinds.length];
+        reactTo(ch, next);
         ch.lastTapAt = Date.now();
     }
 
@@ -2269,7 +2337,7 @@
         if (!helpCard) {
             helpCard = document.createElement('div');
             helpCard.className = 'sim-game-help';
-            helpCard.innerHTML = '<i class="fas fa-keyboard"></i> W/A/S/D move &middot; tap people to interact';
+            helpCard.innerHTML = '<i class="fas fa-gamepad"></i> W/A/S/D or click floor to move &middot; F follow &middot; Space cheer &middot; tap people';
             stage.appendChild(helpCard);
             setTimeout(function () {
                 if (helpCard) helpCard.classList.add('is-faded');
@@ -2301,9 +2369,10 @@
         actions.id = 'simGameActions';
         actions.className = 'sim-game-actions';
         actions.innerHTML =
-            '<button type="button" data-react="wave"><i class="fas fa-hand"></i> Wave</button>' +
-            '<button type="button" data-react="happy"><i class="fas fa-face-smile"></i> Cheer</button>' +
-            '<button type="button" data-react="shy"><i class="fas fa-face-flushed"></i> Tease</button>';
+            '<button type="button" data-react="wave" title="Key 1"><i class="fas fa-hand"></i> Wave</button>' +
+            '<button type="button" data-react="happy" title="Space or key 2"><i class="fas fa-face-smile"></i> Cheer</button>' +
+            '<button type="button" data-react="highfive" title="Key 3"><i class="fas fa-hand-high-five"></i> High-five</button>' +
+            '<button type="button" data-react="shy" title="Key 4"><i class="fas fa-face-flushed"></i> Tease</button>';
         stage.appendChild(actions);
         actions.addEventListener('click', function (e) {
             var btn = e.target.closest('button[data-react]');
@@ -2329,9 +2398,10 @@
             var mini = document.createElement('div');
             mini.className = 'sim-mini-controls';
             mini.innerHTML =
-                '<button type="button" id="miniPause"><i class="fas fa-pause"></i></button>' +
-                '<button type="button" id="miniView"><i class="fas fa-cube"></i></button>' +
-                '<button type="button" id="miniWave"><i class="fas fa-hand"></i></button>';
+                '<button type="button" id="miniPause" title="Pause or resume"><i class="fas fa-pause"></i></button>' +
+                '<button type="button" id="miniView" title="Switch view"><i class="fas fa-cube"></i></button>' +
+                '<button type="button" id="miniFollow" title="Follow selected person"><i class="fas fa-user-check"></i></button>' +
+                '<button type="button" id="miniWave" title="Wave"><i class="fas fa-hand"></i></button>';
             stage.appendChild(mini);
             mini.querySelector('#miniPause').addEventListener('click', function () {
                 var pauseBtn = document.getElementById('btnPause');
@@ -2349,6 +2419,12 @@
                               new THREE.Vector3(0, 0.6, 26.2), true);
                 }
             });
+            mini.querySelector('#miniFollow').addEventListener('click', function () {
+                var ch = selectedCharacter || hoveredCharacter ||
+                         characters.filter(function (c) { return !c.fading; })[0];
+                if (!ch) { toast('Tap a person to follow first.'); return; }
+                setFollowTarget(followTarget === ch ? null : ch);
+            });
             mini.querySelector('#miniWave').addEventListener('click', function () {
                 var ch = selectedCharacter || characters.filter(function (c) {
                     return c.isYou || (!c.fading && c.mode !== 'consulting');
@@ -2360,13 +2436,18 @@
 
     function updateSoftProps(dt) {
         softProps.forEach(function (mesh) {
-            mesh.userData.phase += dt * 1.8;
-            mesh.userData.bounce = Math.max(0, mesh.userData.bounce - dt * 1.5);
-            var bounce = mesh.userData.bounce;
-            mesh.position.y = mesh.userData.baseY +
-                Math.sin(mesh.userData.phase) * 0.035 + Math.abs(Math.sin(bounce * Math.PI * 3)) * 0.22;
-            mesh.rotation.y += dt * 0.7;
-            mesh.rotation.z = Math.sin(mesh.userData.phase * 0.7) * 0.05;
+            var d = mesh.userData;
+            d.phase += dt * 1.8;
+            var y = d.offsetY || 0;
+            var v = d.velY || 0;
+            v += (-46 * y - 7 * v) * dt;
+            y += v * dt;
+            d.offsetY = y;
+            d.velY = Math.abs(v) < 0.01 ? 0 : v;
+            d.spin = (d.spin || 0) * Math.max(0, 1 - dt * 3);
+            mesh.position.y = d.baseY + Math.sin(d.phase) * 0.025 + y;
+            mesh.rotation.y += dt * (0.7 + d.spin);
+            mesh.rotation.z = Math.sin(d.phase * 0.7) * 0.05 + y * 0.18;
         });
     }
 
@@ -2711,6 +2792,103 @@
         window.addEventListener('resize', resize);
     }
 
+    function ensureMoveMarker() {
+        if (moveMarker || !scene) return;
+        moveMarker = new THREE.Mesh(
+            new THREE.RingGeometry(0.55, 0.78, 28),
+            new THREE.MeshBasicMaterial({
+                color: 0x38bdf8, transparent: true, opacity: 0.9,
+                side: THREE.DoubleSide, depthWrite: false
+            })
+        );
+        moveMarker.rotation.x = -Math.PI / 2;
+        moveMarker.position.y = 0.07;
+        moveMarker.visible = false;
+        scene.add(moveMarker);
+    }
+
+    function clearMoveGoal() {
+        moveGoal = null;
+        if (moveMarker) moveMarker.visible = false;
+    }
+
+    function moveToPoint(point) {
+        if (walk.on) stopWalk();
+        if (cameraAnim) cameraAnim = null;
+        if (orbitTo) orbitTo = null;
+        if (followTarget) setFollowTarget(null, true);
+        moveGoal = point.clone();
+        moveGoal.y = 0;
+        ensureMoveMarker();
+        moveMarker.position.set(moveGoal.x, 0.07, moveGoal.z);
+        moveMarker.visible = true;
+        toast('Moving to that spot…');
+    }
+
+    function setFollowTarget(ch, quiet) {
+        if (followTarget === ch) return;
+        followTarget = ch || null;
+        clearMoveGoal();
+        if (ch) {
+            selectedCharacter = ch;
+            selectCharacter(ch);
+            if (!quiet) toast('Following ' + ch.code + ' — press F to stop.');
+        } else {
+            if (selectedCharacter) selectCharacter(selectedCharacter);
+            if (!quiet) toast('Follow mode off.');
+        }
+    }
+
+    /* Click-to-move and follow mode share the camera with the W/A/S/D keys. */
+    function updateAutoMovement(dt) {
+        if (!camera || !controls) return;
+        if (moveMarker && moveMarker.visible) {
+            moveMarker.rotation.z += dt * 1.4;
+            moveMarker.scale.setScalar(1 + Math.sin(Date.now() * 0.006) * 0.14);
+        }
+        if (gameKeys.w || gameKeys.a || gameKeys.s || gameKeys.d) {
+            clearMoveGoal();
+            if (followTarget) setFollowTarget(null, true);
+            return;
+        }
+
+        if (followTarget) {
+            if (followTarget.fading || characters.indexOf(followTarget) < 0) {
+                setFollowTarget(null, true);
+                return;
+            }
+            cameraAnim = null;
+            orbitTo = null;
+            var p = followTarget.rig.group.position;
+            var look = new THREE.Vector3(p.x, 1.2, p.z);
+            var offset = camera.position.clone().sub(controls.target);
+            offset.y = Math.max(5, Math.min(16, offset.y));
+            var desired = look.clone().add(offset);
+            var k = Math.min(1, dt * 2.6);
+            camera.position.lerp(desired, k);
+            controls.target.lerp(look, k);
+            return;
+        }
+
+        if (!moveGoal) return;
+        cameraAnim = null;
+        orbitTo = null;
+        var dx = moveGoal.x - camera.position.x;
+        var dz = moveGoal.z - camera.position.z;
+        var dist = Math.hypot(dx, dz);
+        if (dist < 0.4) {
+            clearMoveGoal();
+            return;
+        }
+        var step = Math.min(dist, 11 * speed * dt * (gameKeys.shift ? 1.8 : 1));
+        var sx = (dx / dist) * step;
+        var sz = (dz / dist) * step;
+        camera.position.x += sx;
+        camera.position.z += sz;
+        controls.target.x += sx;
+        controls.target.z += sz;
+    }
+
     /* Game-style keyboard movement: W forward, S back, A/D strafe.
        The camera and its orbit target move together, so the view keeps its
        angle while you walk through the hospital. */
@@ -2763,6 +2941,7 @@
             if (walk.u >= 1) stopWalk();
         }
 
+        updateAutoMovement(dt);
         updateGameMovement(dt);
 
         if (running) {
@@ -2828,6 +3007,29 @@
             var key = String(e.key || '').toLowerCase();
             if (key === 'shift') {
                 gameKeys.shift = true;
+                return;
+            }
+
+            var reactionKeys = { '1': 'wave', '2': 'happy', '3': 'highfive', '4': 'shy' };
+            if (reactionKeys[key]) {
+                e.preventDefault();
+                var target = selectedCharacter || hoveredCharacter ||
+                             characters.filter(function (c) { return !c.fading; })[0];
+                if (target) { selectCharacter(target); reactTo(target, reactionKeys[key]); }
+                return;
+            }
+            if (key === 'f') {
+                e.preventDefault();
+                var person = selectedCharacter || hoveredCharacter ||
+                             characters.filter(function (c) { return !c.fading; })[0];
+                if (!person) { toast('Tap a person to follow first.'); return; }
+                setFollowTarget(followTarget === person ? null : person);
+                return;
+            }
+            if (key === ' ' || e.code === 'Space') {
+                if (tag === 'BUTTON') return; // let the focused button activate
+                e.preventDefault();
+                cheer();
                 return;
             }
             if (gameKeys.hasOwnProperty(key)) {
