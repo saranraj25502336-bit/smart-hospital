@@ -6,6 +6,7 @@
 
 import logging
 import os
+import re
 import threading
 import time
 
@@ -289,6 +290,23 @@ class Database:
                 photo_data LONGTEXT NOT NULL,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE
+            )
+        """)
+
+        # Staff bookings made through the voice assistant. One row per
+        # confirmation attempt; the primary key is the idempotency key, so a
+        # retry after a timeout returns the same appointment instead of
+        # creating a second one. It also records which patient booked (actor_type/actor_id).
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS voice_booking_requests (
+                request_id VARCHAR(64) PRIMARY KEY,
+                appointment_id INT NULL,
+                actor_type VARCHAR(20) NULL,
+                actor_id VARCHAR(64) NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'pending',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_vbr_appointment (appointment_id)
             )
         """)
 
@@ -1589,3 +1607,236 @@ def get_records_for_patients(patient_ids):
         tuple(patient_ids),
     )
     return _convert_datetime(rows)
+
+
+# ============================================================================
+# VOICE APPOINTMENT BOOKING (staff receptionist assistant)
+# Only the real patients, doctors, departments, schedules and appointments
+# tables are used. No demo rows are created here.
+# ============================================================================
+
+def get_booking_departments():
+    """Active departments with the doctor who serves each one (one per dept)."""
+    db = Database()
+    return db.fetch_all(
+        "SELECT dep.department_id, dep.name, dep.operating_hours, dep.doctor_id, "
+        "d.name AS doctor_name, d.specialization, d.is_active AS doctor_active "
+        "FROM departments dep "
+        "LEFT JOIN doctors d ON d.doctor_id = dep.doctor_id "
+        "WHERE dep.is_active = 1 ORDER BY dep.name"
+    )
+
+
+def search_patients_for_booking(name=None, phone=None, patient_id=None, limit=8):
+    """Find existing patients with the minimum fields needed for booking.
+
+    Returns patient_id, name, age, phone, email. Callers must mask the phone
+    and email before showing or speaking them.
+    """
+    db = Database()
+    limit = max(1, min(int(limit or 8), 20))
+    if patient_id is not None:
+        try:
+            pid = int(patient_id)
+        except (TypeError, ValueError):
+            return []
+        return db.fetch_all(
+            "SELECT patient_id, name, age, phone, email FROM patients "
+            "WHERE patient_id = %s LIMIT 1", (pid,)
+        )
+    if phone:
+        clean_phone = ''.join(ch for ch in str(phone) if ch.isdigit())[-10:]
+        if not clean_phone:
+            return []
+        if name:
+            like = '%' + str(name).strip() + '%'
+            return db.fetch_all(
+                "SELECT patient_id, name, age, phone, email FROM patients "
+                "WHERE name LIKE %s AND (phone = %s OR phone LIKE %s) "
+                "ORDER BY name LIMIT %s",
+                (like, phone, '%' + clean_phone, limit),
+            )
+        return db.fetch_all(
+            "SELECT patient_id, name, age, phone, email FROM patients "
+            "WHERE phone = %s OR phone LIKE %s ORDER BY name LIMIT %s",
+            (phone, '%' + clean_phone, limit),
+        )
+    if name:
+        term = str(name).strip()
+        if len(term) < 2:
+            return []
+        like = '%' + term + '%'
+        rows = db.fetch_all(
+            "SELECT patient_id, name, age, phone, email FROM patients "
+            "WHERE name LIKE %s ORDER BY name LIMIT %s", (like, limit)
+        )
+        if rows:
+            return rows
+        # Try each word (for "Saran Kumar" when the record is "S. Kumar").
+        words = [w for w in re.split(r'\s+', term) if len(w) >= 3]
+        if len(words) > 1:
+            clauses = ' OR '.join(['name LIKE %s'] * len(words))
+            params = tuple('%' + w + '%' for w in words) + (limit,)
+            return db.fetch_all(
+                "SELECT patient_id, name, age, phone, email FROM patients "
+                "WHERE " + clauses + " ORDER BY name LIMIT %s", params
+            )
+        return []
+    return []
+
+
+def get_doctor_schedules(doctor_id):
+    """Rows from doctor_schedules, or [] when the table has none for the doctor."""
+    db = Database()
+    try:
+        return db.fetch_all(
+            "SELECT week_day, start_time, end_time FROM doctor_schedules "
+            "WHERE doctor_id = %s AND is_active = 1", (int(doctor_id),)
+        ) or []
+    except Exception as exc:
+        logger.debug('doctor_schedules unavailable: %s', exc)
+        return []
+
+
+def get_booked_times(doctor_id, appointment_date):
+    """Times already held by pending or approved appointments for a doctor."""
+    db = Database()
+    rows = db.fetch_all(
+        "SELECT appointment_time FROM appointments "
+        "WHERE doctor_id = %s AND appointment_date = %s "
+        "AND status IN ('pending','approved')",
+        (int(doctor_id), appointment_date),
+    ) or []
+    return [r.get('appointment_time') for r in rows]
+
+
+def book_appointment_atomic(patient_id, doctor_id, appointment_date,
+                            appointment_time, actor_type, actor_id,
+                            request_id, symptoms='', channel='voice_booking'):
+    """Create one appointment safely.
+
+    - Locks the doctor row, then the same slot rows, inside one transaction.
+      Two requests for the same doctor and slot cannot both commit.
+    - request_id is an idempotency key stored in voice_booking_requests. A
+      retry after a network timeout returns the same appointment.
+    - Records who created the booking (actor_type/actor_id: patient voice booking).
+    - The caller must treat only ok=True as booked, and must read the saved
+      appointment back before announcing it.
+    """
+    if not request_id or len(str(request_id)) > 64:
+        return {'ok': False, 'error': 'bad_request_id'}
+    try:
+        patient_id = int(patient_id)
+        doctor_id = int(doctor_id)
+    except (TypeError, ValueError):
+        return {'ok': False, 'error': 'bad_ids'}
+
+    conn = None
+    cursor = None
+    try:
+        conn = _get_live_connection()
+        try:
+            conn.start_transaction()
+        except Exception:
+            conn.autocommit = False
+        cursor = conn.cursor(dictionary=True, buffered=True)
+
+        # 1) Idempotency: has this exact confirmation already been saved?
+        cursor.execute(
+            "SELECT request_id, appointment_id, status FROM voice_booking_requests "
+            "WHERE request_id = %s FOR UPDATE", (str(request_id),)
+        )
+        existing = cursor.fetchone()
+        if existing:
+            conn.rollback()
+            if existing.get('appointment_id'):
+                return {'ok': True, 'duplicate': True,
+                        'appointment_id': existing['appointment_id']}
+            return {'ok': False, 'error': 'in_progress'}
+
+        # 2) Serialize bookings per doctor. Locking reads see the latest
+        #    committed rows, so the conflict check below is race free.
+        cursor.execute(
+            "SELECT doctor_id, is_active FROM doctors WHERE doctor_id = %s FOR UPDATE",
+            (doctor_id,),
+        )
+        doctor = cursor.fetchone()
+        if not doctor or int(doctor.get('is_active', 1) or 0) != 1:
+            conn.rollback()
+            return {'ok': False, 'error': 'doctor_not_found'}
+
+        cursor.execute(
+            "SELECT appointment_id FROM appointments "
+            "WHERE doctor_id = %s AND appointment_date = %s AND appointment_time = %s "
+            "AND status IN ('pending','approved') FOR UPDATE",
+            (doctor_id, appointment_date, appointment_time),
+        )
+        if cursor.fetchone():
+            conn.rollback()
+            return {'ok': False, 'error': 'slot_taken'}
+
+        # 3) Claim the idempotency key and insert the real appointment.
+        cursor.execute(
+            "INSERT INTO voice_booking_requests "
+            "(request_id, actor_type, actor_id, status) VALUES (%s, %s, %s, 'pending')",
+            (str(request_id), str(actor_type or '')[:20], str(actor_id or '')[:64]),
+        )
+        cursor.execute(
+            "INSERT INTO appointments "
+            "(patient_id, doctor_id, appointment_date, appointment_time, symptoms) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (patient_id, doctor_id, appointment_date, appointment_time,
+             (symptoms or '')[0:500]),
+        )
+        appointment_id = cursor.lastrowid
+        if not appointment_id:
+            conn.rollback()
+            return {'ok': False, 'error': 'insert_failed'}
+        cursor.execute(
+            "UPDATE voice_booking_requests SET status = 'booked', appointment_id = %s "
+            "WHERE request_id = %s", (appointment_id, str(request_id)),
+        )
+        conn.commit()
+    except Error as exc:
+        if conn is not None:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        # Log the error number only, never patient values.
+        errno = getattr(exc, 'errno', None)
+        if errno == 1062:
+            return {'ok': False, 'error': 'duplicate_request'}
+        logger.error('Voice booking transaction failed (errno=%s)', errno or type(exc).__name__)
+        return {'ok': False, 'error': 'db_error'}
+    except Exception as exc:
+        if conn is not None:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        logger.error('Voice booking transaction failed: %s', type(exc).__name__)
+        return {'ok': False, 'error': 'db_error'}
+    finally:
+        if cursor is not None:
+            try:
+                cursor.close()
+            except Exception:
+                pass
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    # Audit is best effort and never changes the confirmed result.
+    try:
+        log_audit_row(
+            user_type='patient' if actor_type == 'patient_voice' else (actor_type or 'system'), user_id=actor_id,
+            action='book_appointment_voice', entity_type='appointment',
+            entity_id=appointment_id,
+            details='channel=%s request=%s' % (channel, request_id),
+        )
+    except Exception:
+        pass
+    return {'ok': True, 'duplicate': False, 'appointment_id': appointment_id}

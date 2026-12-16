@@ -90,6 +90,30 @@ class Config:
     # 1 = call CallGate directly inside the approval request (tests / debugging)
     CALLGATE_SYNC_PROCESS = os.environ.get('CALLGATE_SYNC_PROCESS', '0').strip().lower() in ('1', 'true', 'yes', 'on')
 
+    # Voice appointment booking (staff receptionist assistant)
+    HOSPITAL_TIMEZONE = os.environ.get('HOSPITAL_TIMEZONE', 'Asia/Kolkata')
+    VOICE_STT_MODEL = os.environ.get('VOICE_STT_MODEL', 'whisper-large-v3')
+    VOICE_STT_TIMEOUT = int(os.environ.get('VOICE_STT_TIMEOUT', '45') or 45)
+    VOICE_MAX_AUDIO_BYTES = int(os.environ.get('VOICE_MAX_AUDIO_BYTES', str(8 * 1024 * 1024)) or 8 * 1024 * 1024)
+    VOICE_MAX_RECORD_SECONDS = int(os.environ.get('VOICE_MAX_RECORD_SECONDS', '30') or 30)
+    VOICE_BOOKING_MAX_DAYS_AHEAD = int(os.environ.get('VOICE_BOOKING_MAX_DAYS_AHEAD', '30') or 30)
+    VOICE_SLOT_MINUTES = int(os.environ.get('VOICE_SLOT_MINUTES', '30') or 30)
+    VOICE_BOOKING_EXTRACT_MODEL = os.environ.get('VOICE_BOOKING_EXTRACT_MODEL', 'openai/gpt-oss-120b')
+    VOICE_BOOKING_STATE_TTL = int(os.environ.get('VOICE_BOOKING_STATE_TTL', '1800') or 1800)
+
+    # Text to speech (server side). TTS_PROVIDER=auto picks google, then
+    # elevenlabs, then browser (device voice fallback on the receptionist PC).
+    TTS_PROVIDER = os.environ.get('TTS_PROVIDER', 'auto').strip().lower()
+    TTS_TIMEOUT = int(os.environ.get('TTS_TIMEOUT', '15') or 15)
+    TTS_MAX_CHARS = int(os.environ.get('TTS_MAX_CHARS', '700') or 700)
+    TTS_SPEAKING_RATE = float(os.environ.get('TTS_SPEAKING_RATE', '1.0') or 1.0)
+    GOOGLE_TTS_API_KEY = os.environ.get('GOOGLE_TTS_API_KEY', '').strip()
+    GOOGLE_TTS_VOICE_TA = os.environ.get('GOOGLE_TTS_VOICE_TA', 'ta-IN-Standard-B').strip()
+    GOOGLE_TTS_VOICE_EN = os.environ.get('GOOGLE_TTS_VOICE_EN', 'en-IN-Standard-B').strip()
+    ELEVENLABS_API_KEY = os.environ.get('ELEVENLABS_API_KEY', '').strip()
+    ELEVENLABS_VOICE_ID = os.environ.get('ELEVENLABS_VOICE_ID', '').strip()
+    ELEVENLABS_MODEL = os.environ.get('ELEVENLABS_MODEL', 'eleven_multilingual_v2').strip()
+
     # Face recognition (InsightFace + ArcFace)
     FACE_RECOGNITION_TOLERANCE = float(os.environ.get('FACE_TOLERANCE', '0.5'))
     FACE_RECOGNITION_MODEL = os.environ.get('FACE_MODEL', 'buffalo_s')

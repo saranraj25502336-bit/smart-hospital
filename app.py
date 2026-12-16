@@ -12,8 +12,7 @@ import logging
 from datetime import datetime
 from functools import wraps
 import bcrypt
-from flask_limiter import Limiter
-from flask_limiter.util import get_remote_address
+from modules.rate_limit import limiter
 
 from flask import (
     Flask, render_template, request, jsonify,
@@ -67,12 +66,7 @@ app.config['SESSION_COOKIE_HTTPONLY'] = True
 # Rate limiting — use Redis in production (memory:// only for dev)
 # ---------------------------------------------------------------------------
 RATE_LIMIT_STORAGE = os.environ.get('RATE_LIMIT_STORAGE_URL', 'memory://')
-limiter = Limiter(
-    get_remote_address,
-    app=app,
-    default_limits=['200 per day', '50 per hour'],
-    storage_uri=RATE_LIMIT_STORAGE
-)
+limiter.init_app(app)
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 
 
@@ -94,11 +88,13 @@ if not Config.DEBUG:
 from modules.smart_routes import smart_bp
 from modules.pharmacy import pharmacy_bp, get_patient_prescriptions
 from modules.call_routes import calls_bp
+from modules.voice_booking import voice_booking_bp
 from modules.security import add_security_headers, generate_csrf_token, csrf_required
 
 app.register_blueprint(smart_bp)
 app.register_blueprint(pharmacy_bp)
 app.register_blueprint(calls_bp)
+app.register_blueprint(voice_booking_bp)
 app.after_request(add_security_headers)
 
 
