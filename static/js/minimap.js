@@ -20,6 +20,10 @@
     }
 
     var deptId = root.getAttribute('data-dept');
+    if (!deptId || deptId === 'None' || deptId === 'null') {
+        var deptSel = document.querySelector('select[name="dept"]');
+        if (deptSel && deptSel.value) deptId = deptSel.value;
+    }
     var map = L.map(mapEl, {
         crs: L.CRS.Simple,
         zoomControl: false,
@@ -53,7 +57,9 @@
     }
 
     function draw(floorId) {
+        if (!data || !data.floors || !data.floors.length) return;
         currentFloor = floorById(floorId) || data.floors[0];
+        if (!currentFloor) return;
         group.clearLayers();
 
         var bounds = L.latLngBounds([[0, 0], [currentFloor.height, currentFloor.width]]);
@@ -171,27 +177,64 @@
         startSel.style.display = (data.starts || []).length ? '' : 'none';
     }
 
-    function load(start) {
+    function load(start, _fallbackTried) {
+        if (!deptId || deptId === 'None' || deptId === 'null') {
+            var deptSel = document.querySelector('select[name="dept"]');
+            if (deptSel && deptSel.value) deptId = deptSel.value;
+        }
+        // Fallback for setups where department table is missing/empty.
+        if (!deptId || deptId === 'None' || deptId === 'null') deptId = '1';
+
         var url = '/api/map/' + encodeURIComponent(deptId) + (start ? '?from=' + encodeURIComponent(start) : '');
         fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
+            .then(function (r) {
+                if (!r.ok) {
+                    return r.text().then(function (t) {
+                        throw new Error('HTTP ' + r.status + ': ' + (t || '').slice(0, 120));
+                    });
+                }
+                return r.json();
+            })
             .then(function (payload) {
                 if (!payload || !payload.success) {
-                    mapEl.innerHTML = '<div style="padding:24px;color:#64748b;font-size:.85rem">' +
+                    // If selected dept has no map data, retry with default dept 1.
+                    if (!_fallbackTried && String(deptId) !== '1') {
+                        deptId = '1';
+                        load(start, true);
+                        return;
+                    }
+                    summaryEl.innerHTML = '<div style="padding:8px 0;color:#64748b;font-size:.85rem">' +
                         ((payload && payload.message) || 'Map is not available for this department yet.') + '</div>';
                     return;
                 }
                 data = payload;
-                renderSummary();
-                renderSteps();
-                renderFloors();
-                renderStarts();
-                draw(payload.active_floor);
-                setTimeout(function () { map.invalidateSize(); }, 120);
+                try {
+                    renderSummary();
+                    renderSteps();
+                    renderFloors();
+                    renderStarts();
+                    draw(payload.active_floor);
+                } catch (renderErr) {
+                    console.error('Map render error:', renderErr);
+                    summaryEl.innerHTML = '<div style="padding:8px 0;color:#b91c1c;font-size:.85rem">Map loaded but could not be displayed. Please refresh (Ctrl+F5).</div>';
+                    return;
+                }
+                // Leaflet needs a size nudge after layout/images settle.
+                setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 80);
+                setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 250);
+                setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 800);
             })
-            .catch(function () {
-                mapEl.innerHTML = '<div style="padding:24px;color:#64748b;font-size:.85rem">' +
-                    'Could not load the map right now.</div>';
+            .catch(function (err) {
+                console.error('Map load error:', err);
+                if (!_fallbackTried && String(deptId) !== '1') {
+                    deptId = '1';
+                    load(start, true);
+                    return;
+                }
+                var detail = (err && err.message) ? String(err.message).replace(/[<>]/g, '') : 'Network error';
+                summaryEl.innerHTML = '<div style="padding:8px 0;color:#64748b;font-size:.85rem">' +
+                    'Could not load the map right now. Please refresh (Ctrl+F5).' +
+                    '<div style="margin-top:6px;color:#94a3b8;font-size:.72rem">Details: ' + detail + '</div></div>';
             });
     }
 
@@ -214,6 +257,20 @@
     if (closeBtn) closeBtn.addEventListener('click', closeExpanded);
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && root.classList.contains('is-expanded')) closeExpanded();
+    });
+
+    // When 3D view hides/shows the map, Leaflet must recalculate size.
+    document.addEventListener('mm:view', function (e) {
+        if (e.detail && e.detail.view === '2d') {
+            setTimeout(function () { map.invalidateSize(); }, 60);
+            setTimeout(function () { map.invalidateSize(); }, 260);
+        }
+    });
+    window.addEventListener('resize', function () {
+        if (!root.classList.contains('is-3d')) map.invalidateSize();
+    });
+    window.addEventListener('load', function () {
+        if (!root.classList.contains('is-3d')) setTimeout(function () { map.invalidateSize(); }, 100);
     });
 
     load();

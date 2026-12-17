@@ -616,6 +616,20 @@ def hospital_map_page():
     selected = request.args.get('dept', type=int)
     if not selected or not any(d['department_id'] == selected for d in departments):
         selected = departments[0]['department_id'] if departments else None
+    # Fallback for fresh DBs where departments table is missing/empty.
+    if not selected:
+        selected = 1
+    if not departments:
+        departments = [
+            {'department_id': 1, 'name': 'General Medicine', 'doctor_name': None},
+            {'department_id': 2, 'name': 'Cardiology', 'doctor_name': None},
+            {'department_id': 3, 'name': 'Orthopaedics', 'doctor_name': None},
+            {'department_id': 4, 'name': 'Paediatrics', 'doctor_name': None},
+            {'department_id': 5, 'name': 'Neurology', 'doctor_name': None},
+            {'department_id': 6, 'name': 'Dermatology', 'doctor_name': None},
+            {'department_id': 7, 'name': 'ENT', 'doctor_name': None},
+            {'department_id': 8, 'name': 'Ophthalmology', 'doctor_name': None},
+        ]
     return render_template('map.html', departments=departments, selected_dept=selected)
 
 

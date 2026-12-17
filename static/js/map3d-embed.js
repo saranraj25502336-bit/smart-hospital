@@ -47,6 +47,7 @@
         } else {
             root.classList.remove('is-3d');
             sceneEl.hidden = true;
+            document.dispatchEvent(new CustomEvent('mm:view', { detail: { view: '2d' } }));
         }
     }
 

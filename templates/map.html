@@ -9,7 +9,7 @@
     <title>Hospital Map | MediCare Hospital</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/minimap.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/minimap.css', v='20261217b') }}">
     <style>
         body {
             margin: 0;
@@ -85,7 +85,7 @@
     {% include '_minimap.html' %}
 </div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="{{ url_for('static', filename='js/minimap.js') }}"></script>
-<script src="{{ url_for('static', filename='js/map3d-embed.js') }}"></script>
+<script src="{{ url_for('static', filename='js/minimap.js', v='20261217b') }}"></script>
+<script src="{{ url_for('static', filename='js/map3d-embed.js', v='20261217b') }}"></script>
 </body>
 </html>
