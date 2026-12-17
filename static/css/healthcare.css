@@ -1689,3 +1689,27 @@ textarea,
         animation: none !important;
     }
 }
+
+/* ---------- Brand logo image ---------- */
+.navbar-brand .navbar-logo {
+    display: block;
+    height: 46px;
+    width: auto;
+}
+
+.auth-logo {
+    display: block;
+    height: 74px;
+    width: auto;
+    margin: 0 auto 14px;
+}
+
+@media (max-width: 640px) {
+    .navbar-brand .navbar-logo {
+        height: 38px;
+    }
+
+    .auth-logo {
+        height: 62px;
+    }
+}

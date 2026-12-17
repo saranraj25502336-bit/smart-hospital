@@ -4,10 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
 <meta name="theme-color" content="#065f46">
 <meta name="csrf-token" content="{{ csrf_token }}">
-    <title>Appointments | MediCare Hospital</title>
+    <title>Appointments | SM Smart Hospital</title>
     <script>
     (function () {
         var origFetch = window.fetch;
@@ -39,9 +40,8 @@
 <body>
     <!-- Navbar -->
     <nav class="navbar portal-navbar">
-        <a href="/" class="navbar-brand">
-            <div class="brand-icon"><i class="fas fa-hospital"></i></div>
-            <span>MediCare Hospital</span>
+        <a href="/" class="navbar-brand" aria-label="SM Smart Hospital">
+            <img class="navbar-logo" src="{{ url_for('static', filename='img/logo-smart-hospital.png') }}" alt="SM Smart Hospital">
             <span class="nav-role-tag">Patient Portal</span>
         </a>
         <button type="button" class="nav-toggle" onclick="document.body.classList.toggle('nav-open')" aria-label="Toggle menu">
@@ -296,7 +296,7 @@
         <div class="chatbot-panel" id="chatbotPanel">
             <div class="chatbot-header"><i class="fas fa-robot"></i>
                 <div class="chatbot-header-title">
-                    <div style="font-weight: 600;">MediCare Hospital Assistant</div>
+                    <div style="font-weight: 600;">SM Smart Hospital Assistant</div>
                     <div style="font-size: 0.7rem; opacity: 0.8;">Multilingual - Voice supported</div>
                 </div>
                 <div class="chatbot-header-tools">
@@ -342,7 +342,7 @@
             </div>
             <div class="chatbot-messages" id="chatbotMessages">
                 <div class="message bot">
-                    <div class="message-content">Hello! I'm your MediCare Hospital assistant. Ask me anything in your preferred language.</div>
+                    <div class="message-content">Hello! I'm your SM Smart Hospital assistant. Ask me anything in your preferred language.</div>
                 </div>
             </div>
             <div class="chatbot-suggestions">

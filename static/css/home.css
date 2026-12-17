@@ -3123,3 +3123,59 @@ body.nh-site {
         transform: none !important;
     }
 }
+
+/* ---------- Brand logo image ---------- */
+.nh-logo-img {
+    display: block;
+    height: 46px;
+    width: auto;
+}
+
+.nh-nav .nh-logo {
+    background: #ffffff;
+    padding: 5px 10px;
+    border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+}
+
+.nh-nav.is-stuck .nh-logo {
+    box-shadow: 0 2px 10px rgba(16, 42, 37, 0.1);
+}
+
+.nh-logo--dark {
+    background: transparent !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+}
+
+.nh-logo--dark .nh-logo-img {
+    height: 42px;
+}
+
+.nh-footer-brand {
+    display: inline-flex;
+    align-items: center;
+    background: #ffffff;
+    padding: 8px 12px;
+    border-radius: 10px;
+}
+
+.nh-footer-logo {
+    display: block;
+    height: 48px;
+    width: auto;
+}
+
+@media (max-width: 640px) {
+    .nh-logo-img {
+        height: 38px;
+    }
+
+    .nh-nav .nh-logo {
+        padding: 4px 8px;
+    }
+
+    .nh-footer-logo {
+        height: 42px;
+    }
+}
