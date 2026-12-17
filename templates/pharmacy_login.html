@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
-<meta name="theme-color" content="#1b6ec2">
+<meta name="theme-color" content="#065f46">
 <meta name="description" content="Pharmacist sign-in for the MediCare Hospital pharmacy portal: prescriptions, stock, dispensing and reports.">
   <title>Pharmacy Login | MediCare Hospital</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,10 +12,10 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/healthcare.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/pharmacy.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/healthcare.css') }}">
 </head>
 <body class="portal-body">
   <main class="portal-main">
@@ -30,12 +30,8 @@
           <label class="rx-field" style="margin-bottom:14px;"><span>Password</span>
             <input id="phPassword" type="password" autocomplete="current-password" required placeholder="Your password"></label>
           <button class="ph-btn gold" type="submit" id="phLoginBtn"><i class="fas fa-right-to-bracket"></i> Sign in</button>
-          <button class="ph-btn ghost" type="button" id="phQuickBtn" style="width:100%; justify-content:center; margin-top:8px;">
-            <i class="fas fa-bolt"></i> Quick sign in</button>
           <div id="phLoginMsg" class="ph-status-banner err" style="display:none; margin-top:14px;"></div>
         </form>
-        <div class="ph-login-hint">Pharmacist: <b>pharmacist@medicare.ai</b> / <b>pharmacy123</b><br>
-          Administrator: <b>admin</b> / <b>admin123</b></div>
         <div class="ph-login-hint"><a href="/" style="color:var(--rx-blue)">Back to the public site</a></div>
       </div>
     </div>
@@ -65,12 +61,6 @@
       signIn(document.getElementById('phEmail').value.trim(),
              document.getElementById('phPassword').value,
              document.getElementById('phLoginBtn'));
-    });
-
-    document.getElementById('phQuickBtn').addEventListener('click', function () {
-      document.getElementById('phEmail').value = 'pharmacist@medicare.ai';
-      document.getElementById('phPassword').value = 'pharmacy123';
-      signIn('pharmacist@medicare.ai', 'pharmacy123', this);
     });
   </script>
 </body>

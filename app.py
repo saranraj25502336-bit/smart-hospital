@@ -4,6 +4,7 @@
 # and Hospital Management System
 # Production Ready - AWS EC2 + Gunicorn + Nginx
 import os
+import hmac
 import json
 import base64
 import mimetypes
@@ -164,7 +165,8 @@ def patient_login_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
         if not session.get('patient_id'):
-            return redirect(url_for('index'))
+            next_url = request.full_path.rstrip('?')
+            return redirect(url_for('smart.patient_login_page', next=next_url))
         return f(*args, **kwargs)
     return decorated_function
 
@@ -533,7 +535,11 @@ def upload_patient_photo():
 
 @app.route('/patient-photo/<int:patient_id>')
 def patient_photo(patient_id):
-    """Serve a patient photo from TiDB, or from disk for older records."""
+    """Serve a patient photo from TiDB, or from disk for older records (owner or staff only)."""
+    is_owner = session.get('patient_id') == patient_id
+    is_staff = bool(session.get('doctor_id') or session.get('admin_logged_in') or session.get('pharmacist_id'))
+    if not (is_owner or is_staff):
+        return '', 403
     stored = None
     try:
         stored = get_patient_photo_data(patient_id)
@@ -666,8 +672,8 @@ def my_checkin():
 # ROUTES – DOCTOR LOGIN
 # ============================================================================
 
-# One-click doctor sign-in (pick your name). Set DOCTOR_QUICK_LOGIN=0 to require passwords.
-QUICK_DOCTOR_LOGIN = os.environ.get('DOCTOR_QUICK_LOGIN', '1') != '0'
+# One-click doctor sign-in (disabled by default; set DOCTOR_QUICK_LOGIN=1 to opt in).
+QUICK_DOCTOR_LOGIN = os.environ.get('DOCTOR_QUICK_LOGIN', '0').strip().lower() in ('1', 'true', 'yes')
 
 
 @app.route('/doctor-login')
@@ -894,6 +900,7 @@ def doctor_patient_view(patient_id):
 
 @app.route('/add-prescription', methods=['POST'])
 @doctor_login_required
+@csrf_required
 def add_prescription():
     """Add a prescription."""
     try:
@@ -967,6 +974,7 @@ def appointments_page():
 
 
 @app.route('/book-appointment', methods=['POST'])
+@csrf_required
 def book_appointment_route():
     """Book a new appointment."""
     try:
@@ -1056,6 +1064,7 @@ def start_approval_call(appointment):
 
 @app.route('/update-appointment-status', methods=['POST'])
 @doctor_login_required
+@csrf_required
 def update_appointment_status_route():
     """Update appointment status."""
     try:
@@ -1157,7 +1166,10 @@ def _run_chatbot_turn(user_message, language=None):
         for m in history[-8:]
         if isinstance(m, dict) and 'role' in m and 'content' in m
     ]
-    session['chat_history'] = trimmed
+    session['chat_history'] = [
+        {'role': m.get('role', 'user'), 'content': str(m.get('content', ''))[:400]}
+        for m in trimmed[-6:]
+    ]
     return response
 
 
@@ -1329,7 +1341,7 @@ def admin_login_page():
         if not ADMIN_USERNAME or not ADMIN_PASSWORD:
             return jsonify({'success': False, 'message': 'Admin credentials not configured'})
 
-        if username == ADMIN_USERNAME and password == ADMIN_PASSWORD:
+        if hmac.compare_digest(username, ADMIN_USERNAME) and hmac.compare_digest(password, ADMIN_PASSWORD):
             session.clear()
             session['admin_logged_in'] = True
             session['admin_username'] = username
@@ -1352,6 +1364,7 @@ def admin_logout():
 
 @app.route('/admin/add-doctor', methods=['POST'])
 @admin_login_required
+@csrf_required
 def admin_add_doctor():
     """Add a doctor."""
     try:
@@ -1387,6 +1400,7 @@ def admin_train():
 
 @app.route('/admin/train/save', methods=['POST'])
 @admin_login_required
+@csrf_required
 def save_training():
     """Save training data."""
     try:
@@ -1427,6 +1441,7 @@ def get_training(training_id):
 
 @app.route('/admin/train/delete/<int:training_id>', methods=['DELETE'])
 @admin_login_required
+@csrf_required
 def delete_training(training_id):
     """Delete training record."""
     try:
@@ -1500,6 +1515,7 @@ def admin_test_sms():
 
 @app.route('/admin/train/import', methods=['POST'])
 @admin_login_required
+@csrf_required
 def import_training():
     """Import training data."""
     try:
@@ -1525,6 +1541,7 @@ def import_training():
 
 @app.route('/admin/add-patient', methods=['POST'])
 @admin_login_required
+@csrf_required
 def admin_add_patient():
     """Admin add patient."""
     try:
@@ -1603,6 +1620,7 @@ def admin_remove_patient(patient_id):
 
 @app.route('/admin/delete-patient', methods=['POST'])
 @admin_login_required
+@csrf_required
 def admin_delete_patient():
     """Admin delete patient."""
     try:
@@ -1620,6 +1638,7 @@ def admin_delete_patient():
 
 @app.route('/doctor/update-patient', methods=['POST'])
 @doctor_login_required
+@csrf_required
 def doctor_update_patient():
     """Doctor update patient."""
     try:
@@ -1646,14 +1665,19 @@ def doctor_update_patient():
 
 @app.route('/find-patient')
 def find_patient_page():
-    """Find patient by face scan."""
+    """Find patient by face scan (staff only)."""
+    if not (session.get('doctor_id') or session.get('admin_logged_in') or session.get('pharmacist_id')):
+        return redirect(url_for('doctor_login_page'))
     return render_template('find_patient.html')
 
 
 @app.route('/find-patient/scan', methods=['POST'])
 @limiter.limit("15 per minute")
+@csrf_required
 def find_patient_scan():
-    """Scan face for patient lookup (InsightFace + Cosine Similarity)."""
+    """Scan face for patient lookup (staff only)."""
+    if not (session.get('doctor_id') or session.get('admin_logged_in') or session.get('pharmacist_id')):
+        return jsonify({'success': False, 'message': 'Staff authentication required.'}), 401
     try:
         data = request.get_json()
         if not data or 'image' not in data:

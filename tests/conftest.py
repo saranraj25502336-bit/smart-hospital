@@ -52,6 +52,12 @@ def app():
     from app import app as flask_app
     flask_app.config['TESTING'] = True
     flask_app.config['WTF_CSRF_ENABLED'] = False
+    flask_app.config['RATELIMIT_ENABLED'] = False
+    try:
+        from modules.rate_limit import limiter
+        limiter.enabled = False
+    except Exception:
+        pass
     return flask_app
 
 

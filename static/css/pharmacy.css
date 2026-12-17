@@ -3,13 +3,19 @@
    Royal blue · gold · white
    ============================================================ */
 :root {
-    --rx-blue: #123470;
-    --rx-blue-deep: #0b2452;
-    --rx-blue-soft: #eef2ff;
-    --rx-gold: #c9a227;
-    --rx-gold-soft: #fff6d6;
-    --rx-line: #e3e8f6;
+    --rx-blue: #0b5a54;
+    --rx-blue-deep: #08443f;
+    --rx-blue-soft: #e6f4f1;
+    --rx-gold: #0f766e;
+    --rx-gold-soft: #d9f2ec;
+    --rx-line: #d3e3de;
     --rx-white: #ffffff;
+    --rx-text: #102a25;
+    --rx-muted: #556b64;
+    --rx-success: #15803d;
+    --rx-warning: #b45309;
+    --rx-danger: #b91c1c;
+    --rx-info: #1a4fa0;
 }
 
 /* ---------- shared ---------- */
@@ -164,21 +170,25 @@
 .ph-pill.cancelled { background: #fdecea; color: #a12b20; }
 
 .ph-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; padding: 8px 14px;
-    font-size: 0.8rem; font-weight: 700; border: 1px solid transparent; cursor: pointer; text-decoration: none; font-family: inherit; }
-.ph-btn.gold { background: var(--rx-gold); color: #1b2436; box-shadow: 0 6px 18px rgba(201,162,39,.25); }
-.ph-btn.gold:hover { background: #d8b23a; }
-.ph-btn.blue { background: var(--rx-blue); color: #fff; }
-.ph-btn.blue:hover { background: var(--rx-blue-deep); }
-.ph-btn.ghost { background: #fff; border-color: #d9e0f5; color: var(--rx-blue); }
-.ph-btn.ghost:hover { border-color: var(--rx-gold); background: var(--rx-gold-soft); }
-.ph-btn.danger { background: #fff; border-color: #ffd2cb; color: #b23122; }
+    font-size: 0.8rem; font-weight: 700; border: 1px solid transparent; cursor: pointer; text-decoration: none; font-family: inherit;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.16s ease, box-shadow 0.18s ease; }
+.ph-btn:active { transform: scale(0.98); }
+.ph-btn.gold { background: var(--rx-blue); color: #ffffff; box-shadow: 0 6px 18px rgba(15, 118, 110, 0.22); }
+.ph-btn.gold:hover { background: var(--rx-blue-deep); color: #ffffff; }
+.ph-btn.blue { background: var(--rx-blue); color: #ffffff; }
+.ph-btn.blue:hover { background: var(--rx-blue-deep); color: #ffffff; }
+.ph-btn.ghost { background: #ffffff; border-color: var(--rx-line); color: var(--rx-blue); }
+.ph-btn.ghost:hover { border-color: var(--rx-blue); background: var(--rx-blue-soft); color: var(--rx-blue-deep); }
+.ph-btn.danger { background: #ffffff; border-color: #fecaca; color: #b91c1c; }
+.ph-btn.danger:hover { background: #fef2f2; border-color: #ef4444; }
 .ph-btn:disabled { opacity: .55; cursor: not-allowed; }
 
 .ph-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
 .ph-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-.ph-tab { border: 1px solid #dfe5f7; background: #fff; color: #40507f; border-radius: 999px; padding: 7px 14px;
-    font-size: 0.8rem; font-weight: 600; text-decoration: none; }
-.ph-tab.active { background: var(--rx-blue); border-color: var(--rx-blue); color: #fff; }
+.ph-tab { border: 1px solid var(--rx-line); background: #ffffff; color: #3e5c4b; border-radius: 999px; padding: 7px 14px;
+    font-size: 0.8rem; font-weight: 600; text-decoration: none; transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease; }
+.ph-tab:hover { border-color: var(--rx-blue); color: var(--rx-blue); background: var(--rx-blue-soft); }
+.ph-tab.active { background: var(--rx-blue); border-color: var(--rx-blue); color: #ffffff; }
 
 .ph-verify { max-width: 640px; margin: 0 auto; }
 .ph-id-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -212,4 +222,299 @@
     .rx-card { padding: 14px; }
     .ph-head h1 { font-size: 1.3rem; }
     .rx-items-table { display: block; overflow-x: auto; white-space: nowrap; }
+}
+
+/* ============================================================
+   PHARMACY CONTRAST & CONSISTENCY FIXES
+   ============================================================ */
+
+.rx-small,
+.rx-muted,
+.rx-patient-grid span,
+.rx-history-top span,
+.rx-field,
+.rx-search-item span,
+.rx-search-empty,
+.rx-items-table th,
+.ph-head p,
+.ph-stat .l,
+.rx-row-sub,
+.ph-empty,
+.ph-table th,
+.ph-fields label,
+.ph-login-card p,
+.ph-login-hint {
+    color: var(--rx-muted);
+}
+
+.rx-patient-grid b,
+.rx-field input,
+.rx-field textarea,
+.rx-field select,
+.rx-cell,
+.ph-table td,
+.ph-fields input,
+.ph-fields select,
+.rx-search-wrap input,
+.ph-search input {
+    color: var(--rx-text);
+}
+
+.rx-field input::placeholder,
+.ph-fields input::placeholder,
+.rx-search-wrap input::placeholder,
+.ph-search input::placeholder {
+    color: #6b7f79;
+    opacity: 1;
+}
+
+.rx-field input,
+.rx-field textarea,
+.rx-field select,
+.rx-cell,
+.ph-fields input,
+.ph-fields select,
+.rx-search-wrap,
+.ph-search {
+    border-color: #b6d2c9;
+    background: #ffffff;
+}
+
+.rx-field input:focus,
+.rx-field textarea:focus,
+.rx-field select:focus,
+.rx-cell:focus,
+.ph-fields input:focus,
+.ph-fields select:focus {
+    outline: none;
+    border-color: var(--rx-gold);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
+}
+
+.rx-alert {
+    background: #e6f0fd;
+    color: #173f80;
+    border-color: #b3cdf3;
+}
+
+.rx-alert.danger {
+    background: #fdeaea;
+    color: #8f1d1d;
+    border-color: #f0b4b4;
+}
+
+.rx-alert.muted {
+    background: #f1f5f4;
+    color: #3f5750;
+    border-color: var(--rx-line);
+}
+
+.rx-history-item,
+.rx-row {
+    background: #f8fbfa;
+    border-color: var(--rx-line);
+}
+
+.rx-med-list,
+.rx-med-inline {
+    color: #2f4a43;
+}
+
+.rx-remove {
+    border-color: #f0b4b4;
+    background: #fdeaea;
+    color: #a51f1f;
+}
+
+.rx-remove:hover {
+    background: #fbd5d5;
+}
+
+.ph-btn.gold,
+.ph-btn.blue {
+    background: var(--rx-blue);
+    color: #ffffff;
+    border-color: transparent;
+    box-shadow: 0 6px 16px rgba(11, 90, 84, 0.22);
+}
+
+.ph-btn.gold:hover,
+.ph-btn.blue:hover {
+    background: var(--rx-blue-deep);
+    color: #ffffff;
+}
+
+.ph-btn.ghost {
+    background: #ffffff;
+    border-color: #b6d2c9;
+    color: var(--rx-blue);
+}
+
+.ph-btn.ghost:hover {
+    background: var(--rx-blue-soft);
+    border-color: var(--rx-blue);
+    color: var(--rx-blue-deep);
+}
+
+.ph-btn.danger {
+    background: var(--rx-danger);
+    border-color: transparent;
+    color: #ffffff;
+}
+
+.ph-btn.danger:hover {
+    background: #991b1b;
+    border-color: transparent;
+    color: #ffffff;
+}
+
+.ph-btn:disabled {
+    background: #d7e0dd !important;
+    color: #566661 !important;
+    border-color: #c5d1cd !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+    cursor: not-allowed !important;
+}
+
+.ph-tab {
+    background: #ffffff;
+    color: #3f5750;
+    border-color: #c3d8d2;
+}
+
+.ph-tab:hover {
+    background: var(--rx-blue-soft);
+    border-color: var(--rx-blue);
+    color: var(--rx-blue-deep);
+}
+
+.ph-tab.active {
+    background: var(--rx-blue);
+    border-color: var(--rx-blue);
+    color: #ffffff;
+}
+
+.ph-pill.pending,
+.ph-pill.preparing,
+.ph-pill.partial {
+    background: #fff3dc;
+    color: #8a5300;
+}
+
+.ph-pill.ready,
+.ph-pill.done {
+    background: #e3f5ea;
+    color: #146c43;
+}
+
+.ph-pill.cancelled {
+    background: #fdeaea;
+    color: #a51f1f;
+}
+
+.ph-status-banner {
+    background: #fff3dc;
+    border-color: #f0c987;
+    color: #7a4a00;
+}
+
+.ph-status-banner.ok {
+    background: #e3f5ea;
+    border-color: #a9dcc0;
+    color: #146c43;
+}
+
+.ph-status-banner.err {
+    background: #fdeaea;
+    border-color: #f0b4b4;
+    color: #a51f1f;
+}
+
+.ph-stat::before {
+    background: var(--rx-gold);
+}
+
+.ph-stat.warn::before {
+    background: #d97706;
+}
+
+.ph-stat.danger::before {
+    background: #b91c1c;
+}
+
+.ph-stat.ok::before {
+    background: #15803d;
+}
+
+.ph-table th {
+    background: #eef5f3;
+    color: #243b35;
+    border-bottom: 1px solid var(--rx-line);
+}
+
+.ph-table td {
+    border-bottom: 1px solid #e6efec;
+}
+
+.ph-table tr:hover td {
+    background: #f3f8f7;
+}
+
+.rx-toast {
+    border-left-color: var(--rx-gold);
+    color: var(--rx-text);
+}
+
+.rx-toast.error {
+    border-left-color: var(--rx-danger);
+}
+
+.ph-login-card {
+    border-color: var(--rx-line);
+    box-shadow: 0 18px 44px rgba(16, 42, 37, 0.12);
+}
+
+.ph-login-hint a {
+    color: var(--rx-blue) !important;
+    font-weight: 600;
+}
+
+.rx-card,
+.ph-panel,
+.ph-stat {
+    border-color: var(--rx-line);
+    box-shadow: 0 6px 20px rgba(16, 42, 37, 0.05);
+}
+
+.rx-card-head h3,
+.rx-builder-head h3,
+.ph-head h1,
+.ph-panel-head h3,
+.ph-login-card h1,
+.rx-history-top strong,
+.rx-row-top b,
+.rx-search-item strong,
+.ph-stat .n {
+    color: var(--rx-blue);
+}
+
+.rx-card-head h3 i,
+.rx-builder-head i,
+.rx-search-wrap > i,
+.ph-panel-head h3 i,
+.ph-search i,
+.ph-empty i,
+.ph-eyebrow {
+    color: var(--rx-gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rx-card,
+    .ph-panel,
+    .ph-stat,
+    .ph-btn,
+    .rx-toast {
+        transition: none !important;
+    }
 }

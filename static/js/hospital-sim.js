@@ -17,8 +17,8 @@
 
     var THREE = window.THREE;
     var S = 0.1;
-    var WALL_H = 3.6;
-    var WALL_T = 0.28;
+    var WALL_H = 2.8;
+    var WALL_T = 0.2;
     var WALK_SPEED = 1.15;
     var MAX_PATIENTS = 10;
 
@@ -744,59 +744,58 @@
         // Outer shell + entrance opening
         var outer = { x1: world(18, 0).x, x2: world(982, 0).x, z1: world(0, 18).z, z2: world(0, 682).z };
         var doorX = world(500, 0).x;
-        var OUTER_H = 5.0;
-        addWall(outerMat, outer.x1, outer.z1, outer.x2, outer.z1, OUTER_H, 0.5);
-        addWall(outerMat, outer.x1, outer.z2, doorX - 1.9, outer.z2, OUTER_H, 0.5);
-        addWall(outerMat, doorX + 1.9, outer.z2, outer.x2, outer.z2, OUTER_H, 0.5);
-        addWall(outerMat, outer.x1, outer.z1, outer.x1, outer.z2, OUTER_H, 0.5);
-        addWall(outerMat, outer.x2, outer.z1, outer.x2, outer.z2, OUTER_H, 0.5);
+        addWall(outerMat, outer.x1, outer.z1, outer.x2, outer.z1, 4.4, 0.45);
+        addWall(outerMat, outer.x1, outer.z2, doorX - 1.9, outer.z2, 4.4, 0.45);
+        addWall(outerMat, doorX + 1.9, outer.z2, outer.x2, outer.z2, 4.4, 0.45);
+        addWall(outerMat, outer.x1, outer.z1, outer.x1, outer.z2, 4.4, 0.45);
+        addWall(outerMat, outer.x2, outer.z1, outer.x2, outer.z2, 4.4, 0.45);
 
         // Entrance glass doors with brass frames and handles
         var brass = new THREE.MeshPhongMaterial({ color: 0xc9a227, shininess: 90, specular: 0xfff1c4 });
         [-1.85, 1.85].forEach(function (dx2) {
-            var leaf = box(1.75, 2.9, 0.12, COLORS.glass, { glass: true, cast: false });
-            leaf.position.set(doorX + dx2, 1.45, outer.z2);
+            var leaf = box(1.75, 2.6, 0.12, COLORS.glass, { glass: true, cast: false });
+            leaf.position.set(doorX + dx2, 1.3, outer.z2);
             scene.add(leaf);
         });
-        [[doorX - 1.95, 2.95], [doorX + 1.95, 2.95], [doorX, 2.92]].forEach(function (p, i) {
+        [[doorX - 1.95, 2.65], [doorX + 1.95, 2.65], [doorX, 2.62]].forEach(function (p, i) {
             var bar = i === 2
                 ? box(4.0, 0.1, 0.16, 0xc9a227, { cast: false })
-                : box(0.1, 2.95, 0.16, 0xc9a227, { cast: false });
+                : box(0.1, 2.65, 0.16, 0xc9a227, { cast: false });
             bar.position.set(p[0], p[1], outer.z2);
             scene.add(bar);
         });
         [-0.35, 0.35].forEach(function (hx) {
-            var handle = box(0.05, 0.8, 0.05, 0xd9b95a, { cast: false });
-            handle.position.set(doorX + hx, 1.25, outer.z2 + 0.12);
+            var handle = box(0.05, 0.7, 0.05, 0xd9b95a, { cast: false });
+            handle.position.set(doorX + hx, 1.15, outer.z2 + 0.12);
             scene.add(handle);
         });
 
-        // Windows (taller to match higher walls)
+        // Windows
         for (var wx = -40; wx <= 40; wx += 10) {
             [outer.z1 + 0.25, outer.z2 - 0.25].forEach(function (z) {
-                var win = box(3.0, 2.0, 0.12, COLORS.glass, { glass: true, cast: false });
-                win.position.set(wx, 2.7, z);
+                var win = box(3.0, 1.6, 0.12, COLORS.glass, { glass: true, cast: false });
+                win.position.set(wx, 2.3, z);
                 scene.add(win);
             });
         }
         for (var wz = -24; wz <= 24; wz += 10) {
             [outer.x1 + 0.25, outer.x2 - 0.25].forEach(function (x) {
-                var win2 = box(0.12, 2.0, 3.0, COLORS.glass, { glass: true, cast: false });
-                win2.position.set(x, 2.7, wz);
+                var win2 = box(0.12, 1.6, 3.0, COLORS.glass, { glass: true, cast: false });
+                win2.position.set(x, 2.3, wz);
                 scene.add(win2);
             });
         }
 
         // Facade bands: white stone sill band and a thin gold line
         var frontBand = box(96.4, 0.35, 0.2, 0xf4f7fc, { cast: false });
-        frontBand.position.set(0, 3.95, outer.z2 + 0.1);
+        frontBand.position.set(0, 3.35, outer.z2 + 0.1);
         scene.add(frontBand);
         var goldBand = box(96.4, 0.07, 0.22, 0xc9a227, { cast: false });
-        goldBand.position.set(0, 4.75, outer.z2 + 0.12);
+        goldBand.position.set(0, 4.2, outer.z2 + 0.12);
         scene.add(goldBand);
         [outer.x1, outer.x2].forEach(function (bx) {
             var sideBand = box(0.2, 0.35, 66.4, 0xf4f7fc, { cast: false });
-            sideBand.position.set(bx, 3.95, 0);
+            sideBand.position.set(bx, 3.35, 0);
             scene.add(sideBand);
         });
 
@@ -804,10 +803,9 @@
         var coveMat = new THREE.MeshLambertMaterial({
             color: 0xf6fbff, emissive: 0xe8f2ff, emissiveIntensity: 0.9
         });
-        var coveY = WALL_H - 0.1;
         [-2.7, 2.7].forEach(function (cx3) {
             var cove = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 58), coveMat);
-            cove.position.set(cx3, coveY, 0);
+            cove.position.set(cx3, 2.74, 0);
             scene.add(cove);
         });
 
@@ -853,29 +851,28 @@
 
             // Glass door inside the opening
             var doorZ = bottomOpen ? b.z : a.z;
-            var doorH = 2.7;
-            var glassDoor = box(half * 1.9, doorH, 0.09, COLORS.glass, { glass: true, cast: false });
-            glassDoor.position.set(gapX, doorH / 2, doorZ);
+            var glassDoor = box(half * 1.9, 2.2, 0.09, COLORS.glass, { glass: true, cast: false });
+            glassDoor.position.set(gapX, 1.1, doorZ);
             scene.add(glassDoor);
 
             // Brushed-steel door frame
             var frameMat = new THREE.MeshPhongMaterial({ color: 0xa9b6c6, shininess: 70, specular: 0xe9f2ff });
             [-1, 1].forEach(function (s) {
-                var jamb = new THREE.Mesh(new THREE.BoxGeometry(0.1, doorH + 0.1, WALL_T + 0.06), frameMat);
-                jamb.position.set(gapX + s * (half * 0.95), (doorH + 0.1) / 2, doorZ);
+                var jamb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.3, WALL_T + 0.06), frameMat);
+                jamb.position.set(gapX + s * (half * 0.95), 1.15, doorZ);
                 scene.add(jamb);
             });
             var header = new THREE.Mesh(new THREE.BoxGeometry(half * 1.9 + 0.2, 0.1, WALL_T + 0.06), frameMat);
-            header.position.set(gapX, doorH + 0.05, doorZ);
+            header.position.set(gapX, 2.25, doorZ);
             scene.add(header);
 
-            var lintel = box(half * 2 + 0.3, WALL_H - doorH, 0.24, 0xe3ebf5, { cast: false });
-            lintel.position.set(gapX, (WALL_H + doorH) / 2, doorZ);
+            var lintel = box(half * 2 + 0.3, WALL_H - 2.2, 0.24, 0xe3ebf5, { cast: false });
+            lintel.position.set(gapX, (WALL_H + 2.2) / 2, doorZ);
             scene.add(lintel);
 
             // Department colour band on the door header
             var doorBand = box(half * 2 + 0.36, 0.18, 0.28, deptHex, { cast: false });
-            doorBand.position.set(gapX, doorH + 0.32, doorZ);
+            doorBand.position.set(gapX, 2.58, doorZ);
             scene.add(doorBand);
 
             // Department colour stripe along the floor edge of the room
@@ -1047,8 +1044,6 @@
             scene.add(hedge);
         });
 
-
-
         // Ambulance from the GLB pack, with a simple box fallback.
         var ambX = world(760, 0).x;
         var ambZ = world(0, 700).z;
@@ -1100,27 +1095,27 @@
     /* Removable roof: hidden for isometric, top and walkthrough views. */
     function buildRoof(frontZ) {
         roofGroup = new THREE.Group();
-        var roofY = WALL_H + 1.35;
-        var trimY = WALL_H + 1.1;
+        var roofMat = new THREE.MeshLambertMaterial({ color: 0xdde7f2 });
+        var trimMat = new THREE.MeshLambertMaterial({ color: 0x8fa3ba });
 
         var roof = box(97, 0.4, 67, 0xdde7f2, { cast: false });
-        roof.position.set(0, roofY, 0);
+        roof.position.set(0, 4.75, 0);
         roofGroup.add(roof);
 
         var edge = box(98, 0.55, 68, 0x8fa3ba, { cast: false });
-        edge.position.set(0, trimY, 0);
+        edge.position.set(0, 4.5, 0);
         roofGroup.add(edge);
 
         // Rooftop plant (air handling units and vents)
         [[-26, -12], [-10, -18], [14, -8], [28, 6]].forEach(function (p) {
             var unit = box(4.2, 1.4, 3.4, 0xc4d2e2);
-            unit.position.set(p[0], roofY + 0.95, p[1]);
+            unit.position.set(p[0], 5.7, p[1]);
             roofGroup.add(unit);
         });
 
         // Entrance courtyard trim so the front elevation reads clearly
         var top = box(11, 0.25, 3.6, 0xf2f6fb, { cast: false });
-        top.position.set(0, WALL_H + 0.55, frontZ + 1.2);
+        top.position.set(0, 3.95, frontZ + 1.2);
         roofGroup.add(top);
 
         scene.add(roofGroup);
@@ -1200,19 +1195,6 @@
     function updateStaff(dt) {
         staffRigs.forEach(function (s) {
             s.idleT = (s.idleT || 0) + dt;
-            s.behaviourTimer = (s.behaviourTimer || 0) - dt;
-            if (s.behaviourTimer <= 0) {
-                s.behaviourTimer = 3 + Math.random() * 5;
-                if (s.mode === 'seated') {
-                    s.behaviour = pickBehaviour(false);
-                } else if (s.curve) {
-                    s.behaviour = 'walk';
-                } else {
-                    s.behaviour = (s.rig && s.rig.role === 'doctor')
-                        ? (Math.random() < 0.45 ? 'talk' : 'look')
-                        : pickBehaviour(true);
-                }
-            }
             if (s.curve) {
                 s.progress = (s.progress + (dt * 0.85 * speed) / s.length) % 1;
                 var p = s.curve.getPointAt(s.progress);
@@ -1223,37 +1205,14 @@
                 poseWalk(s.rig, s.phase);
             } else if (s.mode === 'seated') {
                 poseSit(s.rig, s.idleT, s.behaviour || 'look');
-                // Receptionist actively scans the entrance and types/clicks.
-                if (s.rig && s.rig.role === 'receptionist') {
-                    s.rig.headPivot.rotation.y = Math.sin(s.idleT * 0.45) * 0.55;
-                    s.rig.headPivot.rotation.x = 0.06 + Math.sin(s.idleT * 0.9) * 0.04;
-                    s.rig.spine.rotation.y = Math.sin(s.idleT * 0.35) * 0.06;
-                    if (Math.sin(s.idleT * 0.8) > 0.65) {
-                        s.rig.armR.shoulder.rotation.x = -0.72;
-                        s.rig.armR.elbow.rotation.x = -1.18;
-                        s.rig.armL.shoulder.rotation.x = -0.55;
-                        s.rig.armL.elbow.rotation.x = -1.0;
-                    }
-                }
             } else {
                 poseStand(s.rig, s.idleT, s.behaviour || 'look');
-                // Doctors do small consultation gestures (nod / hand explain).
-                if (s.rig && s.rig.role === 'doctor') {
-                    if (s.behaviour === 'talk') {
-                        s.rig.armL.shoulder.rotation.x = -0.35 + Math.sin(s.idleT * 1.6) * 0.08;
-                        s.rig.armL.elbow.rotation.x = -0.75;
-                        s.rig.headPivot.rotation.x = 0.04 + Math.sin(s.idleT * 1.2) * 0.05;
-                    } else {
-                        s.rig.headPivot.rotation.y = Math.sin(s.idleT * 0.25) * 0.35;
-                    }
-                }
             }
         });
     }
 
     /* Ceiling light panels inside each room and along the corridor. */
     function addCeilingLights() {
-        var lightY = WALL_H - 0.12;
         var mat = new THREE.MeshLambertMaterial({ color: 0xf6fbff, emissive: 0xdfefff, emissiveIntensity: 0.7 });
         (stateData.rooms || []).forEach(function (room) {
             var a = world(room.x, room.y);
@@ -1261,14 +1220,14 @@
             [-0.25, 0.25].forEach(function (k) {
                 var light = box((b.x - a.x) * 0.4, 0.06, 0.5, 0xf6fbff, { cast: false });
                 light.material = mat;
-                light.position.set((a.x + b.x) / 2 + (b.x - a.x) * k, lightY, (a.z + b.z) / 2);
+                light.position.set((a.x + b.x) / 2 + (b.x - a.x) * k, 2.72, (a.z + b.z) / 2);
                 scene.add(light);
             });
         });
         for (var z = -30; z <= 30; z += 8) {
             var lamp = box(0.5, 0.06, 2.4, 0xf6fbff, { cast: false });
             lamp.material = mat;
-            lamp.position.set(0, lightY, z);
+            lamp.position.set(0, 2.72, z);
             scene.add(lamp);
         }
     }

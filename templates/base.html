@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
-    <meta name="theme-color" content="#1b6ec2">
+    <meta name="theme-color" content="#065f46">
     <meta name="csrf-token" content="{{ csrf_token }}">
     <title>{% block title %}Multispecialty Hospital{% endblock %} | MediCare Hospital</title>
     <meta name="description" content="{% block meta_description %}MediCare Hospital connects patients, doctors, reception and pharmacy on one hospital record, with face check-in, QR passes, smart queues and an AI assistant.{% endblock %}">
@@ -93,6 +93,26 @@
 </main>
 
 <div class="toast-container" id="toastContainer"></div>
+<script>
+(function () {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    if (!meta || !window.fetch) return;
+    var token = meta.getAttribute('content') || '';
+    var origFetch = window.fetch;
+    window.fetch = function (input, init) {
+        init = init || {};
+        var method = (init.method || 'GET').toUpperCase();
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        var sameOrigin = !/^https?:\/\//i.test(url) || url.indexOf(window.location.origin) === 0;
+        if (token && sameOrigin && method !== 'GET' && method !== 'HEAD') {
+            var headers = new Headers(init.headers || {});
+            if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', token);
+            init.headers = headers;
+        }
+        return origFetch.call(this, input, init);
+    };
+})();
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

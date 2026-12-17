@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
-<meta name="theme-color" content="#2563eb">
+<meta name="theme-color" content="#065f46">
 <meta name="description" content="Sign in to the MediCare Hospital patient portal with face recognition or your patient ID.">
 <title>Patient Portal Sign In | MediCare Hospital</title>
 <style>
@@ -28,7 +28,7 @@
     align-items: center;
     justify-content: center;
     padding: 16px;
-    overflow: hidden;
+    overflow-y: auto;
   }
   /* ---------- full-screen video background ---------- */
   .video-bg {
@@ -70,7 +70,7 @@
     width: 100%;
     max-width: 680px;
     margin: 0 auto;
-    padding: 96px 24px 24px;
+    padding: 32px 16px 24px;
     text-align: center;
   }
   /* ---------- branding ---------- */
@@ -79,7 +79,7 @@
   }
   .logo-mark {
     width: 48px; height: 48px;
-    background: linear-gradient(135deg,#2563eb,#1d4ed8);
+    background: linear-gradient(135deg,#0f766e,#065f46);
     border-radius: 12px;
     display: inline-flex; align-items: center; justify-content: center;
     margin: 0 auto 10px; flex-shrink: 0;
@@ -87,7 +87,7 @@
   }
   .logo-mark svg { width: 24px; height: 24px; }
   .brand-title { font-size: 22px; font-weight: 700; letter-spacing: .04em; color: #ffffff; margin-bottom: 4px; text-shadow: 0 2px 12px rgba(0,0,0,.45); }
-  .brand-tag { font-size: 12px; letter-spacing:.15em; text-transform:uppercase; color:#bfdbfe; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
+  .brand-tag { font-size: 12px; letter-spacing:.15em; text-transform:uppercase; color:#a7f3d0; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
   .brand-sub { font-size: 13px; color:#e2e8f0; margin-top:2px; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
   /* ---------- login panel ---------- */
   .panel {
@@ -105,28 +105,28 @@
   }
   .panel.visible { opacity: 1; transform: translateX(0); }
   .panel h1 { font-size: 22px; font-weight: 600; letter-spacing:-.02em; color:#0f172a; margin-bottom:8px; }
-  .panel .sub { font-size: 13px; color:#64748b; margin-bottom:24px; }
+  .panel .sub { font-size: 13px; color:#475569; margin-bottom:24px; }
   /* ---------- face button ---------- */
   .pp-primary {
     width: 100%; height: 44px;
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    background: #2563eb; color:#fff;
+    background: #0b5a54; color:#fff;
     border: 1px solid transparent; border-radius: 8px;
     font-family: inherit; font-size: 14px; font-weight: 600;
     cursor: pointer; margin-bottom:12px;
     transition: background-color .15s ease;
   }
-  .pp-primary:hover { background:#1d4ed8; }
-  .pp-primary:focus-visible { outline:2px solid #1d4ed8; outline-offset:2px; }
+  .pp-primary:hover { background:#08443f; }
+  .pp-primary:focus-visible { outline:2px solid #0b5a54; outline-offset:2px; }
   .pp-primary svg { width:18px; height:18px; flex-shrink:0; }
-  .pp-primary[disabled] { opacity:.7; cursor:default; }
-  .pp-caption { font-size:12px; line-height:1.5; color:#64748b; text-align:center; margin-top:6px; }
+  .pp-primary[disabled] { background:#d7e0dd; color:#566661; border-color:#c5d1cd; opacity:1; cursor:not-allowed; }
+  .pp-caption { font-size:12px; line-height:1.5; color:#475569; text-align:center; margin-top:6px; }
   /* ---------- OR divider ---------- */
-  .pp-or { display:flex; align-items:center; gap:10px; margin:20px 0; font-size:11px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:#94a3b8; }
+  .pp-or { display:flex; align-items:center; gap:10px; margin:20px 0; font-size:11px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:#64748b; }
   .pp-or::before, .pp-or::after { content:""; flex:1; height:1px; background:#e2e8f0; }
   /* ---------- manual field ---------- */
   .pp-field { position:relative; margin-bottom:16px; }
-  .pp-field svg { position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:#94a3b8; pointer-events:none; }
+  .pp-field svg { position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:#64748b; pointer-events:none; }
   .pp-field input {
     width:100%; height:44px;
     padding:0 12px 0 36px;
@@ -134,26 +134,26 @@
     background:#fff; border:1px solid #cbd5e1; border-radius:8px;
     transition:border-color .15s ease, box-shadow .15s ease;
   }
-  .pp-field input::placeholder { color:#94a3b8; }
-  .pp-field input:focus { outline:none; border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+  .pp-field input::placeholder { color:#64748b; opacity:1; }
+  .pp-field input:focus { outline:none; border-color:#0f766e; box-shadow:0 0 0 3px rgba(15, 118, 110,.18); }
   .pp-secondary {
     width:100%; height:44px;
     display:inline-flex; align-items:center; justify-content:center;
-    background:transparent; color:#2563eb;
-    border:1px solid #2563eb; border-radius:8px;
+    background:#ffffff; color:#0b5a54;
+    border:1px solid #0b5a54; border-radius:8px;
     font-family:inherit; font-size:14px; font-weight:600;
     cursor:pointer; transition:background-color .15s ease;
   }
-  .pp-secondary:hover { background:#eff6ff; }
-  .pp-secondary:focus-visible { outline:2px solid #1d4ed8; outline-offset:2px; }
-  .pp-secondary[disabled] { opacity:.7; cursor:default; }
+  .pp-secondary:hover { background:#e6f4f1; }
+  .pp-secondary:focus-visible { outline:2px solid #0b5a54; outline-offset:2px; }
+  .pp-secondary[disabled] { background:#d7e0dd; color:#566661; border-color:#c5d1cd; opacity:1; cursor:not-allowed; }
   /* ---------- messages ---------- */
   .pp-alert { display:none; margin-top:12px; padding:10px 12px; border-radius:8px; border:1px solid transparent; font-size:12.5px; line-height:1.45; }
-  .pp-alert.is-ok { display:block; background:#eff6ff; border-color:#bfdbfe; color:#1e40af; }
+  .pp-alert.is-ok { display:block; background:#ecfdf5; border-color:#a7f3d0; color:#065f46; }
   .pp-alert.is-err { display:block; background:#fef2f2; border-color:#fecaca; color:#b91c1c; }
   /* ---------- footer note ---------- */
-  .pp-foot { margin-top:24px; padding-top:16px; border-top:1px solid #f1f5f9; font-size:11.5px; line-height:1.5; color:#64748b; }
-  .pp-foot svg { width:14px; height:14px; flex-shrink:0; margin-top:1px; color:#94a3b8; }
+  .pp-foot { margin-top:24px; padding-top:16px; border-top:1px solid #e2e8f0; font-size:11.5px; line-height:1.5; color:#475569; }
+  .pp-foot svg { width:14px; height:14px; flex-shrink:0; margin-top:1px; color:#64748b; }
   .pp-label { display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:8px; text-align:left; }
   .pp-hidden-cam { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; left:-9999px; }
   /* ---------- reduced motion tweaks ---------- */
@@ -221,6 +221,10 @@
       <div class="pp-alert" id="msg" role="status" aria-live="polite"></div>
 
       <div class="pp-foot">
+        <div style="margin-bottom:10px; display:flex; justify-content:center; gap:16px; font-size:12.5px;">
+          <a href="/" style="color:#065f46; font-weight:600; text-decoration:none;">← Back to Home</a>
+          <a href="/register" style="color:#065f46; font-weight:600; text-decoration:none;">New Patient? Register</a>
+        </div>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="4" y="10" width="16" height="10" rx="2"/>
           <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
@@ -247,6 +251,13 @@
         });
       }
       showAll();
+      if (window.location.hash === '#manual') {
+        var pidInput = document.getElementById('pid');
+        if (pidInput) {
+          pidInput.scrollIntoView({ block: 'center' });
+          setTimeout(function() { try { pidInput.focus(); } catch (e) {} }, 60);
+        }
+      }
       var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       var bg = document.getElementById('bgVideo');
       if (bg) {
@@ -280,6 +291,11 @@
       if (statusEl) statusEl.textContent = text;
     }
     function wait(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+
+    /* Every patient login goes to the patient dashboard. */
+    function loginTarget() {
+      return '/dashboard';
+    }
 
     function startCam() {
       if (stream) return Promise.resolve(stream);
@@ -321,7 +337,7 @@
           if (d && d.success) {
             showMsg('Verified. Redirecting…', true);
             setStatus('Welcome back.');
-            setTimeout(function() { location.href = '/dashboard'; }, 700);
+            setTimeout(function() { location.href = loginTarget(); }, 700);
             return;
           }
           showMsg((d && d.message) || 'Face not recognised. Try again or use your Patient ID.', false);
@@ -358,7 +374,7 @@
       }).then(function(r) { return r.json(); }).then(function(d) {
         if (d && d.success) {
           showMsg('Signed in. Redirecting…', true);
-          setTimeout(function() { location.href = '/dashboard'; }, 600);
+          setTimeout(function() { location.href = loginTarget(); }, 600);
           return;
         }
         showMsg((d && d.message) || 'Sign-in failed. Check your details and try again.', false);
