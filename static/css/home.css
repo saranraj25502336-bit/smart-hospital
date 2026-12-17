@@ -3231,3 +3231,31 @@ body.nh-site {
         padding: 9px 0;
     }
 }
+
+/* Mobile only: on scroll, hide the white navbar and logo; keep only the menu button */
+@media (max-width: 960px) {
+    .nh-nav .nh-logo {
+        transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+
+    .nh-nav.is-stuck {
+        background: transparent;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        box-shadow: none;
+        padding: 10px 0;
+    }
+
+    .nh-nav.is-stuck .nh-logo {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .nh-nav.is-stuck .nh-nav-toggle {
+        border-color: rgba(255, 255, 255, 0.55);
+        background: rgba(15, 35, 55, 0.55);
+        color: #fff;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    }
+}
