@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
 <meta name="theme-color" content="#1b6ec2">
-<meta name="description" content="Live MediCare Hospital hospital simulation of queues, beds, staff and patient flow.">
-    <title>Hospital Simulation | MediCare Hospital</title>
+<meta name="description" content="Live SM Smart Hospital Hospital hospital simulation of queues, beds, staff and patient flow.">
+    <title>Hospital Simulation | SM Smart Hospital Hospital</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/simulation.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
@@ -16,9 +17,9 @@
 
     <header class="sim-top">
         <div class="sim-brand">
-            <div class="sim-logo"><i class="fas fa-heart-pulse"></i></div>
+            <div class="sim-logo" style="background:#ffffff;padding:4px 8px;border-radius:8px;width:auto;height:auto;"><img src="{{ url_for('static', filename='img/logo-smart-hospital.png') }}" alt="SM Smart Hospital" style="height:32px;width:auto;display:block;"></div>
             <div>
-                <div class="sim-brand-name">MediCare <span>AI</span></div>
+                <div class="sim-brand-name">SM Smart Hospital <span>AI</span></div>
                 <div class="sim-brand-sub">Multispecialty Hospital</div>
             </div>
         </div>

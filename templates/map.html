@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
 <meta name="theme-color" content="#1b6ec2">
-<meta name="description" content="Interactive MediCare Hospital hospital map with floors, departments and step-by-step indoor directions.">
-    <title>Hospital Map | MediCare Hospital</title>
+<meta name="description" content="Interactive SM Smart Hospital hospital map with floors, departments and step-by-step indoor directions.">
+    <title>Hospital Map | SM Smart Hospital</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/minimap.css') }}">
@@ -64,8 +65,8 @@
 </head>
 <body>
 <div class="map-page">
-    <a class="map-brand" href="/">
-        <i class="fas fa-hospital"></i> MediCare Hospital <span class="badge">Hospital map</span>
+    <a class="map-brand" href="/" aria-label="SM Smart Hospital">
+        <img src="{{ url_for('static', filename='img/logo-smart-hospital.png') }}" alt="SM Smart Hospital" style="height:28px;width:auto;display:block;"> <span class="badge">Hospital map</span>
     </a>
     <div class="map-page-head">
         <div>

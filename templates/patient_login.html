@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
 <meta name="theme-color" content="#065f46">
-<meta name="description" content="Sign in to the MediCare Hospital patient portal with face recognition or your patient ID.">
-<title>Patient Portal Sign In | MediCare Hospital</title>
+<meta name="description" content="Sign in to the SM Smart Hospital patient portal with face recognition or your patient ID.">
+<title>Patient Portal Sign In | SM Smart Hospital</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   * { margin: 0; padding: 0; }
@@ -86,6 +87,8 @@
     color: #fff; font-size: 20px;
   }
   .logo-mark svg { width: 24px; height: 24px; }
+  .brand-logo { display: inline-block; background: #ffffff; padding: 10px 16px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.28); margin-bottom: 12px; }
+  .brand-logo img { display: block; height: 78px; width: auto; }
   .brand-title { font-size: 22px; font-weight: 700; letter-spacing: .04em; color: #ffffff; margin-bottom: 4px; text-shadow: 0 2px 12px rgba(0,0,0,.45); }
   .brand-tag { font-size: 12px; letter-spacing:.15em; text-transform:uppercase; color:#a7f3d0; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
   .brand-sub { font-size: 13px; color:#e2e8f0; margin-top:2px; text-shadow: 0 1px 8px rgba(0,0,0,.4); }
@@ -176,12 +179,9 @@
 
   <div class="page">
     <div class="brand">
-      <div class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
-      <div>
-        <div class="brand-title">MEDICARE HOSPITAL</div>
-        <div class="brand-tag">Multispecialty Hospital</div>
-        <div class="brand-sub">Your Health. Our Priority.</div>
-      </div>
+      <div class="brand-logo"><img src="{{ url_for('static', filename='img/logo-smart-hospital.png') }}" alt="SM Smart Hospital"></div>
+      <div class="brand-tag">Patient Portal</div>
+      <div class="brand-sub">Your Health. Our Priority.</div>
     </div>
 
     <div class="panel" id="panel">

@@ -518,3 +518,11 @@
         transition: none !important;
     }
 }
+
+/* ---------- Brand logo image ---------- */
+.ph-login-logo img {
+    display: block;
+    height: 64px;
+    width: auto;
+    margin-bottom: 10px;
+}

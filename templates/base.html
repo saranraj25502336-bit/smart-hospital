@@ -3,11 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
     <meta name="theme-color" content="#065f46">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <title>{% block title %}Multispecialty Hospital{% endblock %} | MediCare Hospital</title>
-    <meta name="description" content="{% block meta_description %}MediCare Hospital connects patients, doctors, reception and pharmacy on one hospital record, with face check-in, QR passes, smart queues and an AI assistant.{% endblock %}">
+    <title>{% block title %}Multispecialty Hospital{% endblock %} | SM Smart Hospital</title>
+    <meta name="description" content="{% block meta_description %}SM Smart Hospital connects patients, doctors, reception and pharmacy on one hospital record, with face check-in, QR passes, smart queues and an AI assistant.{% endblock %}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600&display=swap">
@@ -22,9 +23,8 @@
 {% set role = nav_role if nav_role is defined else ('pharmacist' if session.get('pharmacist_id') else 'admin' if session.get('admin_logged_in') else 'doctor' if session.get('doctor_id') else 'patient') %}
 {% set path = request.path %}
 <nav class="navbar portal-navbar">
-    <a href="{% if role == 'admin' %}/admin/analytics{% elif role == 'pharmacist' %}/pharmacy{% elif role == 'patient' %}/dashboard{% elif session.get('doctor_id') %}/doctor{% else %}/reception{% endif %}" class="navbar-brand">
-        <div class="brand-icon"><i class="fas fa-hospital"></i></div>
-        <span>MediCare Hospital</span>
+    <a href="{% if role == 'admin' %}/admin/analytics{% elif role == 'pharmacist' %}/pharmacy{% elif role == 'patient' %}/dashboard{% elif session.get('doctor_id') %}/doctor{% else %}/reception{% endif %}" class="navbar-brand" aria-label="SM Smart Hospital">
+        <img class="navbar-logo" src="{{ url_for('static', filename='img/logo-smart-hospital.png') }}" alt="SM Smart Hospital">
         <span class="nav-role-tag">{{ role|capitalize }} Portal</span>
     </a>
     <button type="button" class="nav-toggle" onclick="document.body.classList.toggle('nav-open')" aria-label="Toggle menu">

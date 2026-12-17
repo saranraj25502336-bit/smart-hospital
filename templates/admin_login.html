@@ -4,11 +4,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
 <meta name="theme-color" content="#065f46">
 <meta name="csrf-token" content="{{ csrf_token }}">
-<meta name="description" content="Administrator sign-in for the MediCare Hospital control panel: analytics, patients, departments and AI training data.">
-    <title>Admin Login | MediCare Hospital</title>
+<meta name="description" content="Administrator sign-in for the SM Smart Hospital control panel: analytics, patients, departments and AI training data.">
+    <title>Admin Login | SM Smart Hospital</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600&display=swap">
@@ -24,9 +25,7 @@
     <div class="register-page">
         <div class="register-container animate-scaleIn" style="max-width: 420px;">
             <div class="register-header">
-                <div style="width: 60px; height: 60px; background: rgba(15,118,110,0.08); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 28px; color: var(--primary);">
-                    <i class="fas fa-user-shield"></i>
-                </div>
+                <img class="auth-logo" src="{{ url_for('static', filename='img/logo-smart-hospital.png') }}" alt="SM Smart Hospital">
                 <h2>Admin Login</h2>
                 <p>Hospital Administration Portal</p>
             </div>
