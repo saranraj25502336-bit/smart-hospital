@@ -412,8 +412,8 @@
             if (bioEl) {
                 /* Only facts that exist in the database. */
                 bioEl.textContent = d.dept
-                    ? d.dept + ' specialist at MediCare Hospital.' + (d.days ? ' Consulting on ' + d.days + '.' : '')
-                    : 'Medical specialist at MediCare Hospital.';
+                    ? d.dept + ' specialist at SM Smart Hospital.' + (d.days ? ' Consulting on ' + d.days + '.' : '')
+                    : 'Medical specialist at SM Smart Hospital.';
             }
         }
 

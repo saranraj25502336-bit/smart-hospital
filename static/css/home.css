@@ -3179,3 +3179,55 @@ body.nh-site {
         height: 42px;
     }
 }
+
+/* ============================================================
+   MOBILE FIX — navbar and hero video no longer overlap
+   Desktop view is not changed.
+   ============================================================ */
+@media (max-width: 960px) {
+    .nh-nav:not(.is-stuck) {
+        background: linear-gradient(180deg, rgba(6, 24, 20, 0.78) 0%, rgba(6, 24, 20, 0.42) 72%, rgba(6, 24, 20, 0) 100%);
+    }
+}
+
+@media (max-width: 820px) {
+    .nh-hero {
+        height: auto;
+        min-height: 0;
+        align-items: stretch;
+    }
+
+    .nh-hero-inner {
+        padding: 92px 0 36px;
+        gap: 20px;
+        align-items: start;
+    }
+
+    .nh-hero h1 {
+        margin-bottom: 12px;
+    }
+
+    .nh-hero-actions {
+        margin-top: 18px;
+    }
+
+    .nh-hero-signin {
+        margin-top: 12px;
+    }
+
+    .nh-hero-card {
+        padding: 18px;
+    }
+
+    .nh-hero-card > p {
+        margin-bottom: 8px;
+    }
+
+    .nh-hero-list {
+        margin-bottom: 12px;
+    }
+
+    .nh-hero-list li {
+        padding: 9px 0;
+    }
+}
