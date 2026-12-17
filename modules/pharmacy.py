@@ -232,11 +232,14 @@ def login():
         password = data.get('password') or ''
         if not email or not password:
             return jsonify({'success': False, 'message': 'Email and password are required.'})
-        # Administrator credentials also open the pharmacy (admin / admin123 by default).
+        # Administrator credentials also open the pharmacy.
+        import hmac as _hmac
         import os as _os
         admin_user = (_os.environ.get('ADMIN_USERNAME') or '').strip().lower()
         admin_pass = _os.environ.get('ADMIN_PASSWORD') or ''
-        if admin_user and email == admin_user and admin_pass and password == admin_pass:
+        if (admin_user and admin_pass
+                and _hmac.compare_digest(email, admin_user)
+                and _hmac.compare_digest(password, admin_pass)):
             session.clear()
             session['pharmacist_id'] = 0
             session['pharmacist_name'] = 'Administrator'

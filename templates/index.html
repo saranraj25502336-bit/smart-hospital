@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
-    <meta name="theme-color" content="#14568f">
+    <meta name="theme-color" content="#065f46">
     <title>MediCare Hospital — Multispecialty Hospital</title>
     <meta name="csrf-token" content="{{ csrf_token }}">
     <meta name="description" content="MediCare Hospital is a multispecialty hospital with cardiology, neurology, orthopaedics, paediatrics and more. Book an appointment, check in online and collect medicines at the hospital pharmacy.">
@@ -18,10 +18,13 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-booking.css') }}">
     <script src="{{ url_for('static', filename='vendor/lucide/lucide.min.js') }}" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
     <script src="{{ url_for('static', filename='js/home.js') }}" defer></script>
 </head>
 
 <body class="nh-site">
+<div class="nh-scroll-progress" id="nhScrollProgress" aria-hidden="true"></div>
 
 <!-- ================= NAVIGATION ================= -->
 <nav class="nh-nav" id="nhNav" aria-label="Main navigation">
@@ -47,11 +50,17 @@
         <div class="nh-nav-actions">
             <div class="nh-dd" data-dd>
                 <button type="button" class="nh-dd-btn" id="patientDdBtn" aria-expanded="false" aria-haspopup="true" aria-controls="patientDdMenu">
-                    Patient Login <i data-lucide="chevron-down" aria-hidden="true"></i>
+                    {% if session.get('patient_id') %}{{ session.get('patient_name') or 'My Account' }}{% else %}Patient Login{% endif %} <i data-lucide="chevron-down" aria-hidden="true"></i>
                 </button>
                 <ul class="nh-dd-menu" id="patientDdMenu" aria-labelledby="patientDdBtn">
+                    {% if session.get('patient_id') %}
+                    <li><a href="/dashboard"><i data-lucide="layout-dashboard" aria-hidden="true"></i> My Dashboard</a></li>
+                    <li><a href="/my-queue"><i data-lucide="list-ordered" aria-hidden="true"></i> My Queue</a></li>
+                    <li><a href="/logout"><i data-lucide="log-out" aria-hidden="true"></i> Sign Out</a></li>
+                    {% else %}
                     <li><a href="#" data-open-login="patient"><i data-lucide="log-in" aria-hidden="true"></i> Patient Login</a></li>
                     <li><a href="/register"><i data-lucide="user-plus" aria-hidden="true"></i> Patient Registration</a></li>
+                    {% endif %}
                 </ul>
             </div>
 
@@ -103,12 +112,18 @@
 
         <div class="nh-m-acc">
             <button type="button" class="nh-m-acc-btn" aria-expanded="false" aria-controls="mPatientPanel">
-                <span>Patient Login</span>
+                <span>{% if session.get('patient_id') %}{{ session.get('patient_name') or 'My Account' }}{% else %}Patient Login{% endif %}</span>
                 <i data-lucide="chevron-down" aria-hidden="true"></i>
             </button>
             <div class="nh-m-acc-panel" id="mPatientPanel" hidden>
+                {% if session.get('patient_id') %}
+                <a href="/dashboard">My Dashboard</a>
+                <a href="/my-queue">My Queue</a>
+                <a href="/logout">Sign Out</a>
+                {% else %}
                 <a href="#" data-open-login="patient">Patient Login</a>
                 <a href="/register">Patient Registration</a>
+                {% endif %}
             </div>
         </div>
 
@@ -157,16 +172,25 @@
             <p>Sign in to see your appointments, live queue position and prescriptions.</p>
             <ul class="nh-hero-list">
                 <li>
-                    <i data-lucide="scan-face" aria-hidden="true"></i>
-                    <div><strong>Face login</strong><span>Look at the camera to sign in</span></div>
+                    <a class="nh-hero-link" href="/patient-login">
+                        <i data-lucide="scan-face" aria-hidden="true"></i>
+                        <div><strong>Face login</strong><span>Look at the camera to sign in</span></div>
+                        <span class="nh-hero-arrow" aria-hidden="true"><i data-lucide="arrow-right"></i></span>
+                    </a>
                 </li>
                 <li>
-                    <i data-lucide="id-card" aria-hidden="true"></i>
-                    <div><strong>Patient ID or email</strong><span>Sign in with your details</span></div>
+                    <a class="nh-hero-link" href="/patient-login#manual">
+                        <i data-lucide="id-card" aria-hidden="true"></i>
+                        <div><strong>Patient ID or email</strong><span>Sign in with your details</span></div>
+                        <span class="nh-hero-arrow" aria-hidden="true"><i data-lucide="arrow-right"></i></span>
+                    </a>
                 </li>
                 <li>
-                    <i data-lucide="pill" aria-hidden="true"></i>
-                    <div><strong>Pharmacy pickup</strong><span>Collect medicines after your visit</span></div>
+                    <a class="nh-hero-link" href="/pharmacy/collect">
+                        <i data-lucide="pill" aria-hidden="true"></i>
+                        <div><strong>Pharmacy pickup</strong><span>Collect medicines after your visit</span></div>
+                        <span class="nh-hero-arrow" aria-hidden="true"><i data-lucide="arrow-right"></i></span>
+                    </a>
                 </li>
             </ul>
             <a href="#" class="nh-btn nh-btn--primary" data-open-login="patient"><i data-lucide="log-in" aria-hidden="true"></i> Patient Login</a>
@@ -211,7 +235,7 @@
                     data-name="{{ doctor.name }}"
                     data-spec="{{ doctor.specialization or '' }}"
                     data-dept="{{ dept }}"
-                    data-days="{{ doctor.available_days or '' }}"
+                    data-days="{{ (doctor.available_days or '')|replace(',', ', ') }}"
                     data-time="{{ doctor.available_time or '' }}"
                     aria-label="Show {{ doctor.name }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
                 {% if doctor.image %}
@@ -228,6 +252,7 @@
     </div>
 
     <aside class="nh-team-panel" aria-label="Doctor selection">
+        <div class="nh-team-progress" aria-hidden="true"><span id="nhTeamProgress"></span></div>
         <div class="nh-team-nav">
             <button type="button" id="nhTeamPrev" aria-label="Previous specialist"><i data-lucide="arrow-left" aria-hidden="true"></i></button>
             <span class="nh-team-counter" id="nhTeamCounter">01 / {{ '%02d'|format(doctors[:8]|length) }}</span>
@@ -238,43 +263,62 @@
 {% endif %}
 
 <!-- ================= DEPARTMENTS ================= -->
-<section class="nh-section nh-section--grey" id="departments">
+<section class="nh-section nh-section--grey nh-section--departments" id="departments">
     <div class="nh-wrap">
         <div class="nh-section-head">
             <span class="nh-kicker">Our departments</span>
             <h2>Departments and specialties</h2>
-            <p>Experienced consultants across twelve departments. Choose a department to book a consultation.</p>
+            <p>Experienced consultants and hospital services across twelve core areas. Choose a department to book a consultation.</p>
         </div>
 
-        <div class="nh-spec-grid">
-            {% set specialties = [
-                ('cardiology', 'Cardiology', 'Heart check-ups, ECG, chest pain and cardiac follow-up.'),
-                ('dermatology', 'Dermatology', 'Skin, hair and nail conditions for every age.'),
-                ('ophthalmology', 'Ophthalmology', 'Vision tests, eye pressure and eye surgery.'),
-                ('orthopaedics', 'Orthopaedics', 'Bones, joints, sports injury and fractures.'),
-                ('paediatrics', 'Paediatrics', 'Care for infants, children and teenagers.'),
-                ('neurology', 'Neurology', 'Brain, spine and nerve conditions.'),
-                ('ent', 'ENT', 'Ear, nose, throat and hearing care.'),
-                ('general-medicine', 'General Medicine', 'Everyday illness, fever, infection and long-term care.'),
-                ('pharmacy', 'Pharmacy', 'Prescription review, medicine stock and pickup.'),
-                ('pathology', 'Pathology Lab', 'Blood tests, sample collection and reports.'),
-                ('billing', 'Billing', 'Bills, insurance papers and receipts.'),
-                ('imaging', 'Imaging', 'X-ray, CT, ultrasound and scan services.')
-            ] %}
-            {% for slug, name, text in specialties %}
-            <a class="nh-spec" href="{{ '/pharmacy-login' if slug == 'pharmacy' else '#appointment' }}">
-                <div class="nh-spec-media">
-                    <img src="{{ url_for('static', filename='img/specialties/' ~ slug ~ '.jpg') }}"
-                         alt="{{ name }} department" loading="lazy" width="600" height="400">
-                </div>
-                <div class="nh-spec-body">
-                    <h3>{{ name }}</h3>
-                    <p>{{ text }}</p>
-                    <span class="nh-spec-link">{{ 'Open pharmacy' if slug == 'pharmacy' else 'Book a consultation' }} <i data-lucide="arrow-right" aria-hidden="true"></i></span>
-                </div>
-            </a>
-            {% endfor %}
+        {% set specialties = [
+            ('cardiology', 'Cardiology', 'Heart check-ups, ECG, chest pain and cardiac follow-up.'),
+            ('dermatology', 'Dermatology', 'Skin, hair and nail conditions for every age.'),
+            ('ophthalmology', 'Ophthalmology', 'Vision tests, eye pressure and eye surgery.'),
+            ('orthopaedics', 'Orthopaedics', 'Bones, joints, sports injury and fractures.'),
+            ('paediatrics', 'Paediatrics', 'Care for infants, children and teenagers.'),
+            ('neurology', 'Neurology', 'Brain, spine and nerve conditions.'),
+            ('ent', 'ENT', 'Ear, nose, throat and hearing care.'),
+            ('general-medicine', 'General Medicine', 'Everyday illness, fever, infection and long-term care.'),
+            ('pharmacy', 'Pharmacy', 'Prescription review, medicine stock and pickup.'),
+            ('pathology', 'Pathology Lab', 'Blood tests, sample collection and reports.'),
+            ('billing', 'Billing', 'Bills, insurance papers and receipts.'),
+            ('imaging', 'Imaging', 'X-ray, CT, ultrasound and scan services.')
+        ] %}
+        {% set dshow_starts = {
+            'cardiology': 0.45,
+            'imaging': 2.95,
+            'ophthalmology': 5.45,
+            'general-medicine': 7.95,
+            'ent': 10.45,
+            'neurology': 12.95,
+            'dermatology': 15.45,
+            'orthopaedics': 17.95,
+            'paediatrics': 20.45,
+            'pathology': 22.95,
+            'pharmacy': 25.45,
+            'billing': 27.95
+        } %}
+
+        <div class="nh-dshow" id="nhDshow" aria-label="Department showcase">
+            <video class="nh-dshow-video" id="nhDshowVideo" muted loop playsinline preload="metadata" tabindex="-1" aria-hidden="true"
+                   poster="{{ url_for('static', filename='video/r1-poster.jpg') }}">
+                <source src="{{ url_for('static', filename='video/r1.webm') }}" type="video/webm">
+            </video>
+            <div class="nh-dshow-scrim" aria-hidden="true"></div>
+            <div class="nh-dshow-copy" id="nhDshowCopy">
+                <span class="nh-dshow-kicker">Department <span id="nhDshowIndex">01</span> of 12</span>
+                <h3 id="nhDshowName">Billing</h3>
+                <p id="nhDshowText">Bills, insurance papers and receipts.</p>
+                <a class="nh-dshow-cta" id="nhDshowCta" href="#appointment">Book a consultation</a>
+            </div>
+            <div class="nh-dshow-steps" role="group" aria-label="Choose a department">
+                {% for slug, name, text in specialties %}
+                <button type="button" class="nh-dshow-step" data-start="{{ dshow_starts[slug] }}" data-slug="{{ slug }}" data-name="{{ name }}" data-text="{{ text }}" aria-label="Show {{ name }}"><span></span></button>
+                {% endfor %}
+            </div>
         </div>
+
     </div>
 </section>
 

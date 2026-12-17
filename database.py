@@ -621,7 +621,11 @@ def add_doctor(name, specialization, email=None, phone=None,
 
 def get_all_doctors():
     db = Database()
-    return db.fetch_all("SELECT * FROM doctors ORDER BY name")
+    return db.fetch_all(
+        "SELECT doctor_id, name, specialization, email, phone, "
+        "available_days, available_time, image, is_active, created_at "
+        "FROM doctors ORDER BY name"
+    )
 
 
 def get_public_doctors():
@@ -1538,14 +1542,24 @@ def get_doctor_patient_ids(doctor_id):
 def get_doctors_with_departments():
     """Active doctors plus the department they serve — used by the login picker."""
     db = Database()
-    return db.fetch_all(
+    rows = db.fetch_all(
         "SELECT d.doctor_id, d.name, d.specialization, d.image, d.available_days, "
         "dep.department_id, dep.name AS department_name "
         "FROM doctors d "
         "LEFT JOIN departments dep ON dep.doctor_id = d.doctor_id "
         "WHERE d.is_active = 1 "
-        "ORDER BY dep.department_id IS NULL, dep.department_id, d.name"
-    )
+        "ORDER BY dep.department_id IS NULL, dep.department_id, d.doctor_id, d.name"
+    ) or []
+    seen = set()
+    unique = []
+    for row in rows:
+        key = (row.get('name') or '').strip().lower()
+        if key and key in seen:
+            continue
+        if key:
+            seen.add(key)
+        unique.append(row)
+    return unique
 
 
 def get_doctor_patients(doctor_id):

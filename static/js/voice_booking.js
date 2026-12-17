@@ -369,12 +369,21 @@
             var data = new Uint8Array(state.analyser.frequencyBinCount);
             var bars = el.level ? el.level.querySelectorAll('span') : [];
             if (el.level) el.level.classList.add('is-active');
+            var heardSpeech = false;
+            var lastVoiceAt = Date.now();
             function tick() {
                 if (!state.recording || !state.analyser) return;
                 state.analyser.getByteFrequencyData(data);
                 var sum = 0;
                 for (var i = 0; i < data.length; i++) sum += data[i];
                 var avg = sum / data.length;
+                if (avg > 12) {
+                    heardSpeech = true;
+                    lastVoiceAt = Date.now();
+                } else if (heardSpeech && (Date.now() - lastVoiceAt) > 1600 && (Date.now() - state.recordStart) > 900) {
+                    stopRecording(true);
+                    return;
+                }
                 for (var b = 0; b < bars.length; b++) {
                     var h = 4 + Math.min(10, Math.round((avg / 80) * (4 + b)));
                     bars[b].style.height = h + 'px';

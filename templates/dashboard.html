@@ -65,8 +65,7 @@
                 </div>
                 {% if journey.checkin %}
                 <p class="selfcheck-hint" style="color: var(--success); font-weight: 600;">
-                    <i class="fas fa-circle-check"></i> You are already checked in today{% if journey.token %} — token <b>{{ journey.token.token_code }}</b>{% endif %}.
-                    Checking in again is blocked by RULE 008 and returns this same token.
+                    <i class="fas fa-circle-check"></i> You are already checked in today{% if journey.token %} — token <b>{{ journey.token.token_code }}</b>{% endif %}. Your existing active queue token is shown below.
                 </p>
                 {% endif %}
                 <div class="mode-tabs">

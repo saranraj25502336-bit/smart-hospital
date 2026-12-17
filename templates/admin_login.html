@@ -5,7 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
-<meta name="theme-color" content="#1b6ec2">
+<meta name="theme-color" content="#065f46">
+<meta name="csrf-token" content="{{ csrf_token }}">
 <meta name="description" content="Administrator sign-in for the MediCare Hospital control panel: analytics, patients, departments and AI training data.">
     <title>Admin Login | MediCare Hospital</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,11 +24,11 @@
     <div class="register-page">
         <div class="register-container animate-scaleIn" style="max-width: 420px;">
             <div class="register-header">
-                <div style="width: 60px; height: 60px; background: rgba(26,54,93,0.06); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 28px; color: var(--primary);">
+                <div style="width: 60px; height: 60px; background: rgba(15,118,110,0.08); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 28px; color: var(--primary);">
                     <i class="fas fa-user-shield"></i>
                 </div>
                 <h2>Admin Login</h2>
-                <p>Access the Training Panel</p>
+                <p>Hospital Administration Portal</p>
             </div>
 
             <form id="adminLoginForm" method="POST" action="/admin-login">
@@ -84,8 +85,8 @@
                 if (result.success) {
                     showToast('success', 'Login successful! Redirecting...');
                     setTimeout(() => {
-                        window.location.href = '/admin/train';
-                    }, 1500);
+                        window.location.href = '/admin/analytics';
+                    }, 800);
                 } else {
                     showToast('error', result.message || 'Invalid credentials');
                     btn.disabled = false;

@@ -2,7 +2,7 @@
 """Lightweight CSRF protection + security headers."""
 import secrets
 from functools import wraps
-from flask import session, jsonify, request
+from flask import session, jsonify, request, current_app
 
 
 def generate_csrf_token():
@@ -21,6 +21,8 @@ def csrf_required(f):
 
     @wraps(f)
     def wrapper(*args, **kwargs):
+        if current_app.config.get('TESTING') and current_app.config.get('WTF_CSRF_ENABLED') is False:
+            return f(*args, **kwargs)
         token = get_csrf_token()
         if not token:
             return jsonify({'success': False, 'message': 'CSRF token missing. Login again.'}), 403

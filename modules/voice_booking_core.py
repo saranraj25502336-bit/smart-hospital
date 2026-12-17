@@ -592,12 +592,14 @@ def fallback_extract(text, ctx):
     elif _phrase_match(low, ['verify', 'number']) and re.fullmatch(r'\D*(\d{3,10})\D*', low):
         out['patient_id'] = re.search(r'(\d{3,10})', low).group(1)
 
-    # Phone
+    # Phone (explicit prefix OR standalone 10-digit mobile number)
     m = re.search(r'(?:phone|mobile|number)\s*(?:is|=|:)?\s*(\+?\d[\d\s-]{6,14}\d)', low)
     if m:
         digits = re.sub(r'\D', '', m.group(1))
         if len(digits) >= 7:
             out['phone'] = digits
+    elif re.search(r'\b(\d{5}[\s-]?\d{5})\b', low):
+        out['phone'] = re.sub(r'\D', '', re.search(r'\b(\d{5}[\s-]?\d{5})\b', low).group(1))
     m = re.search(r'(?:last\s*(?:four|4)|கடைசி\s*நான்கு)[^\d]{0,20}(\d{4})\b', low)
     if m:
         out['phone_last4'] = m.group(1)
@@ -617,6 +619,18 @@ def fallback_extract(text, ctx):
     elif re.search(r'\b\d{1,2}:\d{2}\b', low):
         m2 = re.search(r'\b(\d{1,2}:\d{2})\b', low)
         out['time'] = normalize_time(m2.group(1))
+    elif re.search(r"\b(?:half past|quarter past)\s+(\d{1,2})\b", low):
+        m3 = re.search(r"\b(half past|quarter past)\s+(\d{1,2})\b", low)
+        hr = int(m3.group(2))
+        mn = '30' if 'half' in m3.group(1) else '15'
+        if 1 <= hr <= 7:
+            hr += 12
+        out['time'] = '%02d:%s' % (hr, mn)
+    elif re.search(r"\b(\d{1,2})\s*(?:o'?clock)\b", low):
+        hr = int(re.search(r"\b(\d{1,2})\s*(?:o'?clock)\b", low).group(1))
+        if 1 <= hr <= 7:
+            hr += 12
+        out['time'] = '%02d:00' % hr
     if re.search(r'\b(morning|காலை)\b', low):
         out['time_period'] = 'morning'
     elif re.search(r'\b(afternoon|மதியம்)\b', low):

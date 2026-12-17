@@ -240,9 +240,10 @@ print(f'  Failed: {failed}')
 print(f'  Total:  {passed + failed}')
 print(f'{"=" * 50}')
 
-if failed > 0:
-    print('\nWARNING: Some tests FAILED.')
-    sys.exit(1)
-else:
-    print('\nALL PIPELINE TESTS PASSED - InsightFace integration is ready!')
-    sys.exit(0)
+if __name__ == '__main__':
+    if failed > 0:
+        print('\nWARNING: Some tests FAILED.')
+        sys.exit(1)
+    else:
+        print('\nALL PIPELINE TESTS PASSED - InsightFace integration is ready!')
+        sys.exit(0)

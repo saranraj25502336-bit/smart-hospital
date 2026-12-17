@@ -5,45 +5,69 @@
    ============================================================ */
 
 :root {
-    --primary: #193b59;
-    --primary-light: #24527a;
-    --primary-dark: #12293d;
-    --royal: #1769c2;
-    --royal-light: #397db8;
-    --secondary: #397db8;
-    --secondary-light: #8fc0e6;
-    --secondary-dark: #1769c2;
-    --accent: #1769c2;
-    --accent-light: #dceeff;
+    /* Brand: deep medical teal */
+    --primary: #0f766e;
+    --primary-light: #14b8a6;
+    --primary-dark: #0b5a54;
+    --royal: #0f766e;
+    --royal-light: #14b8a6;
+    --secondary: #0b5a54;
+    --secondary-light: #d1fae5;
+    --secondary-dark: #08443f;
+    --accent: #0f766e;
+    --accent-light: #d9f2ec;
 
+    /* Status colours: one meaning everywhere */
+    --success: #15803d;
+    --success-bg: #e3f5ea;
+    --success-border: #a9dcc0;
+    --warning: #b45309;
+    --warning-bg: #fff3dc;
+    --warning-border: #f0c987;
+    --danger: #b91c1c;
+    --danger-bg: #fdeaea;
+    --danger-border: #f0b4b4;
+    --info: #1a4fa0;
+    --info-bg: #e6f0fd;
+    --info-border: #b3cdf3;
+
+    /* Surfaces */
     --bg-primary: #ffffff;
     --bg-card: #ffffff;
-    --bg-light: #f5f8fb;
-    --bg-cream: #eaf4fc;
-    --bg-dark: #193b59;
-    --bg-gradient: linear-gradient(145deg, #193b59 0%, #1f4d73 100%);
-    --bg-gradient-gold: linear-gradient(145deg, #1769c2 0%, #397db8 100%);
-    --bg-gradient-card: linear-gradient(145deg, #ffffff, #eaf4fc);
+    --bg-light: #f4f8f7;
+    --bg-alt: #e9f3f1;
+    --bg-blue: #eef4fb;
+    --bg-cream: #e9f3f1;
+    --bg-dark: #102a25;
+    --bg-gradient: linear-gradient(145deg, #0f766e 0%, #0b5a54 100%);
+    --bg-gradient-gold: linear-gradient(145deg, #0f766e 0%, #0b5a54 100%);
+    --bg-gradient-card: linear-gradient(145deg, #ffffff, #f4f8f7);
 
-    --text-primary: #203047;
-    --text-secondary: #5a6b7d;
-    --text-muted: #8095a8;
-    --text-gold: #397db8;
+    /* Text */
+    --text-primary: #102a25;
+    --text-secondary: #3f5750;
+    --text-muted: #556b64;
+    --text-gold: #0b5a54;
+    --text-light: #ffffff;
 
-    --shadow-sm: 0 2px 8px rgba(25, 59, 89, 0.06);
-    --shadow-md: 0 10px 30px rgba(25, 59, 89, 0.08);
-    --shadow-lg: 0 18px 48px rgba(25, 59, 89, 0.12);
-    --shadow-xl: 0 26px 70px rgba(25, 59, 89, 0.16);
-    --shadow-gold: 0 8px 24px rgba(57, 125, 184, 0.22);
-    --shadow-gold-lg: 0 16px 38px rgba(57, 125, 184, 0.26);
+    /* Lines */
+    --line: #d3e3de;
+    --line-strong: #b6d2c9;
+
+    --shadow-sm: 0 2px 8px rgba(16, 42, 37, 0.06);
+    --shadow-md: 0 10px 30px rgba(16, 42, 37, 0.08);
+    --shadow-lg: 0 18px 48px rgba(16, 42, 37, 0.12);
+    --shadow-xl: 0 26px 70px rgba(16, 42, 37, 0.16);
+    --shadow-gold: 0 8px 24px rgba(15, 118, 110, 0.22);
+    --shadow-gold-lg: 0 16px 38px rgba(15, 118, 110, 0.26);
 }
 
 /* ============================================================
    PORTAL SHELL
    ============================================================ */
 .portal-body {
-    background: #f5f8fb;
-    color: #203047;
+    background: #f6faf8;
+    color: #0f2922;
     font-family: 'Inter', sans-serif;
 }
 
@@ -54,51 +78,143 @@
 .portal-body h5,
 .portal-body .portal-panel-head h3 {
     font-family: 'Inter', sans-serif;
-    color: #193b59;
+    color: #0f2922;
     letter-spacing: -0.01em;
 }
 
 .portal-navbar {
     background: #ffffff;
-    border-bottom: 1px solid #dfeaf3;
-    box-shadow: 0 4px 20px rgba(25, 59, 89, 0.06);
+    border-bottom: 1px solid #d5e7df;
+    box-shadow: 0 4px 20px rgba(15, 118, 110, 0.06);
 }
 
 .portal-navbar .navbar-brand {
-    color: #193b59;
+    color: #0f2922;
 }
 
 .portal-navbar .navbar-brand .brand-icon {
-    background: linear-gradient(140deg, #eaf4fc, #dceeff);
-    color: #1769c2;
+    background: linear-gradient(140deg, #ecfdf5, #d1fae5);
+    color: #065f46;
     box-shadow: none;
 }
 
 .nav-role-tag {
-    color: #1769c2;
-    border-color: #bcd9f0;
-    background: #eaf4fc;
+    color: #065f46;
+    border-color: #a7f3d0;
+    background: #ecfdf5;
 }
 
 .portal-navbar .navbar-nav li a {
-    color: #4b5f73;
+    color: #475f57;
 }
 
 .portal-navbar .navbar-nav li a:hover,
 .portal-navbar .navbar-nav li a.active {
-    color: #1769c2;
-    background: #eaf4fc;
+    color: #065f46;
+    background: #ecfdf5;
     box-shadow: none;
 }
 
 .portal-navbar .user-badge {
-    background: #f5f8fb;
-    border: 1px solid #dfeaf3;
+    background: #f6faf8;
+    border: 1px solid #d5e7df;
 }
 
 .portal-navbar .user-badge .avatar {
-    background: #dceeff;
-    color: #1769c2;
+    background: #d1fae5;
+}
+
+/* ---------- Portal Page & Card Animations ---------- */
+@keyframes portalFadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+
+.portal-main {
+    animation: portalFadeUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.portal-panel,
+.stat-card,
+.ph-panel,
+.ph-stat,
+.rx-card,
+.metric {
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+                box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+                border-color 0.22s ease;
+}
+
+.portal-panel:hover,
+.stat-card:hover,
+.ph-panel:hover,
+.ph-stat:hover,
+.rx-card:hover,
+.metric:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 28px rgba(15, 118, 110, 0.1);
+    border-color: #a7f3d0;
+}
+
+.btn-gold,
+.btn-royal,
+.btn-outline-royal,
+.ph-btn,
+.mode-tab {
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease,
+                transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+
+.btn-gold:active,
+.btn-royal:active,
+.btn-outline-royal:active,
+.ph-btn:active {
+    transform: scale(0.98);
+}
+
+.stat-card .stat-icon {
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.stat-card:hover .stat-icon {
+    transform: scale(1.08);
+}
+
+.portal-panel {
+    border-radius: 14px;
+    box-shadow: 0 4px 18px rgba(15, 118, 110, 0.05);
+}
+
+.stat-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+}
+
+.stat-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: #0f766e;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.stat-card:hover::before {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .portal-main { animation: none; }
+    .portal-panel:hover,
+    .stat-card:hover,
+    .ph-panel:hover,
+    .ph-stat:hover,
+    .rx-card:hover,
+    .metric:hover { transform: none; }
 }
 
 .portal-navbar .user-name {
@@ -110,7 +226,7 @@
 }
 
 .nav-toggle {
-    color: #193b59;
+    color: #0f2922;
     border-color: #dfeaf3;
 }
 
@@ -122,67 +238,131 @@
     background: #ffffff;
     border: 1px solid #dfeaf3;
     border-radius: 18px;
-    box-shadow: 0 8px 24px rgba(25, 59, 89, 0.05);
+    box-shadow: 0 8px 24px rgba(15, 118, 110, 0.05);
 }
 
 .portal-panel-head h3 i,
 .card i,
 .portal-panel-head .meta i {
-    color: #1769c2;
+    color: #065f46;
 }
 
 .portal-empty i {
-    color: #8fc0e6;
+    color: #0f766e;
+    opacity: 0.7;
 }
 
-/* ---------- Buttons ---------- */
-.btn-gold {
-    background: #1769c2;
+/* ---------- Buttons (High-Contrast Medical Teal-Green & White) ---------- */
+.btn-gold,
+.portal-body .btn-primary,
+.btn-submit,
+.btn-primary {
+    background: #0f766e;
+    color: #ffffff;
+    border-color: transparent;
+    box-shadow: 0 6px 18px rgba(15, 118, 110, 0.18);
+}
+
+.btn-gold:hover,
+.portal-body .btn-primary:hover,
+.btn-submit:hover,
+.btn-primary:hover {
+    background: #065f46;
     color: #ffffff;
 }
 
-.btn-gold:hover {
-    background: #1257a3;
-}
-
 .btn-royal {
-    background: #193b59;
+    background: #0f2922;
     color: #ffffff;
 }
 
 .btn-royal:hover {
-    background: #24527a;
+    background: #144336;
+    color: #ffffff;
 }
 
 .btn-outline-royal {
-    color: #1769c2;
-    border-color: #8fc0e6;
+    background: #ffffff;
+    color: #0f766e;
+    border: 1px solid #b7d7c9;
 }
 
 .btn-outline-royal:hover {
-    background: #eaf4fc;
+    background: #ecfdf5;
+    border-color: #0f766e;
+    color: #065f46;
 }
 
-.portal-body .btn-primary {
-    background: #1769c2;
-    color: #ffffff;
-    box-shadow: 0 8px 20px rgba(23, 105, 194, 0.22);
-}
-
+.btn-secondary,
 .portal-body .btn-secondary {
-    background: #eaf4fc;
-    color: #193b59;
+    background: #ecfdf5;
+    color: #0f2922;
+    border: 1px solid #b7d7c9;
+}
+
+.btn-secondary:hover,
+.portal-body .btn-secondary:hover {
+    background: #d1fae5;
+    border-color: #0f766e;
+    color: #065f46;
+}
+
+.btn-success {
+    background: #059669;
+    color: #ffffff;
+}
+
+.btn-success:hover {
+    background: #047857;
+    color: #ffffff;
+}
+
+.btn-danger {
+    background: #dc2626;
+    color: #ffffff;
+}
+
+.btn-danger:hover {
+    background: #b91c1c;
+    color: #ffffff;
+}
+
+.camera-btn {
+    background: #0f766e;
+    color: #ffffff;
+    border: 1px solid transparent;
+    transition: background-color 0.18s ease, transform 0.16s ease;
+}
+
+.camera-btn:hover {
+    background: #065f46;
+    color: #ffffff;
+}
+
+.mode-tab.active {
+    background: #0f766e;
+    color: #ffffff;
+    border-color: #0f766e;
+}
+
+.btn:disabled,
+.btn-gold:disabled,
+.btn-royal:disabled,
+.btn-submit:disabled,
+.btn-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 /* ---------- Tables ---------- */
 .portal-body table thead th {
-    background: #eaf4fc;
-    color: #193b59;
-    border-bottom: 1px solid #dfeaf3;
+    background: #ecfdf5;
+    color: #0f2922;
+    border-bottom: 1px solid #d5e7df;
 }
 
 .portal-body table tbody tr:hover {
-    background: #f5f8fb;
+    background: #f6faf8;
 }
 
 /* ---------- Status pills ---------- */
@@ -206,8 +386,8 @@
 
 /* ---------- Journey (patient dashboard) ---------- */
 .journey-step.done .journey-dot {
-    background: #1769c2;
-    border-color: #1769c2;
+    background: #065f46;
+    border-color: #065f46;
 }
 
 .journey-step .journey-dot {
@@ -250,7 +430,7 @@
 .nh-login-head h3 {
     font-family: 'Inter', sans-serif;
     font-size: 1.12rem;
-    color: #193b59;
+    color: #0f2922;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -258,7 +438,7 @@
 }
 
 .nh-login-head h3 i {
-    color: #1769c2;
+    color: #065f46;
 }
 
 .nh-login-close {
@@ -267,13 +447,13 @@
     border-radius: 50%;
     border: 1px solid #dfeaf3;
     background: #f5f8fb;
-    color: #193b59;
+    color: #0f2922;
     cursor: pointer;
 }
 
 .nh-login-close:hover {
-    background: #eaf4fc;
-    color: #1769c2;
+    background: #ecfdf5;
+    color: #065f46;
 }
 
 .nh-login-tabs {
@@ -303,7 +483,7 @@
 }
 
 .nh-login-tab.active {
-    background: #1769c2;
+    background: #065f46;
     color: #ffffff;
     box-shadow: 0 6px 16px rgba(23, 105, 194, 0.24);
 }
@@ -323,7 +503,7 @@
     border-radius: 12px;
     display: block;
     margin: 0 auto;
-    background: #dceeff;
+    background: #d1fae5;
     aspect-ratio: 4 / 3;
     object-fit: cover;
 }
@@ -338,7 +518,7 @@
     display: block;
     font-size: 0.78rem;
     font-weight: 600;
-    color: #193b59;
+    color: #0f2922;
     margin-bottom: 6px;
 }
 
@@ -356,7 +536,7 @@
 }
 
 .nh-login-input:focus {
-    border-color: #1769c2;
+    border-color: #065f46;
     background: #ffffff;
     box-shadow: 0 0 0 3px rgba(23, 105, 194, 0.12);
 }
@@ -365,8 +545,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    background: #eaf4fc;
-    color: #1769c2;
+    background: #ecfdf5;
+    color: #065f46;
     border-radius: 12px;
     padding: 10px 12px;
     font-size: 0.8rem;
@@ -380,7 +560,7 @@
 }
 
 .nh-login-foot a {
-    color: #1769c2;
+    color: #065f46;
     text-decoration: none;
     font-weight: 600;
 }
@@ -401,7 +581,7 @@
 .nh-book-modal .modal-header h3,
 .nh-profile-modal .modal-header h3 {
     font-family: 'Inter', sans-serif;
-    color: #193b59;
+    color: #0f2922;
     font-size: 1.02rem;
     margin: 0;
 }
@@ -430,13 +610,13 @@
     height: 70px;
     border-radius: 18px;
     object-fit: cover;
-    background: #eaf4fc;
+    background: #ecfdf5;
 }
 
 .nh-profile-spec {
     font-size: 0.92rem;
     font-weight: 700;
-    color: #1769c2;
+    color: #065f46;
     margin-bottom: 4px;
 }
 
@@ -464,7 +644,7 @@
 }
 
 .nh-profile-list dt i {
-    color: #1769c2;
+    color: #065f46;
 }
 
 .nh-profile-list dd {
@@ -480,11 +660,11 @@
    ============================================================ */
 .chatbot-panel {
     border: 1px solid #dfeaf3;
-    box-shadow: 0 24px 60px rgba(25, 59, 89, 0.18);
+    box-shadow: 0 24px 60px rgba(15, 118, 110, 0.18);
 }
 
 .chatbot-header {
-    background: linear-gradient(135deg, #1769c2, #397db8);
+    background: linear-gradient(135deg, #065f46, #0f766e);
     color: #ffffff;
 }
 
@@ -499,8 +679,43 @@
     color: #ffffff;
 }
 
+.chatbot-panel {
+    width: min(400px, calc(100vw - 24px));
+    height: min(560px, calc(100dvh - 110px));
+    min-height: 360px;
+    max-height: calc(100dvh - 96px);
+    border-color: #d5e7df;
+}
+
+.chatbot-header,
+.chatbot-speech-bar,
+.chatbot-suggestions,
+.chatbot-input {
+    flex-shrink: 0;
+}
+
 .chatbot-messages {
-    background: #f5f8fb;
+    flex: 1 1 auto;
+    min-height: 150px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #f6faf8;
+}
+
+.message-content {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.message.user .message-content {
+    background: #065f46;
+    color: #ffffff;
+}
+
+.message.bot .message-content {
+    background: #ffffff;
+    color: #0f2922;
+    border: 1px solid #d5e7df;
 }
 
 .chatbot-speech-bar {
@@ -515,7 +730,7 @@
 }
 
 .message.user .message-content {
-    background: #1769c2;
+    background: #065f46;
     color: #ffffff;
 }
 
@@ -526,29 +741,29 @@
 }
 
 .chatbot-toggle {
-    background: linear-gradient(135deg, #1769c2, #397db8);
+    background: linear-gradient(135deg, #065f46, #0f766e);
     box-shadow: 0 12px 30px rgba(23, 105, 194, 0.32);
 }
 
 .msg-speak-btn {
     border-color: #cfe2f1;
-    color: #1769c2;
+    color: #065f46;
 }
 
 .msg-speak-btn:hover {
-    background: #1769c2;
+    background: #065f46;
     color: #ffffff;
 }
 
 .tts-toggle-btn.active {
     background: #ffffff;
-    color: #1769c2;
+    color: #065f46;
     border-color: #ffffff;
     box-shadow: none;
 }
 
 .chatbot-toggle {
-    background: linear-gradient(135deg, #1769c2, #397db8);
+    background: linear-gradient(135deg, #065f46, #0f766e);
     color: #ffffff;
     border: 2px solid #ffffff;
     box-shadow: 0 14px 34px rgba(23, 105, 194, 0.35);
@@ -565,7 +780,7 @@
 }
 
 .chatbot-toggle:hover {
-    border-color: #dceeff;
+    border-color: #d1fae5;
     box-shadow: 0 16px 40px rgba(23, 105, 194, 0.45);
 }
 
@@ -587,44 +802,890 @@
 .portal-body input[type="password"],
 .portal-body select,
 .portal-body textarea {
-    border-color: #dfeaf3;
-    background: #f5f8fb;
-    color: #203047;
+    border-color: #d5e7df;
+    background: #f6faf8;
+    color: #0f2922;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
 .form-control:focus,
 .portal-body input:focus,
 .portal-body select:focus,
 .portal-body textarea:focus {
-    border-color: #1769c2;
+    border-color: #0f766e;
     background: #ffffff;
-    box-shadow: 0 0 0 3px rgba(23, 105, 194, 0.12);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
     outline: none;
 }
 
-.btn-submit,
-.btn-primary {
-    background: #1769c2;
-    color: #ffffff;
-}
-
-.btn-submit:hover,
-.btn-primary:hover {
-    background: #1257a3;
-    color: #ffffff;
-}
-
-/* ---------- Login and auth pages ---------- */
+/* ---------- Login, auth & modal transitions ---------- */
 .login-container,
 .auth-card,
 .login-card {
-    border-color: #dfeaf3;
-    box-shadow: 0 22px 60px rgba(25, 59, 89, 0.12);
+    border-color: #d5e7df;
+    box-shadow: 0 22px 60px rgba(15, 118, 110, 0.12);
+}
+
+.modal-overlay.active .modal,
+.login-overlay.active .login-modal {
+    animation: portalFadeUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* ---------- Mobile portal navbar ---------- */
 @media (max-width: 1100px) {
     .portal-navbar {
         flex-wrap: wrap;
+    }
+}
+
+/* ============================================================
+   COLOUR, CONTRAST & UI CONSISTENCY AUDIT FIXES
+   Balanced teal brand + neutral surfaces + semantic status colours
+   ============================================================ */
+
+html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+}
+
+body.portal-body {
+    background: var(--bg-light);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+}
+
+.portal-body h1,
+.portal-body h2,
+.portal-body h3,
+.portal-body h4,
+.portal-body h5 {
+    color: var(--text-primary);
+}
+
+.portal-body p,
+.portal-body li,
+.portal-body td,
+.portal-body label {
+    color: inherit;
+}
+
+.portal-body .text-muted,
+.portal-body .meta,
+.portal-body small,
+.portal-body .portal-empty,
+.portal-body .portal-panel-head .meta,
+.portal-body .portal-page-head p,
+.portal-body .journey-hint,
+.portal-body .journey-label,
+.portal-body .selfcheck-hint {
+    color: var(--text-muted);
+}
+
+/* ---------- Focus ring for keyboard users ---------- */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+    outline: 3px solid rgba(15, 118, 110, 0.55);
+    outline-offset: 2px;
+}
+
+/* ---------- Navigation ---------- */
+.portal-navbar {
+    background: #ffffff;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 4px 18px rgba(16, 42, 37, 0.06);
+}
+
+.portal-navbar .navbar-brand {
+    color: var(--text-primary);
+}
+
+.portal-navbar .navbar-brand .brand-icon {
+    background: linear-gradient(140deg, #0f766e, #0b5a54);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.22);
+}
+
+.nav-role-tag {
+    color: var(--primary-dark);
+    border-color: #a9d6cd;
+    background: #e6f4f1;
+}
+
+.portal-navbar .navbar-nav li a {
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+.portal-navbar .navbar-nav li a i {
+    color: inherit;
+}
+
+.portal-navbar .navbar-nav li a:hover {
+    color: var(--primary-dark);
+    background: #e6f4f1;
+}
+
+.portal-navbar .navbar-nav li a.active {
+    color: #ffffff;
+    background: var(--primary-dark);
+    box-shadow: 0 4px 12px rgba(11, 90, 84, 0.22);
+}
+
+.portal-navbar .user-badge {
+    background: #f4f8f7;
+    border: 1px solid var(--line);
+}
+
+.portal-navbar .user-badge .avatar {
+    background: #d9f2ec;
+    color: var(--primary-dark);
+}
+
+.portal-navbar .user-name {
+    color: var(--text-primary);
+}
+
+.portal-navbar .nav-logout {
+    color: var(--danger) !important;
+    border: 1px solid var(--danger-border);
+    background: #ffffff;
+}
+
+.portal-navbar .nav-logout:hover {
+    background: var(--danger) !important;
+    border-color: var(--danger) !important;
+    color: #ffffff !important;
+}
+
+.nav-toggle {
+    color: var(--primary-dark);
+    background: #ffffff;
+    border: 1px solid var(--line-strong);
+}
+
+.nav-toggle:hover {
+    background: #e6f4f1;
+    border-color: var(--primary);
+}
+
+/* ---------- Buttons: one consistent system ---------- */
+.btn,
+.btn-pro,
+.btn-gold,
+.btn-royal,
+.btn-outline-royal,
+.btn-primary,
+.btn-secondary,
+.btn-submit,
+.btn-success,
+.btn-danger,
+.btn-pro-primary,
+.btn-pro-secondary,
+.btn-pro-ghost,
+.btn-pro-success,
+.btn-pro-danger,
+.camera-btn,
+.mode-tab,
+.ph-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+    line-height: 1.2;
+    border-radius: 10px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease,
+                box-shadow 0.18s ease, transform 0.16s ease;
+}
+
+/* Primary: dark teal + white text */
+.btn-primary,
+.portal-body .btn-primary,
+.btn-gold,
+.btn-royal,
+.btn-submit,
+.btn-pro-primary,
+.camera-btn,
+.ph-btn.gold,
+.ph-btn.blue {
+    background: var(--primary-dark);
+    color: #ffffff;
+    border: 1px solid transparent;
+    box-shadow: 0 6px 16px rgba(11, 90, 84, 0.22);
+}
+
+.btn-primary:hover,
+.portal-body .btn-primary:hover,
+.btn-gold:hover,
+.btn-royal:hover,
+.btn-submit:hover,
+.btn-pro-primary:hover,
+.camera-btn:hover,
+.ph-btn.gold:hover,
+.ph-btn.blue:hover {
+    background: var(--secondary-dark);
+    color: #ffffff;
+    box-shadow: 0 8px 20px rgba(8, 68, 63, 0.28);
+}
+
+.btn-primary:active,
+.btn-gold:active,
+.btn-royal:active,
+.btn-submit:active,
+.btn-pro-primary:active,
+.camera-btn:active,
+.ph-btn:active {
+    transform: scale(0.98);
+}
+
+/* Secondary / outline: white + dark teal text + visible border */
+.btn-secondary,
+.portal-body .btn-secondary,
+.btn-outline-royal,
+.btn-pro-secondary,
+.btn-pro-ghost,
+.ph-btn.ghost,
+.mode-tab {
+    background: #ffffff;
+    color: var(--primary-dark);
+    border: 1px solid var(--line-strong);
+    box-shadow: none;
+}
+
+.btn-secondary:hover,
+.portal-body .btn-secondary:hover,
+.btn-outline-royal:hover,
+.btn-pro-secondary:hover,
+.btn-pro-ghost:hover,
+.ph-btn.ghost:hover,
+.mode-tab:hover {
+    background: #e6f4f1;
+    border-color: var(--primary);
+    color: var(--secondary-dark);
+}
+
+.mode-tab.active {
+    background: var(--primary-dark);
+    border-color: var(--primary-dark);
+    color: #ffffff;
+}
+
+/* Success */
+.btn-success,
+.btn-pro-success {
+    background: var(--success);
+    color: #ffffff;
+    border: 1px solid transparent;
+    box-shadow: 0 6px 16px rgba(21, 128, 61, 0.22);
+}
+
+.btn-success:hover,
+.btn-pro-success:hover {
+    background: #166534;
+    color: #ffffff;
+}
+
+/* Danger */
+.btn-danger,
+.btn-pro-danger,
+.ph-btn.danger {
+    background: var(--danger);
+    color: #ffffff;
+    border: 1px solid transparent;
+    box-shadow: 0 6px 16px rgba(185, 28, 28, 0.2);
+}
+
+.btn-danger:hover,
+.btn-pro-danger:hover,
+.ph-btn.danger:hover {
+    background: #991b1b;
+    color: #ffffff;
+}
+
+/* Outline light button on dark hero panels */
+.btn-outline-light {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    color: #ffffff;
+}
+
+.btn-outline-light:hover {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: #ffffff;
+    color: #ffffff;
+}
+
+/* Disabled: clearly off, no hover motion */
+.btn:disabled,
+.btn[disabled],
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-gold:disabled,
+.btn-royal:disabled,
+.btn-outline-royal:disabled,
+.btn-submit:disabled,
+.btn-pro:disabled,
+.btn-pro-primary:disabled,
+.btn-pro-secondary:disabled,
+.btn-pro-ghost:disabled,
+.btn-pro-success:disabled,
+.btn-pro-danger:disabled,
+.btn-success:disabled,
+.btn-danger:disabled,
+.camera-btn:disabled,
+.mode-tab:disabled,
+.ph-btn:disabled {
+    background: #d7e0dd !important;
+    color: #566661 !important;
+    border-color: #c5d1cd !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+    cursor: not-allowed !important;
+    transform: none !important;
+}
+
+.btn:disabled:hover,
+.btn-primary:disabled:hover,
+.btn-secondary:disabled:hover,
+.btn-gold:disabled:hover,
+.btn-submit:disabled:hover,
+.btn-pro:disabled:hover,
+.ph-btn:disabled:hover {
+    background: #d7e0dd !important;
+    color: #566661 !important;
+    transform: none !important;
+}
+
+/* ---------- Forms ---------- */
+.portal-body label,
+.form-group label,
+.rx-field,
+.ph-fields label {
+    color: #243b35;
+    font-weight: 600;
+}
+
+.form-control,
+.form-control-pro,
+.portal-body input[type="text"],
+.portal-body input[type="email"],
+.portal-body input[type="tel"],
+.portal-body input[type="number"],
+.portal-body input[type="password"],
+.portal-body input[type="date"],
+.portal-body input[type="time"],
+.portal-body select,
+.portal-body textarea,
+.selfcheck-input,
+.rx-field input,
+.rx-field textarea,
+.rx-field select,
+.rx-cell,
+.ph-fields input,
+.ph-fields select {
+    background: #ffffff;
+    color: var(--text-primary);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    box-shadow: none;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.form-control::placeholder,
+.form-control-pro::placeholder,
+.portal-body input::placeholder,
+.portal-body textarea::placeholder,
+.selfcheck-input::placeholder,
+.rx-field input::placeholder,
+.ph-fields input::placeholder {
+    color: #6b7f79;
+    opacity: 1;
+}
+
+.form-control:focus,
+.form-control-pro:focus,
+.portal-body input:focus,
+.portal-body select:focus,
+.portal-body textarea:focus,
+.selfcheck-input:focus,
+.rx-field input:focus,
+.rx-field textarea:focus,
+.rx-field select:focus,
+.rx-cell:focus,
+.ph-fields input:focus,
+.ph-fields select:focus {
+    border-color: var(--primary);
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
+    outline: none;
+}
+
+.form-control:disabled,
+.form-control-pro:disabled,
+.portal-body input:disabled,
+.portal-body select:disabled,
+.portal-body textarea:disabled,
+.selfcheck-input:disabled {
+    background: #eef2f1;
+    color: #5b6b66;
+    border-color: #d3ddda;
+    cursor: not-allowed;
+}
+
+.form-control.error,
+.portal-body input.error,
+.portal-body select.error,
+.portal-body textarea.error,
+.portal-body input[aria-invalid="true"] {
+    border-color: var(--danger);
+    box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.14);
+}
+
+.form-control.success {
+    border-color: var(--success);
+}
+
+.portal-body select option {
+    color: var(--text-primary);
+    background: #ffffff;
+}
+
+.portal-body input[type="checkbox"],
+.portal-body input[type="radio"] {
+    accent-color: var(--primary-dark);
+    width: 16px;
+    height: 16px;
+}
+
+/* ---------- Cards & panels ---------- */
+.portal-panel,
+.card,
+.stat-card,
+.portal-card,
+.rx-card,
+.ph-panel,
+.ph-stat,
+.metric,
+.kpi-card,
+.stat-kpi {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    box-shadow: 0 6px 20px rgba(16, 42, 37, 0.05);
+}
+
+.portal-panel:hover,
+.stat-card:hover,
+.ph-panel:hover,
+.ph-stat:hover,
+.rx-card:hover,
+.metric:hover {
+    border-color: #a9d6cd;
+    box-shadow: 0 12px 28px rgba(16, 42, 37, 0.09);
+}
+
+.portal-panel-head h3 i,
+.card i,
+.portal-panel-head .meta i,
+.portal-panel-head h3 i,
+.portal-page-head h1 i,
+.portal-eyebrow,
+.portal-panel-head h3 i {
+    color: var(--primary-dark);
+}
+
+.portal-empty i {
+    color: var(--primary);
+    opacity: 1;
+}
+
+.portal-avatar {
+    background: linear-gradient(135deg, #0f766e, #0b5a54);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.2), 0 10px 24px rgba(16, 42, 37, 0.18);
+}
+
+.portal-avatar-edit {
+    background: var(--primary-dark);
+    color: #ffffff;
+}
+
+.portal-avatar-edit:hover {
+    background: var(--secondary-dark);
+}
+
+/* Tinted information cards */
+.portal-panel--info,
+.info-card {
+    background: var(--info-bg);
+    border-color: var(--info-border);
+}
+
+/* ---------- Journey stepper ---------- */
+.journey {
+    background: #ffffff;
+    border: 1px solid var(--line);
+}
+
+.journey-step:not(:first-child)::before {
+    background: #dbe7e3;
+}
+
+.journey-step.done:not(:first-child)::before,
+.journey-step.current:not(:first-child)::before {
+    background: var(--primary);
+}
+
+.journey-step .journey-dot {
+    background: #ffffff;
+    border: 2px solid #b6d2c9;
+    color: var(--text-muted);
+}
+
+.journey-step.done .journey-dot {
+    background: var(--primary-dark);
+    border-color: var(--primary-dark);
+    color: #ffffff;
+}
+
+.journey-step.current .journey-dot {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 0 0 5px rgba(15, 118, 110, 0.18);
+}
+
+.journey-step.done .journey-label,
+.journey-step.current .journey-label {
+    color: var(--primary-dark);
+}
+
+.journey-step.done .journey-hint,
+.journey-step.current .journey-hint {
+    color: var(--text-secondary);
+}
+
+/* ---------- Decision card (dark teal, readable) ---------- */
+.decision-card {
+    background: linear-gradient(145deg, #0b5a54 0%, #0f766e 100%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+.decision-title {
+    color: #d1fae5;
+}
+
+.decision-title .dot {
+    background: #d1fae5;
+}
+
+.decision-cell {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.decision-cell .k {
+    color: #d5ece8;
+}
+
+.decision-cell .v,
+.decision-cell.gold .v,
+.decision-cell.token .v {
+    color: #ffffff;
+}
+
+.decision-reason {
+    color: #e2f3f0;
+    border-top-color: rgba(255, 255, 255, 0.2);
+}
+
+.rule-chip {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    color: #ffffff;
+}
+
+/* ---------- Tables ---------- */
+.table-container {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #ffffff;
+}
+
+.portal-body table thead th,
+table thead th,
+.table-pro thead th,
+.ph-table th {
+    background: #eef5f3;
+    color: #243b35;
+    border-bottom: 1px solid var(--line);
+}
+
+.portal-body table tbody td,
+table tbody td,
+.table-pro tbody td,
+.ph-table td {
+    color: var(--text-primary);
+    border-bottom: 1px solid #e6efec;
+}
+
+.portal-body table tbody tr:hover,
+table tbody tr:hover,
+.table-pro tbody tr:hover,
+.ph-table tr:hover td {
+    background: #f3f8f7;
+    transform: none;
+}
+
+.table-pro .mono {
+    color: var(--primary-dark);
+}
+
+/* ---------- Status: one colour per meaning ---------- */
+.status-chip,
+.status-pill,
+.badge,
+.chip,
+.ph-pill {
+    border: 1px solid transparent;
+    font-weight: 700;
+}
+
+/* Success / approved / completed / ready / dispensed */
+.status-chip.approved,
+.status-chip.completed,
+.status-chip.consulting,
+.status-pill.approved,
+.status-pill.completed,
+.badge-success,
+.chip-success,
+.chip.ok,
+.ph-pill.ready,
+.ph-pill.done {
+    background: var(--success-bg);
+    color: #146c43;
+    border-color: var(--success-border);
+}
+
+/* Warning / pending / preparing / partial / called */
+.status-chip.pending,
+.status-chip.called,
+.status-pill.pending,
+.badge-warning,
+.chip-warning,
+.chip.warn,
+.chip-pending,
+.chip.co,
+.ph-pill.pending,
+.ph-pill.preparing,
+.ph-pill.partial {
+    background: var(--warning-bg);
+    color: #8a5300;
+    border-color: var(--warning-border);
+}
+
+/* Info / waiting / checked in */
+.status-chip.waiting,
+.chip-info,
+.chip.c,
+.badge-primary,
+.badge-royal,
+.badge-gold,
+.chip-primary,
+.chip-gold {
+    background: var(--info-bg);
+    color: #1a4fa0;
+    border-color: var(--info-border);
+}
+
+/* Danger / rejected / cancelled */
+.status-chip.rejected,
+.status-pill.rejected,
+.badge-danger,
+.chip-danger,
+.chip.s,
+.ph-pill.cancelled {
+    background: var(--danger-bg);
+    color: #a51f1f;
+    border-color: var(--danger-border);
+}
+
+/* Neutral */
+.badge-secondary,
+.status-chip.completed,
+.status-pill.completed {
+    background: #eef2f1;
+    color: #3f5750;
+    border-color: #d3ddda;
+}
+
+.badge::before {
+    display: none;
+}
+
+.badge:hover,
+.chip:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+/* ---------- Alerts / banners / toasts ---------- */
+.rx-alert {
+    background: var(--info-bg);
+    color: #173f80;
+    border: 1px solid var(--info-border);
+}
+
+.rx-alert.danger {
+    background: var(--danger-bg);
+    color: #8f1d1d;
+    border-color: var(--danger-border);
+}
+
+.rx-alert.danger i {
+    color: var(--danger);
+}
+
+.rx-alert.muted {
+    background: #f1f5f4;
+    color: var(--text-secondary);
+    border-color: var(--line);
+}
+
+.ph-status-banner {
+    background: var(--warning-bg);
+    border: 1px solid var(--warning-border);
+    color: #7a4a00;
+}
+
+.ph-status-banner.ok {
+    background: var(--success-bg);
+    border-color: var(--success-border);
+    color: #146c43;
+}
+
+.ph-status-banner.err {
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+    color: #a51f1f;
+}
+
+.toast {
+    border-radius: 12px;
+    font-weight: 600;
+    box-shadow: 0 12px 30px rgba(16, 42, 37, 0.18);
+}
+
+.toast-success {
+    background: #146c43;
+    color: #ffffff;
+}
+
+.toast-error {
+    background: #b91c1c;
+    color: #ffffff;
+}
+
+.toast-warning {
+    background: #b45309;
+    color: #ffffff;
+}
+
+.toast-info {
+    background: #1a4fa0;
+    color: #ffffff;
+}
+
+/* ---------- Chatbot ---------- */
+.chatbot-header {
+    background: linear-gradient(135deg, #0b5a54, #0f766e);
+    color: #ffffff;
+}
+
+.chatbot-messages {
+    background: #f4f8f7;
+}
+
+.message.user .message-content {
+    background: var(--primary-dark);
+    color: #ffffff;
+}
+
+.message.bot .message-content {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    color: var(--text-primary);
+}
+
+.chatbot-input input {
+    background: #ffffff;
+    border: 1px solid var(--line-strong);
+    color: var(--text-primary);
+}
+
+.chatbot-toggle {
+    background: linear-gradient(135deg, #0b5a54, #0f766e);
+    color: #ffffff;
+    border: 2px solid #ffffff;
+    box-shadow: 0 12px 28px rgba(11, 90, 84, 0.32);
+}
+
+.msg-speak-btn {
+    border-color: var(--line-strong);
+    color: var(--primary-dark);
+}
+
+.msg-speak-btn:hover {
+    background: var(--primary-dark);
+    color: #ffffff;
+}
+
+/* ---------- Smoothness & reduced motion ---------- */
+.portal-panel,
+.card,
+.stat-card,
+.btn,
+.btn-pro,
+.btn-gold,
+.btn-royal,
+.btn-outline-royal,
+.btn-submit,
+.ph-btn,
+.form-control,
+input,
+select,
+textarea,
+.portal-navbar .navbar-nav li a {
+    transition-duration: 0.18s;
+    transition-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .portal-main { animation: none !important; }
+    .portal-panel:hover,
+    .stat-card:hover,
+    .ph-panel:hover,
+    .ph-stat:hover,
+    .rx-card:hover,
+    .metric:hover,
+    .btn:hover,
+    .btn-pro:hover,
+    .btn-gold:hover,
+    .btn-royal:hover,
+    .btn-submit:hover,
+    .ph-btn:hover {
+        transform: none !important;
+    }
+    .status-chip.called,
+    .journey-step.current .journey-dot {
+        animation: none !important;
     }
 }

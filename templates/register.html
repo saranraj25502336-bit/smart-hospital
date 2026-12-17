@@ -5,7 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
-<meta name="theme-color" content="#1b6ec2">
+<meta name="theme-color" content="#065f46">
+<meta name="csrf-token" content="{{ csrf_token }}">
 <meta name="description" content="Register as a MediCare Hospital patient to book appointments, enrol face recognition login and get a digital health record.">
     <title>Patient Registration | MediCare Hospital</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,11 +21,14 @@
 
 <body>
     <!-- Navbar -->
-    <nav class="navbar">
+    <nav class="navbar portal-navbar">
         <a href="/" class="navbar-brand">
             <div class="brand-icon"><i class="fas fa-hospital"></i></div>
             <span>MediCare Hospital</span>
         </a>
+        <button type="button" class="nav-toggle" onclick="document.body.classList.toggle('nav-open')" aria-label="Toggle menu">
+            <i class="fas fa-bars"></i>
+        </button>
         <ul class="navbar-nav">
             <li><a href="/"><i class="fas fa-home"></i> Home</a></li>
             <li><a href="/register" class="active"><i class="fas fa-user-plus"></i> Register</a></li>
@@ -34,9 +38,9 @@
 
     <!-- Registration Page -->
     <div class="register-page-wrapper">
-        <div class="register-container animate-scaleIn">
+        <div class="register-container">
             <div class="register-header">
-                <div style="width: 60px; height: 60px; background: rgba(189,30,46,0.06); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 28px; color: var(--secondary);">
+                <div style="width: 60px; height: 60px; background: rgba(15, 118, 110,0.08); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 28px; color: var(--primary);">
                     <i class="fas fa-user-plus"></i>
                 </div>
                 <h2>New Patient Registration</h2>
@@ -94,8 +98,8 @@
                             <button type="button" class="camera-btn" id="captureFaceBtn" onclick="captureFace()">
                                 <i class="fas fa-camera"></i> Capture Face
                             </button>
-                            <button type="button" class="camera-btn" id="skipFaceBtn" onclick="skipFace()" style="background: var(--text-secondary);">
-                                <i class="fas fa-skip"></i> Skip Face
+                            <button type="button" class="camera-btn" id="skipFaceBtn" onclick="skipFace()" style="background:#ffffff;color:#0b5a54;border:1px solid #b6d2c9;">
+                                <i class="fas fa-forward"></i> Skip Face
                             </button>
                         </div>
                     </div>
