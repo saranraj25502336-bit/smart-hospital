@@ -1,4 +1,4 @@
-<div id="hospitalMap" class="mm" data-dept="{{ selected_dept }}">
+<div id="hospitalMap" class="mm" data-dept="{{ selected_dept if selected_dept is not none else '' }}">
   <div class="mm-head">
     <div class="mm-title">
       <i class="fas fa-route" aria-hidden="true"></i> Getting there
