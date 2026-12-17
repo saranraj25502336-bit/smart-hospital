@@ -559,6 +559,30 @@
     font-size: 0.8rem;
 }
 
+.nh-login-message {
+    display: none;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+.nh-login-message.is-ok {
+    display: block;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+}
+
+.nh-login-message.is-err {
+    display: block;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+}
+
 .nh-login-foot a {
     color: #065f46;
     text-decoration: none;

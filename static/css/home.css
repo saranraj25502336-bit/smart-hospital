@@ -2007,7 +2007,7 @@ body.nh-menu-open {
 .nh-site .toast-container {
     top: 84px;
     right: 16px;
-    z-index: 960;
+    z-index: 2100;
 }
 
 .nh-site .chatbot-toggle {
