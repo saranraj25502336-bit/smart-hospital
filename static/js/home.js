@@ -645,6 +645,8 @@
         if (!overlay) return;
         overlay.classList.add('active');
 
+        setLoginMessage('');
+
         var title = document.getElementById('loginModalTitle');
         var faceTab = document.getElementById('faceTab');
         var manualTab = document.getElementById('manualTab');
@@ -672,10 +674,19 @@
         }
     };
 
+    function setLoginMessage(text, ok) {
+        var el = document.getElementById('loginMessage');
+        if (!el) return;
+        el.textContent = text || '';
+        el.className = 'nh-login-message' + (text ? (ok ? ' is-ok' : ' is-err') : '');
+    }
+    window.setLoginMessage = setLoginMessage;
+
     window.closeLogin = function () {
         var overlay = document.getElementById('loginOverlay');
         if (overlay) overlay.classList.remove('active');
         stopLoginCamera();
+        setLoginMessage('');
         if (document.body) document.body.style.overflow = '';
     };
 
@@ -751,6 +762,7 @@
         canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
         var imageData = canvas.toDataURL('image/jpeg', 0.9);
         if (status) status.textContent = 'Recognizing face...';
+        setLoginMessage('');
 
         fetch('/face-login', {
             method: 'POST',
@@ -760,16 +772,18 @@
             .then(function (r) { return r.json(); })
             .then(function (result) {
                 if (result.success) {
-                    window.showToast('success', 'Login successful. Redirecting...');
+                    var okName = result.name ? ', ' + result.name : '';
+                    if (status) status.textContent = 'Welcome back' + okName + '.';
+                    setLoginMessage('Login successful' + okName + '. Redirecting to your dashboard…', true);
                     setTimeout(goAfterLogin, 1200);
                 } else {
                     if (status) status.textContent = result.message || 'Face not recognized';
-                    window.showToast('error', result.message || 'Face not recognized');
+                    setLoginMessage(result.message || 'Face not recognized', false);
                 }
             })
             .catch(function () {
                 if (status) status.textContent = 'Connection error';
-                window.showToast('error', 'Connection error');
+                setLoginMessage('Connection error. Please try again.', false);
             });
     };
 
@@ -778,9 +792,12 @@
         var input = document.getElementById('loginPatientId');
         var value = input ? input.value.trim() : '';
         if (!value) {
-            window.showToast('error', 'Please enter your patient ID or email');
+            setLoginMessage('Please enter your patient ID or email.', false);
             return;
         }
+        var btn = document.querySelector('#manualLogin button[type="submit"]');
+        if (btn) btn.disabled = true;
+        setLoginMessage('');
         var numeric = /^\d+$/.test(value);
         fetch('/manual-login', {
             method: 'POST',
@@ -793,14 +810,17 @@
             .then(function (r) { return r.json(); })
             .then(function (result) {
                 if (result.success) {
-                    window.showToast('success', 'Login successful. Redirecting...');
+                    var okName = result.name ? ', ' + result.name : '';
+                    setLoginMessage('Login successful' + okName + '. Redirecting to your dashboard…', true);
                     setTimeout(goAfterLogin, 1000);
                 } else {
-                    window.showToast('error', result.message || 'Patient not found');
+                    if (btn) btn.disabled = false;
+                    setLoginMessage(result.message || 'Patient not found', false);
                 }
             })
             .catch(function () {
-                window.showToast('error', 'Connection error. Please try again.');
+                if (btn) btn.disabled = false;
+                setLoginMessage('Connection error. Please try again.', false);
             });
     };
 
