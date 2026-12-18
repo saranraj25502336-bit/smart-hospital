@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>MediCare AI · Hospital Explorer 3D</title>
+  <link rel="stylesheet" href="/static/viewer/hospital-game/styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/static/viewer/hospital-game/vendor/three/three.module.js",
+      "three/addons/": "/static/viewer/hospital-game/vendor/three/addons/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="stage"><canvas id="scene" aria-label="Third-person view of the MediCare AI smart hospital"></canvas></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="location" class="hud-pill">
+      <span id="loc-dot"></span>
+      <div>
+        <small>Location</small>
+        <strong id="loc-name">Main Lobby</strong>
+      </div>
+    </div>
+    <div id="top-actions">
+      <button type="button" id="btn-sound" class="hud-btn" title="Toggle sound" aria-label="Toggle sound">Sound on</button>
+      <button type="button" id="btn-pause" class="hud-btn" title="Pause and settings (ESC)" aria-label="Pause and settings">Menu</button>
+    </div>
+    <div id="cam-badge" class="hud-pill small"><small>Camera</small><strong id="cam-mode-name">Standard</strong></div>
+    <div id="prompt" class="hidden"><span class="keycap" id="prompt-key">E</span><span id="prompt-text">Interact</span></div>
+    <div id="toast" class="hidden"></div>
+    <div id="desktop-hint">W A S D move · Mouse look · Shift sprint · Space jump · E interact · V camera · Wheel zoom · ESC menu</div>
+    <div id="fps" class="hidden"></div>
+  </div>
+
+  <!-- Mobile gameplay controls -->
+  <div id="mobile-ui">
+    <div id="joy-zone" aria-label="Movement joystick">
+      <div id="joy-base"><div id="joy-knob"></div></div>
+    </div>
+    <div id="look-zone" aria-label="Drag to look around"></div>
+    <div id="mobile-buttons">
+      <button type="button" id="btn-sprint" class="m-btn sprint">Sprint</button>
+      <button type="button" id="btn-camera" class="m-btn small-btn">Cam</button>
+      <button type="button" id="btn-jump" class="m-btn small-btn">Jump</button>
+      <button type="button" id="btn-interact" class="m-btn interact">E</button>
+    </div>
+  </div>
+
+  <!-- Start screen -->
+  <div id="start-screen" class="overlay">
+    <div class="card start-card">
+      <div class="brand-row"><div class="mark">+</div><div><h1>MediCare AI <span>Hospital Explorer</span></h1><p>Third-person hospital simulation · 68 × 48 m · 12 departments</p></div></div>
+      <p class="lead">Step into the hospital as Dr. Maya. Walk through the main entrance, visit reception, explore all twelve departments and interact with doors, equipment and staff.</p>
+      <div class="controls-grid desktop-only">
+        <div><b>W A S D</b><span>Walk and strafe</span></div>
+        <div><b>Mouse</b><span>Rotate camera 360°</span></div>
+        <div><b>Shift</b><span>Sprint</span></div>
+        <div><b>Space</b><span>Jump</span></div>
+        <div><b>E</b><span>Open doors and interact</span></div>
+        <div><b>V</b><span>Switch camera mode</span></div>
+        <div><b>Wheel</b><span>Zoom camera in and out</span></div>
+        <div><b>ESC</b><span>Pause and settings</span></div>
+      </div>
+      <div class="controls-grid mobile-only">
+        <div><b>Left joystick</b><span>Walk and strafe</span></div>
+        <div><b>Right drag</b><span>Rotate camera</span></div>
+        <div><b>Sprint</b><span>Hold to run</span></div>
+        <div><b>E</b><span>Open doors and interact</span></div>
+        <div><b>Cam</b><span>Switch camera mode</span></div>
+        <div><b>Jump</b><span>Jump on the spot</span></div>
+      </div>
+      <button type="button" id="btn-enter" class="primary">Enter Hospital</button>
+      <p class="tiny">Click the scene to lock the mouse. Press ESC to release it.</p>
+    </div>
+  </div>
+
+  <!-- Info panel -->
+  <div id="info-panel" class="overlay hidden">
+    <div class="card info-card">
+      <div id="info-badge" class="info-badge">Hospital information</div>
+      <h2 id="info-title">Title</h2>
+      <p id="info-text"></p>
+      <ul id="info-services"></ul>
+      <div class="row">
+        <button type="button" id="btn-info-close" class="primary">Close <span>(E / ESC)</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause / settings -->
+  <div id="pause-menu" class="overlay hidden">
+    <div class="card pause-card">
+      <h2>Paused</h2>
+      <p class="lead small">Adjust your controls and sound. The hospital keeps running behind this menu.</p>
+      <div class="setting">
+        <label for="set-cam-mode">Camera mode</label>
+        <select id="set-cam-mode">
+          <option value="0">Standard third-person</option>
+          <option value="1">Close over-the-shoulder</option>
+          <option value="2">Wide third-person</option>
+          <option value="3">Inspection camera</option>
+        </select>
+      </div>
+      <div class="setting">
+        <label for="set-sens">Camera sensitivity <output id="set-sens-val">1.0</output></label>
+        <input id="set-sens" type="range" min="0.3" max="2.5" step="0.1" value="1.0">
+      </div>
+      <div class="setting">
+        <label for="set-vol">Ambient volume <output id="set-vol-val">55%</output></label>
+        <input id="set-vol" type="range" min="0" max="1" step="0.05" value="0.55">
+      </div>
+      <div class="setting">
+        <label for="set-quality">Render quality</label>
+        <select id="set-quality">
+          <option value="auto">Auto (recommended)</option>
+          <option value="high">High</option>
+          <option value="balanced">Balanced</option>
+        </select>
+      </div>
+      <div class="row">
+        <button type="button" id="btn-resume" class="primary">Resume</button>
+        <button type="button" id="btn-restart" class="secondary">Respawn at entrance</button>
+      </div>
+      <p class="tiny links">Other views: <a href="/hospital-viewer">3D floor-plan viewer</a> · <a href="/general-medicine">General Medicine room</a></p>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div id="loading">
+    <div class="spinner"></div>
+    <p id="loading-text">Loading hospital model…</p>
+  </div>
+
+  <script type="module" src="/static/viewer/hospital-game/js/main.js"></script>
+</body>
+</html>
