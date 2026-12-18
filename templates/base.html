@@ -37,6 +37,7 @@
         <li><a href="/dashboard" class="{{ 'active' if path == '/dashboard' else '' }}"><i class="fas fa-home"></i> Dashboard</a></li>
         <li><a href="/appointments" class="{{ 'active' if path == '/appointments' else '' }}"><i class="fas fa-calendar-check"></i> Appointments</a></li>
         <li><a href="/my-queue" class="{{ 'active' if path in ('/my-queue',) else '' }}"><i class="fas fa-ticket-alt"></i> Live Queue</a></li>
+        <li><a href="/hospital" class="{{ 'active' if path == '/hospital' else '' }}"><i class="fas fa-hospital"></i> 3D Hospital</a></li>
         {% elif role == 'admin' %}
         <li><a href="/admin/analytics" class="{{ 'active' if path == '/admin/analytics' else '' }}"><i class="fas fa-chart-line"></i> Analytics</a></li>
         <li><a href="/admin/patients" class="{{ 'active' if path == '/admin/patients' else '' }}"><i class="fas fa-users"></i> Patients</a></li>
@@ -46,6 +47,7 @@
         <li><a href="/admin/pharmacists" class="{{ 'active' if path == '/admin/pharmacists' else '' }}"><i class="fas fa-user-nurse"></i> Pharmacists</a></li>
         <li><a href="/calls" class="{{ 'active' if path == '/calls' else '' }}"><i class="fas fa-phone"></i> Call Log</a></li>
         <li><a href="/simulation" class="{{ 'active' if path == '/simulation' else '' }}"><i class="fas fa-cube"></i> Simulation</a></li>
+        <li><a href="/hospital" class="{{ 'active' if path == '/hospital' else '' }}"><i class="fas fa-hospital"></i> 3D Hospital</a></li>
         <li><a href="/" class=""><i class="fas fa-globe"></i> Public Site</a></li>
         {% elif role == 'pharmacist' %}
         <li><a href="/pharmacy" class="{{ 'active' if path == '/pharmacy' else '' }}"><i class="fas fa-chart-pie"></i> Overview</a></li>
