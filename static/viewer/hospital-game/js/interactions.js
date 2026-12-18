@@ -1,0 +1,103 @@
+// Proximity interaction system: doors, reception, department info and equipment.
+import * as THREE from 'three';
+
+export class InteractionSystem {
+  constructor(scene, data, env, ui, audio, camera, npcs) {
+    this.scene = scene;
+    this.env = env;
+    this.ui = ui;
+    this.audio = audio;
+    this.camera = camera;
+    this.npcs = npcs;
+    this.items = [];
+    this.current = null;
+    this.time = 0;
+
+    // Doors
+    for (const d of env.doors) {
+      this.items.push({
+        id: 'door_' + d.code, type: 'door', dept: d.code, name: d.name,
+        x: d.x, z: d.z, y: 1.55, radius: 2.05, color: '#0f766e', door: d,
+      });
+    }
+    // Equipment, info points and counters from game_data.json
+    for (const it of data.interactables) {
+      this.items.push(Object.assign({}, it));
+    }
+
+    // Shared floating interaction marker (billboard ring)
+    const ringGeo = new THREE.TorusGeometry(0.23, 0.024, 6, 24);
+    this.markerMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.95, depthTest: false });
+    this.marker = new THREE.Mesh(ringGeo, this.markerMat);
+    this.marker.renderOrder = 20;
+    this.marker.visible = false;
+    this.marker.frustumCulled = false;
+    scene.add(this.marker);
+  }
+
+  update(dt, playerPos, camObj) {
+    this.time += dt;
+    let best = null;
+    let bestScore = Infinity;
+    const px = playerPos.x, pz = playerPos.z;
+    for (const it of this.items) {
+      const dx = px - it.x, dz = pz - it.z;
+      const d2 = dx * dx + dz * dz;
+      const r = it.radius;
+      if (d2 > r * r) continue;
+      // Prefer doors slightly when standing right at a door, otherwise nearest.
+      const dist = Math.sqrt(d2);
+      const score = dist / r - (it.type === 'door' ? 0.12 : 0);
+      if (score < bestScore) { bestScore = score; best = it; }
+    }
+    this.current = best;
+    if (best) {
+      let text;
+      if (best.type === 'door') text = (best.door.open ? 'Close ' : 'Open ') + best.name + ' door';
+      else text = best.prompt;
+      this.ui.setPrompt(text, true, best.type === 'door' ? (best.door.open ? 'Close' : 'Open') : 'Interact');
+      this.marker.visible = true;
+      this.marker.position.set(best.x, best.y + Math.sin(this.time * 3) * 0.04, best.z);
+      this.marker.quaternion.copy(camObj.camera.quaternion);
+      const s = 1 + Math.sin(this.time * 4.5) * 0.08;
+      this.marker.scale.setScalar(s);
+      this.markerMat.color.set(best.color || '#ffd166');
+    } else {
+      this.marker.visible = false;
+      this.ui.setPrompt('', false);
+    }
+  }
+
+  interact(playerPos) {
+    const it = this.current;
+    if (!it) return null;
+    if (it.type === 'door') {
+      const door = it.door;
+      if (door.open) {
+        const ok = this.env.closeDoor(door, playerPos);
+        if (!ok) {
+          this.ui.toast('Step clear of the doorway before you close the door.');
+          this.audio.ui();
+          return 'blocked';
+        }
+        this.audio.door(false);
+        return 'door_closed';
+      }
+      this.env.toggleDoor(door);
+      this.audio.door(true);
+      return 'door_opened';
+    }
+    this.audio.chime();
+    if (it.type === 'reception') {
+      if (this.npcs) this.npcs.triggerReceptionWave();
+    }
+    this.ui.showInfo({
+      title: it.name,
+      text: it.info,
+      services: it.services || null,
+      color: it.color || '#0f766e',
+      kind: it.type,
+    });
+    return 'info';
+  }
+}
