@@ -235,20 +235,17 @@
     <h3><i class="fas fa-hospital" aria-hidden="true"></i> Live 3D Hospital &mdash; Real Patient Movement</h3>
     <div class="portal-actions">
       <span class="status-chip consulting"><i class="fas fa-circle"></i> Live</span>
-      <a href="/simulation{% if selected_dept %}?dept={{ selected_dept }}{% endif %}" target="_blank" rel="noopener" class="btn-outline-royal">Open full view</a>
+      <a href="/hospital" target="_blank" rel="noopener" class="btn-outline-royal">Open full view</a>
     </div>
   </div>
   <p class="text-muted" style="font-size:.82rem; margin:0 0 10px;">
-    Patients walk in from reception, take a seat in the waiting lounge and are called through to their department.
-    Doctors and nurses move through the hospital too.{% if journey.token %}
-    Your own token <b>{{ journey.token.token_code }}</b> is marked with a gold ring.{% endif %}
-    <b>Tap a person to interact:</b> wave, cheer, high-five or tease them. Tap the coloured props for bonus kindness points.
-    Click the 3D view, then use <b>W/A/S/D</b> or click the floor to move, <b>F</b> to follow a person, <b>Space</b> to cheer and <b>Shift</b> to run.
+    Walk through the hospital as Dr. Maya: visit reception, explore all twelve departments and interact with doors, equipment and staff.
+    Click <b>Enter Hospital</b> in the view below, then click the scene to look around.
+    Use <b>W/A/S/D</b> to move, <b>Shift</b> to sprint, <b>Space</b> to jump, <b>E</b> to interact and <b>V</b> to switch camera.
   </p>
   <div class="sim-embed sim-embed-lg">
-    {% set in_room = journey.token and journey.token.status in ['called', 'consulting'] %}
-    <iframe src="/simulation?embed=1{% if in_room and selected_dept %}&dept={{ selected_dept }}{% else %}&view=lobby{% endif %}{% if journey.token %}&you={{ journey.token.token_code|urlencode }}{% endif %}"
-            title="Live 3D hospital simulation" loading="lazy" allow="fullscreen"></iframe>
+    <iframe src="/hospital"
+            title="3D hospital exploration simulation" loading="lazy" allow="fullscreen"></iframe>
   </div>
 </div>
 {% endblock %}
