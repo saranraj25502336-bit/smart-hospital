@@ -1,0 +1,522 @@
+:root {
+    --button-primary: #168F87;
+    --button-primary-hover: #11766F;
+    --button-primary-active: #0D625D;
+    --button-mint: #E5F5F1;
+    --button-mint-hover: #D2EEE7;
+    --button-border: #A8DCD2;
+    --button-text: #145E58;
+    --button-white: #FFFFFF;
+    --button-disabled-bg: #E8EFED;
+    --button-disabled-text: #98A6A1;
+    --button-danger: #C43D3D;
+    --button-danger-hover: #A92E2E;
+    --button-danger-active: #8E2626;
+}
+
+body :where(button:not(.doc-card):not(.dept):not(.button-text):not(.close-modal):not(.nh-login-close):not(.nh-mobile-close):not(.msg-speak-btn):not(.tts-toggle-btn):not(.mic-btn):not(.vb-icon-btn):not(.vb-mic):not(.pause-btn):not(.mm-close):not(#closeInfo)),
+body :where(input[type="button"], input[type="submit"]) {
+    border: 1px solid var(--button-border);
+    border-radius: 10px;
+    background: var(--button-mint);
+    color: var(--button-text);
+    font-family: inherit;
+    font-weight: 600;
+    transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+}
+
+body :where(button:not(.doc-card):not(.dept), input[type="button"], input[type="submit"]):hover:not(:disabled) {
+    border-color: var(--button-border);
+    background: var(--button-mint-hover);
+    color: var(--button-text);
+    box-shadow: none;
+    transform: none;
+}
+
+body :where(button:not(.doc-card):not(.dept), input[type="button"], input[type="submit"]):active:not(:disabled) {
+    border-color: var(--button-border);
+    background: #C2E8DF;
+    color: var(--button-text);
+    box-shadow: none;
+    transform: none;
+}
+
+body button:not(.doc-card):not(.dept):not(.tts-toggle-btn):not(.msg-speak-btn):not(.mic-btn):not(.vb-icon-btn):not(.vb-mic):not(.close-modal):not(.nh-login-close):not(.nh-mobile-close):not(.nav-toggle):not(.pause-btn):not(.mm-btn):not(.mm-close):not(.sim-char-close):not(#closeInfo),
+body input[type="button"],
+body input[type="submit"] {
+    min-height: 40px;
+}
+
+body :is(.button-primary, .btn, .btn.primary, .btn-primary, .btn-gold, .btn-royal, .btn-submit, .btn-success, .btn-pro, .btn-pro-primary, .btn-pro-success, .camera-btn, .btn-pw, .error-btn, .pp-primary, .ph-btn.gold, .ph-btn.blue, .nh-btn--primary, .vb-launch-btn, .vb-mic, .vb-ctl--primary, .vb-text-form button, .sim-focus, input[type="submit"]),
+body.portal-body :is(.btn, .btn.primary, .btn-primary, .btn-gold, .btn-royal, .btn-submit, .btn-success, .btn-pro, .btn-pro-primary, .btn-pro-success, .camera-btn, .btn-pw, .error-btn, .pp-primary, .ph-btn.gold, .ph-btn.blue, .nh-btn--primary, .vb-launch-btn, .vb-mic, .vb-ctl--primary, .vb-text-form button, .sim-focus),
+body #infoGo,
+body :is(.nh-login-tab.active, .ph-tab.active, .mm-view-btn.is-active, .mm-floor.active, .mm-scene-btn.is-playing, .sim-ctrl.is-active, .vb-ctl.is-active, .vb-mic.is-listening, .vb-mic.is-speaking, .vb-mic.is-processing, .mic-btn.listening, .tts-toggle-btn.active),
+body.portal-body :is(.nh-login-tab.active, .ph-tab.active, .mm-view-btn.is-active, .mm-floor.active, .mm-scene-btn.is-playing, .sim-ctrl.is-active, .vb-ctl.is-active, .vb-mic.is-listening, .vb-mic.is-speaking, .vb-mic.is-processing, .mic-btn.listening, .tts-toggle-btn.active),
+body #actions button.active,
+body #views button.active {
+    border-color: var(--button-primary);
+    background: var(--button-primary);
+    color: var(--button-white);
+    box-shadow: 0 2px 6px rgba(13, 98, 93, 0.12);
+}
+
+body :is(.button-primary, .btn, .btn.primary, .btn-primary, .btn-gold, .btn-royal, .btn-submit, .btn-success, .btn-pro, .btn-pro-primary, .btn-pro-success, .camera-btn, .btn-pw, .error-btn, .pp-primary, .ph-btn.gold, .ph-btn.blue, .nh-btn--primary, .vb-launch-btn, .vb-mic, .vb-ctl--primary, .vb-text-form button, .sim-focus, .nh-login-tab.active, .ph-tab.active, .mm-view-btn.is-active, .mm-floor.active, .mm-scene-btn.is-playing, .sim-ctrl.is-active, .vb-ctl.is-active, .vb-mic.is-listening, .vb-mic.is-speaking, .vb-mic.is-processing, .mic-btn.listening, .tts-toggle-btn.active):hover:not(:disabled),
+body.portal-body :is(.btn, .btn.primary, .btn-primary, .btn-gold, .btn-royal, .btn-submit, .btn-success, .btn-pro, .btn-pro-primary, .btn-pro-success, .camera-btn, .btn-pw, .error-btn, .pp-primary, .ph-btn.gold, .ph-btn.blue, .nh-btn--primary, .vb-launch-btn, .vb-mic, .vb-ctl--primary, .vb-text-form button, .sim-focus, .nh-login-tab.active, .ph-tab.active, .mm-view-btn.is-active, .mm-floor.active, .mm-scene-btn.is-playing, .sim-ctrl.is-active, .vb-ctl.is-active, .vb-mic.is-listening, .vb-mic.is-speaking, .vb-mic.is-processing, .mic-btn.listening, .tts-toggle-btn.active):hover:not(:disabled),
+body #infoGo:hover:not(:disabled),
+body #actions button:hover:not(:disabled),
+body #views button.active:hover:not(:disabled) {
+    border-color: var(--button-primary-hover);
+    background: var(--button-primary-hover);
+    color: var(--button-white);
+    box-shadow: 0 2px 6px rgba(13, 98, 93, 0.16);
+    transform: none;
+}
+
+body :is(.button-primary, .btn, .btn.primary, .btn-primary, .btn-gold, .btn-royal, .btn-submit, .btn-success, .btn-pro, .btn-pro-primary, .btn-pro-success, .camera-btn, .btn-pw, .error-btn, .pp-primary, .ph-btn.gold, .ph-btn.blue, .nh-btn--primary, .vb-launch-btn, .vb-mic, .vb-ctl--primary, .vb-text-form button, .sim-focus, .nh-login-tab.active, .ph-tab.active, .mm-view-btn.is-active, .mm-floor.active, .mm-scene-btn.is-playing, .sim-ctrl.is-active, .vb-ctl.is-active, .vb-mic.is-listening, .vb-mic.is-speaking, .vb-mic.is-processing, .mic-btn.listening, .tts-toggle-btn.active):active:not(:disabled),
+body.portal-body :is(.btn, .btn.primary, .btn-primary, .btn-gold, .btn-royal, .btn-submit, .btn-success, .btn-pro, .btn-pro-primary, .btn-pro-success, .camera-btn, .btn-pw, .error-btn, .pp-primary, .ph-btn.gold, .ph-btn.blue, .nh-btn--primary, .vb-launch-btn, .vb-mic, .vb-ctl--primary, .vb-text-form button, .sim-focus, .nh-login-tab.active, .ph-tab.active, .mm-view-btn.is-active, .mm-floor.active, .mm-scene-btn.is-playing, .sim-ctrl.is-active, .vb-ctl.is-active, .vb-mic.is-listening, .vb-mic.is-speaking, .vb-mic.is-processing, .mic-btn.listening, .tts-toggle-btn.active):active:not(:disabled),
+body #infoGo:active:not(:disabled),
+body #actions button:active:not(:disabled),
+body #views button.active:active:not(:disabled) {
+    border-color: var(--button-primary-active);
+    background: var(--button-primary-active);
+    color: var(--button-white);
+    box-shadow: none;
+    transform: none;
+}
+
+body :is(.button-secondary, .btn-secondary, .btn-pro-secondary, .btn.secondary, .ph-tab, .nh-login-tab, .mm-view-btn, .mm-floor, .sim-ctrl, .sim-nav-btn, .vb-ctl, .msg-speak-btn, .tts-toggle-btn, .mic-btn, .nh-mobile-close, .pause-btn, .nav-toggle, .pp-secondary),
+body.portal-body :is(.btn-secondary, .btn-pro-secondary, .btn.secondary, .ph-tab, .nh-login-tab, .mm-view-btn, .mm-floor, .sim-ctrl, .sim-nav-btn, .vb-ctl, .msg-speak-btn, .tts-toggle-btn, .mic-btn, .nh-mobile-close, .pause-btn, .nav-toggle, .pp-secondary),
+body #actions button:not(.active),
+body #views button:not(.active) {
+    border-color: var(--button-border);
+    background: var(--button-mint);
+    color: var(--button-text);
+    box-shadow: none;
+}
+
+body :is(.button-secondary, .btn-secondary, .btn-pro-secondary, .btn.secondary, .ph-tab, .nh-login-tab, .mm-view-btn, .mm-floor, .sim-ctrl, .sim-nav-btn, .vb-ctl, .msg-speak-btn, .tts-toggle-btn, .mic-btn, .nh-mobile-close, .pause-btn, .pp-secondary):hover:not(:disabled),
+body.portal-body :is(.btn-secondary, .btn-pro-secondary, .btn.secondary, .ph-tab, .nh-login-tab, .mm-view-btn, .mm-floor, .sim-ctrl, .sim-nav-btn, .vb-ctl, .msg-speak-btn, .tts-toggle-btn, .mic-btn, .nh-mobile-close, .pause-btn, .pp-secondary):hover:not(:disabled),
+body #actions button:not(.active):hover:not(:disabled),
+body #views button:not(.active):hover:not(:disabled) {
+    border-color: var(--button-border);
+    background: var(--button-mint-hover);
+    color: var(--button-text);
+    box-shadow: none;
+    transform: none;
+}
+
+body :is(.button-secondary, .btn-secondary, .btn-pro-secondary, .btn.secondary, .ph-tab, .nh-login-tab, .mm-view-btn, .mm-floor, .sim-ctrl, .sim-nav-btn, .vb-ctl, .msg-speak-btn, .tts-toggle-btn, .mic-btn, .nh-mobile-close, .pause-btn, .pp-secondary):active:not(:disabled),
+body.portal-body :is(.btn-secondary, .btn-pro-secondary, .btn.secondary, .ph-tab, .nh-login-tab, .mm-view-btn, .mm-floor, .sim-ctrl, .sim-nav-btn, .vb-ctl, .msg-speak-btn, .tts-toggle-btn, .mic-btn, .nh-mobile-close, .pause-btn, .pp-secondary):active:not(:disabled),
+body #actions button:not(.active):active:not(:disabled),
+body #views button:not(.active):active:not(:disabled) {
+    border-color: var(--button-border);
+    background: #C2E8DF;
+    color: var(--button-text);
+    box-shadow: none;
+    transform: none;
+}
+
+body :is(.button-outline, .btn-outline-royal, .btn-outline-light, .btn-pro-ghost, .nh-btn--outline, .ph-btn.ghost, .sim-full, .sim-top .sim-full, .mm-btn),
+body.portal-body :is(.btn-outline-royal, .btn-outline-light, .btn-pro-ghost, .nh-btn--outline, .ph-btn.ghost, .sim-full, .sim-top .sim-full, .mm-btn) {
+    border: 1px solid var(--button-border);
+    background: var(--button-white);
+    color: var(--button-text);
+    box-shadow: none;
+}
+
+body :is(.button-outline, .btn-outline-royal, .btn-outline-light, .btn-pro-ghost, .nh-btn--outline, .ph-btn.ghost, .sim-full, .sim-top .sim-full, .mm-btn):hover:not(:disabled),
+body.portal-body :is(.btn-outline-royal, .btn-outline-light, .btn-pro-ghost, .nh-btn--outline, .ph-btn.ghost, .sim-full, .sim-top .sim-full, .mm-btn):hover:not(:disabled) {
+    border-color: var(--button-primary);
+    background: var(--button-mint-hover);
+    color: var(--button-text);
+    box-shadow: none;
+    transform: none;
+}
+
+body :is(.button-outline, .btn-outline-royal, .btn-outline-light, .btn-pro-ghost, .nh-btn--outline, .ph-btn.ghost, .sim-full, .sim-top .sim-full, .mm-btn):active:not(:disabled),
+body.portal-body :is(.btn-outline-royal, .btn-outline-light, .btn-pro-ghost, .nh-btn--outline, .ph-btn.ghost, .sim-full, .sim-top .sim-full, .mm-btn):active:not(:disabled) {
+    border-color: var(--button-primary-active);
+    background: var(--button-mint);
+    color: var(--button-primary-active);
+    box-shadow: none;
+    transform: none;
+}
+
+body :is(.button-text, .nh-dd-btn, .nh-m-acc-btn, .nh-btn--ghost, .close-modal, .nh-login-close, .nh-mobile-close, .mm-close, .sim-char-close, .vb-icon-btn),
+body.portal-body :is(.nh-dd-btn, .nh-m-acc-btn, .nh-btn--ghost, .close-modal, .nh-login-close, .nh-mobile-close, .mm-close, .sim-char-close, .vb-icon-btn),
+body #closeInfo {
+    border-color: transparent;
+    background: transparent;
+    color: var(--button-text);
+    box-shadow: none;
+}
+
+body :is(.button-text, .nh-dd-btn, .nh-m-acc-btn, .nh-btn--ghost, .close-modal, .nh-login-close, .nh-mobile-close, .mm-close, .sim-char-close, .vb-icon-btn):hover:not(:disabled),
+body.portal-body :is(.nh-dd-btn, .nh-m-acc-btn, .nh-btn--ghost, .close-modal, .nh-login-close, .nh-mobile-close, .mm-close, .sim-char-close, .vb-icon-btn):hover:not(:disabled),
+body #closeInfo:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--button-mint-hover);
+    color: var(--button-primary-hover);
+    box-shadow: none;
+    transform: none;
+}
+
+body :is(.button-text, .nh-dd-btn, .nh-m-acc-btn, .nh-btn--ghost, .close-modal, .nh-login-close, .nh-mobile-close, .mm-close, .sim-char-close, .vb-icon-btn):active:not(:disabled),
+body.portal-body :is(.nh-dd-btn, .nh-m-acc-btn, .nh-btn--ghost, .close-modal, .nh-login-close, .nh-mobile-close, .mm-close, .sim-char-close, .vb-icon-btn):active:not(:disabled),
+body #closeInfo:active:not(:disabled) {
+    background: var(--button-mint);
+    color: var(--button-primary-active);
+    box-shadow: none;
+    transform: none;
+}
+
+body :is(.button-danger, .btn-danger, .btn-pro-danger, .ph-btn.danger, .patient-remove, .rx-remove, .btn-delete),
+body.portal-body :is(.btn-danger, .btn-pro-danger, .ph-btn.danger, .patient-remove, .rx-remove, .btn-delete) {
+    border-color: var(--button-danger);
+    background: var(--button-danger);
+    color: var(--button-white);
+    box-shadow: none;
+}
+
+body :is(.button-danger, .btn-danger, .btn-pro-danger, .ph-btn.danger, .patient-remove, .rx-remove, .btn-delete):hover:not(:disabled),
+body.portal-body :is(.btn-danger, .btn-pro-danger, .ph-btn.danger, .patient-remove, .rx-remove, .btn-delete):hover:not(:disabled) {
+    border-color: var(--button-danger-hover);
+    background: var(--button-danger-hover);
+    color: var(--button-white);
+    box-shadow: none;
+    transform: none;
+}
+
+body :is(.button-danger, .btn-danger, .btn-pro-danger, .ph-btn.danger, .patient-remove, .rx-remove, .btn-delete):active:not(:disabled),
+body.portal-body :is(.btn-danger, .btn-pro-danger, .ph-btn.danger, .patient-remove, .rx-remove, .btn-delete):active:not(:disabled) {
+    border-color: var(--button-danger-active);
+    background: var(--button-danger-active);
+    color: var(--button-white);
+    box-shadow: none;
+    transform: none;
+}
+
+body :is(.nh-btn, .ph-btn, .camera-btn, .btn-pw, .error-btn, .pp-primary, .pp-secondary, .button-primary, .button-secondary, .button-outline, .button-text, .button-danger, .btn, .btn-pro, .btn-gold, .btn-royal, .btn-outline-royal, .btn-primary, .btn-secondary, .btn-submit, .btn-success, .btn-danger, .btn-pro-primary, .btn-pro-secondary, .btn-pro-ghost, .btn-pro-success, .btn-pro-danger) {
+    min-height: 40px;
+    padding: 9px 16px;
+    border-radius: 10px;
+}
+
+body :is(.btn-sm, .btn-pro-sm, .ph-tab, .nh-login-tab, .mm-view-btn, .nav-toggle) {
+    min-height: 36px;
+    padding: 7px 11px;
+    border-radius: 10px;
+}
+
+body :is(.btn-lg, .btn-pro-lg) {
+    min-height: 46px;
+    padding: 11px 20px;
+}
+
+body :is(.vb-launch-btn, .vb-ctl, .sim-ctrl, .sim-full, .sim-focus, .sim-nav-btn, .mm-scene-btn, .mm-floor, .nh-btn--nav),
+body.portal-body :is(.btn, .btn-pro, .btn-gold, .btn-royal, .btn-outline-royal, .btn-primary, .btn-secondary, .btn-submit, .btn-success, .btn-danger, .camera-btn, .nh-btn, .ph-btn, .pp-primary, .pp-secondary) {
+    border-radius: 10px;
+}
+
+body .btn,
+body .btn-pro,
+body .btn-gold,
+body .btn-royal,
+body .btn-outline-royal,
+body .btn-primary,
+body .btn-secondary,
+body .btn-submit,
+body .btn-success,
+body .btn-danger,
+body .camera-btn,
+body .btn-pw,
+body .pp-primary,
+body .pp-secondary,
+body .nh-btn,
+body .ph-btn,
+body .error-btn,
+body .button-primary,
+body .button-secondary,
+body .button-outline,
+body .button-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5em;
+    vertical-align: middle;
+    text-decoration: none;
+}
+
+body :is(.btn-sm, .btn-pro-sm) {
+    padding: 7px 11px;
+}
+
+body .nh-nav:not(.is-stuck) :is(.nh-dd-btn, .nh-btn--nav) {
+    border-color: transparent;
+    background: transparent;
+    color: #FFFFFF;
+    border-radius: 10px;
+}
+
+body .nh-nav:not(.is-stuck) :is(.nh-dd-btn, .nh-btn--nav):hover,
+body .nh-nav:not(.is-stuck) :is(.nh-dd-btn, .nh-btn--nav):focus-visible {
+    border-color: rgba(168, 220, 210, 0.7);
+    background: rgba(22, 143, 135, 0.35);
+    color: #FFFFFF;
+}
+
+body .nh-nav.is-stuck :is(.nh-dd-btn, .nh-btn--nav) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--button-text);
+    border-radius: 10px;
+}
+
+body .nh-nav.is-stuck :is(.nh-dd-btn, .nh-btn--nav):hover,
+body .nh-nav.is-stuck :is(.nh-dd-btn, .nh-btn--nav):focus-visible {
+    border-color: transparent;
+    background: var(--button-mint-hover);
+    color: var(--button-primary-hover);
+}
+
+body .vb-head .vb-icon-btn {
+    border-color: rgba(255, 255, 255, 0.55);
+    background: transparent;
+    color: #FFFFFF;
+}
+
+body .vb-head .vb-icon-btn:hover {
+    border-color: var(--button-border);
+    background: var(--button-mint-hover);
+    color: var(--button-text);
+}
+
+body.portal-body .chatbot-toggle,
+body.nh-site .chatbot-toggle {
+    border-color: var(--button-primary);
+    background: var(--button-primary);
+    color: var(--button-white);
+    box-shadow: 0 2px 6px rgba(13, 98, 93, 0.16);
+}
+
+body.portal-body .chatbot-toggle:hover,
+body.nh-site .chatbot-toggle:hover {
+    border-color: var(--button-primary-hover);
+    background: var(--button-primary-hover);
+    color: var(--button-white);
+    box-shadow: 0 2px 6px rgba(13, 98, 93, 0.18);
+    transform: none;
+}
+
+body :is(.mode-tab, .kiosk-modes button, .log-filters button, .suggestion-chip, .touch-control, .sim-game-actions button, .sim-mini-controls button),
+body.portal-body :is(.mode-tab, .kiosk-modes button, .log-filters button, .suggestion-chip, .touch-control, .sim-game-actions button, .sim-mini-controls button),
+body #btnQR,
+body #btnManual,
+body #tabAudit {
+    border-color: var(--button-border);
+    background: var(--button-mint);
+    color: var(--button-text);
+    box-shadow: none;
+    border-radius: 10px;
+}
+
+body :is(.mode-tab, .kiosk-modes button, .log-filters button, .suggestion-chip, .touch-control, .sim-game-actions button, .sim-mini-controls button):hover:not(:disabled),
+body.portal-body :is(.mode-tab, .kiosk-modes button, .log-filters button, .suggestion-chip, .touch-control, .sim-game-actions button, .sim-mini-controls button):hover:not(:disabled),
+body #btnQR:hover:not(:disabled),
+body #btnManual:hover:not(:disabled),
+body #tabAudit:hover:not(:disabled) {
+    border-color: var(--button-border);
+    background: var(--button-mint-hover);
+    color: var(--button-text);
+    box-shadow: none;
+    transform: none;
+}
+
+body :is(.mode-tab, .kiosk-modes button, .log-filters button, .suggestion-chip, .touch-control, .sim-game-actions button, .sim-mini-controls button):active:not(:disabled),
+body.portal-body :is(.mode-tab, .kiosk-modes button, .log-filters button, .suggestion-chip, .touch-control, .sim-game-actions button, .sim-mini-controls button):active:not(:disabled),
+body #btnQR:active:not(:disabled),
+body #btnManual:active:not(:disabled),
+body #tabAudit:active:not(:disabled) {
+    border-color: var(--button-border);
+    background: #C2E8DF;
+    color: var(--button-text);
+    box-shadow: none;
+    transform: none;
+}
+
+body :is(.mode-tab.active, .kiosk-modes button.active, .log-filters button.active),
+body #btnFace.active,
+body #tabRouting.active {
+    border-color: var(--button-primary);
+    background: var(--button-primary);
+    color: var(--button-white);
+    box-shadow: 0 2px 6px rgba(13, 98, 93, 0.12);
+}
+
+body :is(.mode-tab.active, .kiosk-modes button.active, .log-filters button.active):hover:not(:disabled),
+body #btnFace.active:hover:not(:disabled),
+body #tabRouting.active:hover:not(:disabled) {
+    border-color: var(--button-primary-hover);
+    background: var(--button-primary-hover);
+    color: var(--button-white);
+    box-shadow: 0 2px 6px rgba(13, 98, 93, 0.16);
+    transform: none;
+}
+
+body :is(.mode-tab.active, .kiosk-modes button.active, .log-filters button.active):active:not(:disabled),
+body #btnFace.active:active:not(:disabled),
+body #tabRouting.active:active:not(:disabled) {
+    border-color: var(--button-primary-active);
+    background: var(--button-primary-active);
+    color: var(--button-white);
+    box-shadow: none;
+    transform: none;
+}
+
+body .chatbot-input button:not(.mic-btn) {
+    border-color: var(--button-primary);
+    background: var(--button-primary);
+    color: var(--button-white);
+}
+
+body .chatbot-input button:not(.mic-btn):hover:not(:disabled) {
+    border-color: var(--button-primary-hover);
+    background: var(--button-primary-hover);
+    color: var(--button-white);
+    box-shadow: 0 2px 6px rgba(13, 98, 93, 0.16);
+    transform: none;
+}
+
+body .chatbot-input button:not(.mic-btn):active:not(:disabled) {
+    border-color: var(--button-primary-active);
+    background: var(--button-primary-active);
+    color: var(--button-white);
+    box-shadow: none;
+    transform: none;
+}
+
+body .sim-char-close {
+    border-color: transparent;
+    background: transparent;
+    color: var(--button-text);
+    border-radius: 10px;
+}
+
+body.nh-site .nh-btn--primary {
+    border-color: var(--button-primary);
+    background: var(--button-primary);
+    color: var(--button-white);
+    box-shadow: 0 2px 6px rgba(13, 98, 93, 0.12);
+}
+
+body.nh-site .nh-btn--primary:hover:not(:disabled) {
+    border-color: var(--button-primary-hover);
+    background: var(--button-primary-hover);
+    color: var(--button-white);
+    box-shadow: 0 2px 6px rgba(13, 98, 93, 0.16);
+    transform: none;
+}
+
+body.nh-site .nh-btn--primary:active:not(:disabled) {
+    border-color: var(--button-primary-active);
+    background: var(--button-primary-active);
+    color: var(--button-white);
+    box-shadow: none;
+    transform: none;
+}
+
+body .nh-nav:not(.is-stuck) .nh-btn--primary,
+body .nh-nav.is-stuck .nh-btn--primary {
+    border-color: var(--button-primary);
+    background: var(--button-primary);
+    color: var(--button-white);
+}
+
+body .nh-nav:not(.is-stuck) .nh-btn--primary:hover:not(:disabled),
+body .nh-nav:not(.is-stuck) .nh-btn--primary:focus-visible {
+    border-color: var(--button-primary-hover);
+    background: var(--button-primary-hover);
+    color: var(--button-white);
+}
+
+body .nh-nav.is-stuck .nh-btn--primary:hover:not(:disabled),
+body .nh-nav.is-stuck .nh-btn--primary:focus-visible {
+    border-color: var(--button-primary-hover);
+    background: var(--button-primary-hover);
+    color: var(--button-white);
+}
+
+body .nh-nav:not(.is-stuck) .nh-btn--primary:active:not(:disabled),
+body .nh-nav.is-stuck .nh-btn--primary:active:not(:disabled) {
+    border-color: var(--button-primary-active);
+    background: var(--button-primary-active);
+    color: var(--button-white);
+    box-shadow: none;
+}
+
+body.nh-site .nh-btn--outline {
+    border-color: var(--button-border);
+    background: var(--button-white);
+    color: var(--button-text);
+    box-shadow: none;
+}
+
+body.nh-site .nh-btn--outline:hover:not(:disabled) {
+    border-color: var(--button-primary);
+    background: var(--button-mint-hover);
+    color: var(--button-text);
+    box-shadow: none;
+    transform: none;
+}
+
+body.nh-site .nh-btn--ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--button-text);
+    box-shadow: none;
+}
+
+body.nh-site .nh-btn--ghost:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--button-mint-hover);
+    color: var(--button-primary-hover);
+    box-shadow: none;
+    transform: none;
+}
+
+body .touch-control::before {
+    filter: none;
+}
+
+body :is(.btn, .btn-pro)::before,
+body.portal-body :is(.btn, .btn-pro)::before {
+    content: none;
+    display: none;
+}
+
+body :is(.nh-btn, .btn, .btn-pro, .btn-gold, .btn-royal, .btn-outline-royal, .btn-primary, .btn-secondary, .btn-submit, .btn-success, .btn-danger, .camera-btn, .error-btn, .button-primary, .button-secondary, .button-outline, .button-danger, .ph-btn, .pp-primary, .pp-secondary, .btn-pw, .vb-launch-btn, .vb-ctl, .sim-ctrl, .sim-full, .sim-focus, .sim-nav-btn, .mm-view-btn, .mm-scene-btn, .mm-btn):focus-visible,
+body :is(button:not(.doc-card):not(.dept), input[type="button"], input[type="submit"]):focus-visible {
+    outline: 3px solid rgba(22, 143, 135, 0.32);
+    outline-offset: 2px;
+}
+
+body :is(button:not(.doc-card):not(.dept), input[type="button"], input[type="submit"], .btn, .nh-btn, .ph-btn, .camera-btn, .btn-pw, .error-btn, .pp-primary, .pp-secondary, .button-primary, .button-secondary, .button-outline, .button-danger):disabled,
+body :is(button:not(.doc-card):not(.dept), input[type="button"], input[type="submit"], .btn, .nh-btn, .ph-btn, .camera-btn, .btn-pw, .error-btn, .pp-primary, .pp-secondary, .button-primary, .button-secondary, .button-outline, .button-danger)[disabled] {
+    border-color: var(--button-disabled-bg) !important;
+    background: var(--button-disabled-bg) !important;
+    color: var(--button-disabled-text) !important;
+    box-shadow: none !important;
+    cursor: not-allowed !important;
+    opacity: 1 !important;
+    transform: none !important;
+}
+
+body :is(.is-loading, [aria-busy="true"]) {
+    cursor: progress;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body :is(button:not(.doc-card):not(.dept), input[type="button"], input[type="submit"], .btn, .nh-btn, .ph-btn, .camera-btn, .btn-pw, .error-btn, .pp-primary, .pp-secondary) {
+        transition-duration: 0.01ms;
+    }
+}

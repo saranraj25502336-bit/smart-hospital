@@ -44,7 +44,7 @@ body.walking #sidebar,body.walking #hint,body.walking #legend{display:none}
 @media(max-width:900px){#sidebar{top:auto;bottom:86px;left:10px;right:10px;width:auto;height:84px;overflow-x:auto;overflow-y:hidden;padding:9px}#sidebar h2{display:none}#deptList{display:flex}.dept{width:185px;height:64px;flex:0 0 auto;margin:0 7px 0 0}#info{top:86px;right:10px;left:auto;width:min(92vw,400px);max-height:48vh}#hint,#legend{display:none}#title p{display:none}#title h1{font-size:15px}.logo{width:38px;height:38px}#views{bottom:10px}}
 @media(max-width:600px){#topbar{left:8px;right:8px;top:8px}#actions{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:2px}#actions button{flex:0 0 auto;padding:8px 11px;font-size:12px;min-height:38px}#sidebar{bottom:104px;height:72px}#info{top:64px;right:8px;width:min(94vw,400px);max-height:52vh}#views{bottom:8px;padding:6px}#walkHud{bottom:64px;font-size:11.5px}}
 @media(max-width:380px){#actions button{padding:7px 9px;font-size:11px}.dept{width:160px;margin:0 6px 0 0}}
-</style></head>
+</style><link rel="stylesheet" href="/static/css/button-theme.css"></head>
 <body>
 <div id="loader"><div class="card"><div class="pulse">+</div><h2 style="margin-top:16px">Building Hospital…</h2><p style="color:#678">Wards, doctors, ambulances &amp; gardens loading</p></div></div>
 <div id="app"></div>
@@ -54,7 +54,7 @@ body.walking #sidebar,body.walking #hint,body.walking #legend{display:none}
  </div>
 </header>
 <aside id="sidebar" class="glass"><h2>Departments · Keys 1–9</h2><div id="deptList"></div></aside>
-<section id="info" class="glass"><button id="closeInfo">×</button><span class="tag" id="infoTag">DEPARTMENT</span><h2 id="infoName"></h2><p id="infoDesc"></p><h4 id="infoSub">In charge</h4><p id="infoMeta"></p><h4>Services</h4><div class="chips" id="infoChips"></div><br><button id="infoGo" style="background:#0e8f83;color:#fff;width:100%">🎥 Fly Camera Here</button></section>
+<section id="info" class="glass"><button id="closeInfo">×</button><span class="tag" id="infoTag">DEPARTMENT</span><h2 id="infoName"></h2><p id="infoDesc"></p><h4 id="infoSub">In charge</h4><p id="infoMeta"></p><h4>Services</h4><div class="chips" id="infoChips"></div><br><button id="infoGo" style="width:100%">🎥 Fly Camera Here</button></section>
 <div id="hint" class="glass">🖱 Drag orbit · Scroll zoom · Right-drag pan · <b>WASD</b> move · <b>V</b> walk view · Click anything</div>
 <div id="legend" class="glass"><b>On campus</b>👨‍⚕️ Doctors &nbsp;👩‍⚕️ Nurses<br>🧑‍🤝‍🧑 Patients &nbsp;🚑 Vehicles</div>
 <nav id="views" class="glass"></nav><div id="tooltip"></div>

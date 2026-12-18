@@ -46,6 +46,49 @@
                 </div>
             </div>
 
+            <!-- Stats Grid -->
+            <div class="stats-grid">
+                <div class="stat-card animate-fadeInUp delay-1">
+                    <div class="stat-icon blue">
+                        <i class="fas fa-calendar-check"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h4>{{ appointments|length if appointments else 0 }}</h4>
+                        <p>Appointments</p>
+                    </div>
+                </div>
+
+                <div class="stat-card animate-fadeInUp delay-2">
+                    <div class="stat-icon green">
+                        <i class="fas fa-file-medical"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h4>{{ medical_records|length if medical_records else 0 }}</h4>
+                        <p>Medical Records</p>
+                    </div>
+                </div>
+
+                <div class="stat-card animate-fadeInUp delay-3">
+                    <div class="stat-icon yellow">
+                        <i class="fas fa-user-md"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h4>{{ doctors|length if doctors else 6 }}</h4>
+                        <p>Available Doctors</p>
+                    </div>
+                </div>
+
+                <div class="stat-card animate-fadeInUp delay-4">
+                    <div class="stat-icon red">
+                        <i class="fas fa-heartbeat"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h4>{{ patient.age }}</h4>
+                        <p>Age</p>
+                    </div>
+                </div>
+            </div>
+
             {# ---------- 5-step live patient journey ---------- #}
             <ul class="journey">
                 {% for step in journey.steps %}
@@ -135,49 +178,6 @@
                 {% endif %}
             </div>
             {% endif %}
-
-            <!-- Stats Grid -->
-            <div class="stats-grid">
-                <div class="stat-card animate-fadeInUp delay-1">
-                    <div class="stat-icon blue">
-                        <i class="fas fa-calendar-check"></i>
-                    </div>
-                    <div class="stat-info">
-                        <h4>{{ appointments|length if appointments else 0 }}</h4>
-                        <p>Appointments</p>
-                    </div>
-                </div>
-
-                <div class="stat-card animate-fadeInUp delay-2">
-                    <div class="stat-icon green">
-                        <i class="fas fa-file-medical"></i>
-                    </div>
-                    <div class="stat-info">
-                        <h4>{{ medical_records|length if medical_records else 0 }}</h4>
-                        <p>Medical Records</p>
-                    </div>
-                </div>
-
-                <div class="stat-card animate-fadeInUp delay-3">
-                    <div class="stat-icon yellow">
-                        <i class="fas fa-user-md"></i>
-                    </div>
-                    <div class="stat-info">
-                        <h4>{{ doctors|length if doctors else 6 }}</h4>
-                        <p>Available Doctors</p>
-                    </div>
-                </div>
-
-                <div class="stat-card animate-fadeInUp delay-4">
-                    <div class="stat-icon red">
-                        <i class="fas fa-heartbeat"></i>
-                    </div>
-                    <div class="stat-info">
-                        <h4>{{ patient.age }}</h4>
-                        <p>Age</p>
-                    </div>
-                </div>
-            </div>
 
             <!-- Main Grid -->
             <div class="grid-2">

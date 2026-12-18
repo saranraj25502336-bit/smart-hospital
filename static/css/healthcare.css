@@ -970,8 +970,9 @@ summary:focus-visible,
     color: var(--primary-dark);
 }
 
-.portal-navbar .user-name {
-    color: var(--text-primary);
+.portal-navbar .user-badge .user-name {
+    color: #173b32;
+    font-weight: 700;
 }
 
 .portal-navbar .nav-logout {
@@ -1370,6 +1371,16 @@ summary:focus-visible,
     background: #ffffff;
     border: 2px solid #b6d2c9;
     color: var(--text-muted);
+}
+
+.journey-step .journey-label {
+    color: #344b43;
+    font-size: 0.76rem;
+}
+
+.journey-step .journey-hint {
+    color: #52675f;
+    font-size: 0.72rem;
 }
 
 .journey-step.done .journey-dot {
