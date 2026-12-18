@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/healthcare.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/button-theme.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/premium-refresh.css') }}">
 </head>
 <body class="portal-body">
 {% set role = nav_role if nav_role is defined else ('pharmacist' if session.get('pharmacist_id') else 'admin' if session.get('admin_logged_in') else 'doctor' if session.get('doctor_id') else 'patient') %}
