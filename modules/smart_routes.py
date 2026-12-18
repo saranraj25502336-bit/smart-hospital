@@ -2,7 +2,7 @@
 """Blueprint wiring Smart Check-In, QR, Routing, Queue, and Analytics routes."""
 from functools import wraps
 from flask import (
-    Blueprint, render_template, request, jsonify,
+    Blueprint, current_app, render_template, request, jsonify,
     session, redirect, url_for
 )
 
@@ -618,6 +618,12 @@ def hospital_map_page():
     if not selected or not any(d['department_id'] == selected for d in departments):
         selected = departments[0]['department_id'] if departments else None
     return render_template('map.html', departments=departments, selected_dept=selected)
+
+
+@smart_bp.route('/hospital')
+def hospital_3d_page():
+    """Third-person hospital exploration game (12 departments, corridors and lobby)."""
+    return current_app.send_static_file('viewer/hospital-game/index.html')
 
 
 @smart_bp.route('/simulation')
