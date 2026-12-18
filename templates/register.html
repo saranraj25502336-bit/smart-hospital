@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/healthcare.css') }}">
     <script src="{{ url_for('static', filename='js/ui.js') }}" defer></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/button-theme.css') }}">
 </head>
 
 <body>
@@ -96,7 +97,7 @@
                             <button type="button" class="camera-btn" id="captureFaceBtn" onclick="captureFace()">
                                 <i class="fas fa-camera"></i> Capture Face
                             </button>
-                            <button type="button" class="camera-btn" id="skipFaceBtn" onclick="skipFace()" style="background:#ffffff;color:#0b5a54;border:1px solid #b6d2c9;">
+                            <button type="button" class="camera-btn button-outline" id="skipFaceBtn" onclick="skipFace()">
                                 <i class="fas fa-forward"></i> Skip Face
                             </button>
                         </div>
@@ -124,7 +125,7 @@
         <div class="login-modal">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                 <h3 style="font-size: 1.3rem; color: var(--primary);" id="loginModalTitle"><i class="fas fa-sign-in-alt"></i> Patient Login</h3>
-                <button onclick="closeLogin()" style="background: none; border: none; font-size: 22px; color: var(--text-secondary); cursor: pointer;"><i class="fas fa-times"></i></button>
+                <button class="button-text" onclick="closeLogin()" style="font-size: 22px; cursor: pointer;"><i class="fas fa-times"></i></button>
             </div>
 
             <div id="loginContent">

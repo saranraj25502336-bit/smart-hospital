@@ -131,18 +131,18 @@ def build(patient_id):
         ),
         'approved': (
             'Confirmed by doctor' if (appointment or {}).get('status') == 'approved' or checkin
-            else ('Awaiting doctor approval' if appointment else '—')
+            else ('Awaiting doctor approval' if appointment else 'Book an appointment to begin')
         ),
         'checked_in': (
             'Checked in at {}'.format(_fmt_time((checkin or {}).get('checkin_time')))
-            if checkin else ('Show QR at reception' if approved_done else '—')
+            if checkin else ('Show QR at reception' if approved_done else 'Available after approval')
         ),
         'called': (
             'Token {}'.format(token_status.replace('_', ' ')) if token_status
-            else ('Waiting in queue' if checked_in_done else '—')
+            else ('Waiting in queue' if checked_in_done else 'Available after check-in')
         ),
         'completed': (
-            'Consultation completed' if completed_done else '—'
+            'Consultation completed' if completed_done else 'After your consultation'
         ),
     }
 
