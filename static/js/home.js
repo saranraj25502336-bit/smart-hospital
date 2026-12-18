@@ -774,8 +774,8 @@
                 if (result.success) {
                     var okName = result.name ? ', ' + result.name : '';
                     if (status) status.textContent = 'Welcome back' + okName + '.';
-                    setLoginMessage('Login successful' + okName + '. Redirecting to your dashboard…', true);
-                    setTimeout(goAfterLogin, 1200);
+                    stopLoginCamera();
+                    window.showPatientLoginSuccess(result.name, goAfterLogin, document.querySelector('#loginOverlay .login-modal'));
                 } else {
                     if (status) status.textContent = result.message || 'Face not recognized';
                     setLoginMessage(result.message || 'Face not recognized', false);
@@ -810,9 +810,7 @@
             .then(function (r) { return r.json(); })
             .then(function (result) {
                 if (result.success) {
-                    var okName = result.name ? ', ' + result.name : '';
-                    setLoginMessage('Login successful' + okName + '. Redirecting to your dashboard…', true);
-                    setTimeout(goAfterLogin, 1000);
+                    window.showPatientLoginSuccess(result.name, goAfterLogin, document.querySelector('#loginOverlay .login-modal'));
                 } else {
                     if (btn) btn.disabled = false;
                     setLoginMessage(result.message || 'Patient not found', false);
