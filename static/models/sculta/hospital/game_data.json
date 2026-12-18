@@ -1,0 +1,1727 @@
+{
+  "departments": [
+    {
+      "code": "GM",
+      "name": "General Medicine",
+      "slug": "general_medicine",
+      "row": 1,
+      "door": "south",
+      "cx": -26.25,
+      "cz": -22.0,
+      "doorZ": -17.0,
+      "accent": "#2A9D8F",
+      "wallAccent": "#9CCFC7",
+      "description": "General Medicine provides first-contact care for fever, cough, pain, diabetes and general health checks. Doctors examine patients, review vital signs and refer to specialists when needed.",
+      "services": [
+        "General consultation",
+        "Vital signs check",
+        "Blood pressure",
+        "Health advice"
+      ],
+      "existing": true
+    },
+    {
+      "code": "CARD",
+      "name": "Cardiology",
+      "slug": "cardiology",
+      "row": 1,
+      "door": "south",
+      "cx": -10.75,
+      "cz": -22.0,
+      "doorZ": -17.0,
+      "accent": "#E07A5F",
+      "wallAccent": "#EFB9A9",
+      "description": "Cardiology checks heart health. The team runs ECG tests, monitors blood pressure and reviews heart rhythm and chest pain.",
+      "services": [
+        "ECG test",
+        "Blood pressure",
+        "Heart rhythm check",
+        "Defibrillator on hand"
+      ],
+      "existing": false
+    },
+    {
+      "code": "DERM",
+      "name": "Dermatology",
+      "slug": "dermatology",
+      "row": 1,
+      "door": "south",
+      "cx": 10.75,
+      "cz": -22.0,
+      "doorZ": -17.0,
+      "accent": "#D98B9E",
+      "wallAccent": "#EDC3CC",
+      "description": "Dermatology treats skin, hair and nail problems. Doctors examine the skin with a magnifying lamp and explain skin care.",
+      "services": [
+        "Skin examination",
+        "Magnifying lamp",
+        "Mole check",
+        "Skin care plan"
+      ],
+      "existing": false
+    },
+    {
+      "code": "OPHT",
+      "name": "Ophthalmology",
+      "slug": "ophthalmology",
+      "row": 1,
+      "door": "south",
+      "cx": 26.25,
+      "cz": -22.0,
+      "doorZ": -17.0,
+      "accent": "#5DA9E9",
+      "wallAccent": "#A9CFF4",
+      "description": "Ophthalmology checks eyesight and eye health. Patients take a vision test and a slit-lamp examination.",
+      "services": [
+        "Vision test",
+        "Slit-lamp exam",
+        "Eye pressure",
+        "Eye drops"
+      ],
+      "existing": false
+    },
+    {
+      "code": "ORTH",
+      "name": "Orthopaedics",
+      "slug": "orthopaedics",
+      "row": 2,
+      "door": "north",
+      "cx": -26.25,
+      "cz": -9.0,
+      "doorZ": -14.0,
+      "accent": "#E9A23B",
+      "wallAccent": "#F4CF9A",
+      "description": "Orthopaedics treats bone, joint and muscle problems. Doctors review X-rays and examine movement and injuries.",
+      "services": [
+        "X-ray review",
+        "Joint examination",
+        "Injury care",
+        "Physiotherapy advice"
+      ],
+      "existing": false
+    },
+    {
+      "code": "PAED",
+      "name": "Paediatrics",
+      "slug": "paediatrics",
+      "row": 2,
+      "door": "north",
+      "cx": -10.75,
+      "cz": -9.0,
+      "doorZ": -14.0,
+      "accent": "#F2C14E",
+      "wallAccent": "#B8A1E3",
+      "description": "Paediatrics cares for babies, children and teenagers. The team checks growth, weight and development in a child-friendly room.",
+      "services": [
+        "Child check-up",
+        "Growth chart",
+        "Weight and height",
+        "Vaccination advice"
+      ],
+      "existing": false
+    },
+    {
+      "code": "NEURO",
+      "name": "Neurology",
+      "slug": "neurology",
+      "row": 2,
+      "door": "north",
+      "cx": 10.75,
+      "cz": -9.0,
+      "doorZ": -14.0,
+      "accent": "#7C83DB",
+      "wallAccent": "#B4B8EE",
+      "description": "Neurology checks the brain and nerves. The team records brain activity with EEG and tests movement, memory and reflexes.",
+      "services": [
+        "EEG test",
+        "Reflex check",
+        "Memory test",
+        "Nerve examination"
+      ],
+      "existing": false
+    },
+    {
+      "code": "ENT",
+      "name": "ENT",
+      "slug": "ent",
+      "row": 2,
+      "door": "north",
+      "cx": 26.25,
+      "cz": -9.0,
+      "doorZ": -14.0,
+      "accent": "#7BC8A4",
+      "wallAccent": "#B7E2D0",
+      "description": "ENT cares for the ear, nose and throat. Doctors use a microscope and light box to examine hearing, sinuses and throat.",
+      "services": [
+        "ENT microscope exam",
+        "Hearing check",
+        "Sinus check",
+        "Throat exam"
+      ],
+      "existing": false
+    },
+    {
+      "code": "PHAR",
+      "name": "Pharmacy",
+      "slug": "pharmacy",
+      "row": 3,
+      "door": "north",
+      "cx": -26.25,
+      "cz": 4.0,
+      "doorZ": -1.0,
+      "accent": "#6BBF59",
+      "wallAccent": "#A9DBA0",
+      "description": "Pharmacy prepares and explains medicines. Pharmacists check prescriptions at the counter and keep medicines in a cool fridge.",
+      "services": [
+        "Prescription review",
+        "Medicine pickup",
+        "Dose advice",
+        "Cold storage fridge"
+      ],
+      "existing": false
+    },
+    {
+      "code": "PATH",
+      "name": "Pathology Laboratory",
+      "slug": "pathology",
+      "row": 3,
+      "door": "north",
+      "cx": -10.75,
+      "cz": 4.0,
+      "doorZ": -1.0,
+      "accent": "#4FB8C9",
+      "wallAccent": "#9ED7E0",
+      "description": "Pathology Laboratory tests blood and tissue samples. Technicians use microscopes, centrifuges and analysers to find the cause of illness.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "existing": false
+    },
+    {
+      "code": "BILL",
+      "name": "Billing",
+      "slug": "billing",
+      "row": 3,
+      "door": "north",
+      "cx": 10.75,
+      "cz": 4.0,
+      "doorZ": -1.0,
+      "accent": "#F4A261",
+      "wallAccent": "#FAC8A0",
+      "description": "Billing handles payments, insurance claims and invoices. Staff at the counters help patients with bills and receipts.",
+      "services": [
+        "Bill payment",
+        "Insurance claim",
+        "Invoice desk",
+        "Receipt"
+      ],
+      "existing": false
+    },
+    {
+      "code": "IMAG",
+      "name": "Imaging",
+      "slug": "imaging",
+      "row": 3,
+      "door": "north",
+      "cx": 26.25,
+      "cz": 4.0,
+      "doorZ": -1.0,
+      "accent": "#9B7EDE",
+      "wallAccent": "#C4B5EF",
+      "description": "Imaging takes X-ray and ultrasound pictures. A radiographer positions the patient and a doctor reviews the images behind a glass screen.",
+      "services": [
+        "X-ray room",
+        "Ultrasound",
+        "Radiographer console",
+        "Image review"
+      ],
+      "existing": false
+    }
+  ],
+  "interactables": [
+    {
+      "id": "info_CARD",
+      "type": "deptinfo",
+      "dept": "CARD",
+      "name": "Cardiology information",
+      "prompt": "Read about Cardiology",
+      "info": "Cardiology checks heart health. The team runs ECG tests, monitors blood pressure and reviews heart rhythm and chest pain.",
+      "services": [
+        "ECG test",
+        "Blood pressure",
+        "Heart rhythm check",
+        "Defibrillator on hand"
+      ],
+      "color": "#E07A5F",
+      "x": -10.75,
+      "z": -22.0,
+      "radius": 1.5,
+      "y": 1.25
+    },
+    {
+      "id": "CARD_exam_bed_1",
+      "type": "equipment",
+      "dept": "CARD",
+      "name": "Examination bed (Cardiology)",
+      "prompt": "Inspect Examination bed",
+      "info": "A height-adjustable examination bed with a clean paper roll and soft head section.",
+      "services": [
+        "ECG test",
+        "Blood pressure",
+        "Heart rhythm check",
+        "Defibrillator on hand"
+      ],
+      "color": "#E07A5F",
+      "x": -17.2,
+      "z": -24.7,
+      "radius": 1.6,
+      "y": 1.05
+    },
+    {
+      "id": "CARD_equipment_cart_2",
+      "type": "equipment",
+      "dept": "CARD",
+      "name": "Medical equipment cart (Cardiology)",
+      "prompt": "Inspect Medical equipment cart",
+      "info": "Mobile diagnostic cart with a screen, keys and cable for ECG, EEG or defibrillation.",
+      "services": [
+        "ECG test",
+        "Blood pressure",
+        "Heart rhythm check",
+        "Defibrillator on hand"
+      ],
+      "color": "#E07A5F",
+      "x": -15.35,
+      "z": -25.7,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "CARD_equipment_cart_3",
+      "type": "equipment",
+      "dept": "CARD",
+      "name": "Medical equipment cart (Cardiology)",
+      "prompt": "Inspect Medical equipment cart",
+      "info": "Mobile diagnostic cart with a screen, keys and cable for ECG, EEG or defibrillation.",
+      "services": [
+        "ECG test",
+        "Blood pressure",
+        "Heart rhythm check",
+        "Defibrillator on hand"
+      ],
+      "color": "#E07A5F",
+      "x": -15.35,
+      "z": -23.9,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "CARD_doctor_desk_4",
+      "type": "equipment",
+      "dept": "CARD",
+      "name": "Consultation desk (Cardiology)",
+      "prompt": "Inspect Consultation desk",
+      "info": "Doctor desk with a monitor, keyboard and two patient chairs.",
+      "services": [
+        "ECG test",
+        "Blood pressure",
+        "Heart rhythm check",
+        "Defibrillator on hand"
+      ],
+      "color": "#E07A5F",
+      "x": -8.35,
+      "z": -23.0,
+      "radius": 1.7,
+      "y": 1.05
+    },
+    {
+      "id": "CARD_handwash_station_5",
+      "type": "equipment",
+      "dept": "CARD",
+      "name": "Handwashing station (Cardiology)",
+      "prompt": "Inspect Handwashing station",
+      "info": "Handwashing sink with soap and paper towels for clean hands.",
+      "services": [
+        "ECG test",
+        "Blood pressure",
+        "Heart rhythm check",
+        "Defibrillator on hand"
+      ],
+      "color": "#E07A5F",
+      "x": -11.25,
+      "z": -26.65,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "info_DERM",
+      "type": "deptinfo",
+      "dept": "DERM",
+      "name": "Dermatology information",
+      "prompt": "Read about Dermatology",
+      "info": "Dermatology treats skin, hair and nail problems. Doctors examine the skin with a magnifying lamp and explain skin care.",
+      "services": [
+        "Skin examination",
+        "Magnifying lamp",
+        "Mole check",
+        "Skin care plan"
+      ],
+      "color": "#D98B9E",
+      "x": 10.75,
+      "z": -22.0,
+      "radius": 1.5,
+      "y": 1.25
+    },
+    {
+      "id": "DERM_exam_bed_1",
+      "type": "equipment",
+      "dept": "DERM",
+      "name": "Examination bed (Dermatology)",
+      "prompt": "Inspect Examination bed",
+      "info": "A height-adjustable examination bed with a clean paper roll and soft head section.",
+      "services": [
+        "Skin examination",
+        "Magnifying lamp",
+        "Mole check",
+        "Skin care plan"
+      ],
+      "color": "#D98B9E",
+      "x": 4.3,
+      "z": -24.7,
+      "radius": 1.6,
+      "y": 1.05
+    },
+    {
+      "id": "DERM_doctor_desk_2",
+      "type": "equipment",
+      "dept": "DERM",
+      "name": "Consultation desk (Dermatology)",
+      "prompt": "Inspect Consultation desk",
+      "info": "Doctor desk with a monitor, keyboard and two patient chairs.",
+      "services": [
+        "Skin examination",
+        "Magnifying lamp",
+        "Mole check",
+        "Skin care plan"
+      ],
+      "color": "#D98B9E",
+      "x": 13.15,
+      "z": -23.0,
+      "radius": 1.7,
+      "y": 1.05
+    },
+    {
+      "id": "DERM_handwash_station_3",
+      "type": "equipment",
+      "dept": "DERM",
+      "name": "Handwashing station (Dermatology)",
+      "prompt": "Inspect Handwashing station",
+      "info": "Handwashing sink with soap and paper towels for clean hands.",
+      "services": [
+        "Skin examination",
+        "Magnifying lamp",
+        "Mole check",
+        "Skin care plan"
+      ],
+      "color": "#D98B9E",
+      "x": 10.25,
+      "z": -26.65,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "DERM_instrument_table_4",
+      "type": "equipment",
+      "dept": "DERM",
+      "name": "Specialist instrument table (Dermatology)",
+      "prompt": "Inspect Specialist instrument table",
+      "info": "Instrument table with a diagnostic microscope or slit lamp and a patient chin rest.",
+      "services": [
+        "Skin examination",
+        "Magnifying lamp",
+        "Mole check",
+        "Skin care plan"
+      ],
+      "color": "#D98B9E",
+      "x": 5.25,
+      "z": -23.0,
+      "radius": 1.6,
+      "y": 1.05
+    },
+    {
+      "id": "DERM_eye_chart_5",
+      "type": "equipment",
+      "dept": "DERM",
+      "name": "Vision test chart (Dermatology)",
+      "prompt": "Inspect Vision test chart",
+      "info": "Wall vision chart with five rows of letters for eyesight tests.",
+      "services": [
+        "Skin examination",
+        "Magnifying lamp",
+        "Mole check",
+        "Skin care plan"
+      ],
+      "color": "#D98B9E",
+      "x": 18.4,
+      "z": -24.4,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "info_OPHT",
+      "type": "deptinfo",
+      "dept": "OPHT",
+      "name": "Ophthalmology information",
+      "prompt": "Read about Ophthalmology",
+      "info": "Ophthalmology checks eyesight and eye health. Patients take a vision test and a slit-lamp examination.",
+      "services": [
+        "Vision test",
+        "Slit-lamp exam",
+        "Eye pressure",
+        "Eye drops"
+      ],
+      "color": "#5DA9E9",
+      "x": 26.25,
+      "z": -22.0,
+      "radius": 1.5,
+      "y": 1.25
+    },
+    {
+      "id": "OPHT_instrument_table_1",
+      "type": "equipment",
+      "dept": "OPHT",
+      "name": "Specialist instrument table (Ophthalmology)",
+      "prompt": "Inspect Specialist instrument table",
+      "info": "Instrument table with a diagnostic microscope or slit lamp and a patient chin rest.",
+      "services": [
+        "Vision test",
+        "Slit-lamp exam",
+        "Eye pressure",
+        "Eye drops"
+      ],
+      "color": "#5DA9E9",
+      "x": 20.75,
+      "z": -23.0,
+      "radius": 1.6,
+      "y": 1.05
+    },
+    {
+      "id": "OPHT_doctor_desk_2",
+      "type": "equipment",
+      "dept": "OPHT",
+      "name": "Consultation desk (Ophthalmology)",
+      "prompt": "Inspect Consultation desk",
+      "info": "Doctor desk with a monitor, keyboard and two patient chairs.",
+      "services": [
+        "Vision test",
+        "Slit-lamp exam",
+        "Eye pressure",
+        "Eye drops"
+      ],
+      "color": "#5DA9E9",
+      "x": 28.65,
+      "z": -23.0,
+      "radius": 1.7,
+      "y": 1.05
+    },
+    {
+      "id": "OPHT_handwash_station_3",
+      "type": "equipment",
+      "dept": "OPHT",
+      "name": "Handwashing station (Ophthalmology)",
+      "prompt": "Inspect Handwashing station",
+      "info": "Handwashing sink with soap and paper towels for clean hands.",
+      "services": [
+        "Vision test",
+        "Slit-lamp exam",
+        "Eye pressure",
+        "Eye drops"
+      ],
+      "color": "#5DA9E9",
+      "x": 25.75,
+      "z": -26.65,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "OPHT_eye_chart_4",
+      "type": "equipment",
+      "dept": "OPHT",
+      "name": "Vision test chart (Ophthalmology)",
+      "prompt": "Inspect Vision test chart",
+      "info": "Wall vision chart with five rows of letters for eyesight tests.",
+      "services": [
+        "Vision test",
+        "Slit-lamp exam",
+        "Eye pressure",
+        "Eye drops"
+      ],
+      "color": "#5DA9E9",
+      "x": 33.9,
+      "z": -24.4,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "info_ORTH",
+      "type": "deptinfo",
+      "dept": "ORTH",
+      "name": "Orthopaedics information",
+      "prompt": "Read about Orthopaedics",
+      "info": "Orthopaedics treats bone, joint and muscle problems. Doctors review X-rays and examine movement and injuries.",
+      "services": [
+        "X-ray review",
+        "Joint examination",
+        "Injury care",
+        "Physiotherapy advice"
+      ],
+      "color": "#E9A23B",
+      "x": -26.25,
+      "z": -9.0,
+      "radius": 1.5,
+      "y": 1.25
+    },
+    {
+      "id": "ORTH_exam_bed_1",
+      "type": "equipment",
+      "dept": "ORTH",
+      "name": "Examination bed (Orthopaedics)",
+      "prompt": "Inspect Examination bed",
+      "info": "A height-adjustable examination bed with a clean paper roll and soft head section.",
+      "services": [
+        "X-ray review",
+        "Joint examination",
+        "Injury care",
+        "Physiotherapy advice"
+      ],
+      "color": "#E9A23B",
+      "x": -19.8,
+      "z": -5.9,
+      "radius": 1.6,
+      "y": 1.05
+    },
+    {
+      "id": "ORTH_exam_bed_2",
+      "type": "equipment",
+      "dept": "ORTH",
+      "name": "Examination bed (Orthopaedics)",
+      "prompt": "Inspect Examination bed",
+      "info": "A height-adjustable examination bed with a clean paper roll and soft head section.",
+      "services": [
+        "X-ray review",
+        "Joint examination",
+        "Injury care",
+        "Physiotherapy advice"
+      ],
+      "color": "#E9A23B",
+      "x": -19.8,
+      "z": -8.6,
+      "radius": 1.6,
+      "y": 1.05
+    },
+    {
+      "id": "ORTH_xray_lightbox_3",
+      "type": "equipment",
+      "dept": "ORTH",
+      "name": "X-ray light box (Orthopaedics)",
+      "prompt": "Inspect X-ray light box",
+      "info": "Illuminated viewer for looking at X-ray film.",
+      "services": [
+        "X-ray review",
+        "Joint examination",
+        "Injury care",
+        "Physiotherapy advice"
+      ],
+      "color": "#E9A23B",
+      "x": -23.85,
+      "z": -4.1,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "ORTH_doctor_desk_4",
+      "type": "equipment",
+      "dept": "ORTH",
+      "name": "Consultation desk (Orthopaedics)",
+      "prompt": "Inspect Consultation desk",
+      "info": "Doctor desk with a monitor, keyboard and two patient chairs.",
+      "services": [
+        "X-ray review",
+        "Joint examination",
+        "Injury care",
+        "Physiotherapy advice"
+      ],
+      "color": "#E9A23B",
+      "x": -28.65,
+      "z": -8.0,
+      "radius": 1.7,
+      "y": 1.05
+    },
+    {
+      "id": "ORTH_handwash_station_5",
+      "type": "equipment",
+      "dept": "ORTH",
+      "name": "Handwashing station (Orthopaedics)",
+      "prompt": "Inspect Handwashing station",
+      "info": "Handwashing sink with soap and paper towels for clean hands.",
+      "services": [
+        "X-ray review",
+        "Joint examination",
+        "Injury care",
+        "Physiotherapy advice"
+      ],
+      "color": "#E9A23B",
+      "x": -25.75,
+      "z": -4.35,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "ORTH_equipment_cart_6",
+      "type": "equipment",
+      "dept": "ORTH",
+      "name": "Medical equipment cart (Orthopaedics)",
+      "prompt": "Inspect Medical equipment cart",
+      "info": "Mobile diagnostic cart with a screen, keys and cable for ECG, EEG or defibrillation.",
+      "services": [
+        "X-ray review",
+        "Joint examination",
+        "Injury care",
+        "Physiotherapy advice"
+      ],
+      "color": "#E9A23B",
+      "x": -21.85,
+      "z": -6.2,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "info_PAED",
+      "type": "deptinfo",
+      "dept": "PAED",
+      "name": "Paediatrics information",
+      "prompt": "Read about Paediatrics",
+      "info": "Paediatrics cares for babies, children and teenagers. The team checks growth, weight and development in a child-friendly room.",
+      "services": [
+        "Child check-up",
+        "Growth chart",
+        "Weight and height",
+        "Vaccination advice"
+      ],
+      "color": "#F2C14E",
+      "x": -10.75,
+      "z": -9.0,
+      "radius": 1.5,
+      "y": 1.25
+    },
+    {
+      "id": "PAED_exam_bed_1",
+      "type": "equipment",
+      "dept": "PAED",
+      "name": "Examination bed (Paediatrics)",
+      "prompt": "Inspect Examination bed",
+      "info": "A height-adjustable examination bed with a clean paper roll and soft head section.",
+      "services": [
+        "Child check-up",
+        "Growth chart",
+        "Weight and height",
+        "Vaccination advice"
+      ],
+      "color": "#F2C14E",
+      "x": -4.3,
+      "z": -6.3,
+      "radius": 1.6,
+      "y": 1.05
+    },
+    {
+      "id": "PAED_weighing_scale_2",
+      "type": "equipment",
+      "dept": "PAED",
+      "name": "Weighing scale and height rod (Paediatrics)",
+      "prompt": "Inspect Weighing scale and height rod",
+      "info": "Child weighing scale with a height rod and digital display.",
+      "services": [
+        "Child check-up",
+        "Growth chart",
+        "Weight and height",
+        "Vaccination advice"
+      ],
+      "color": "#F2C14E",
+      "x": -6.25,
+      "z": -5.5,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "PAED_doctor_desk_3",
+      "type": "equipment",
+      "dept": "PAED",
+      "name": "Consultation desk (Paediatrics)",
+      "prompt": "Inspect Consultation desk",
+      "info": "Doctor desk with a monitor, keyboard and two patient chairs.",
+      "services": [
+        "Child check-up",
+        "Growth chart",
+        "Weight and height",
+        "Vaccination advice"
+      ],
+      "color": "#F2C14E",
+      "x": -13.15,
+      "z": -8.0,
+      "radius": 1.7,
+      "y": 1.05
+    },
+    {
+      "id": "PAED_handwash_station_4",
+      "type": "equipment",
+      "dept": "PAED",
+      "name": "Handwashing station (Paediatrics)",
+      "prompt": "Inspect Handwashing station",
+      "info": "Handwashing sink with soap and paper towels for clean hands.",
+      "services": [
+        "Child check-up",
+        "Growth chart",
+        "Weight and height",
+        "Vaccination advice"
+      ],
+      "color": "#F2C14E",
+      "x": -10.25,
+      "z": -4.35,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "PAED_eye_chart_5",
+      "type": "equipment",
+      "dept": "PAED",
+      "name": "Vision test chart (Paediatrics)",
+      "prompt": "Inspect Vision test chart",
+      "info": "Wall vision chart with five rows of letters for eyesight tests.",
+      "services": [
+        "Child check-up",
+        "Growth chart",
+        "Weight and height",
+        "Vaccination advice"
+      ],
+      "color": "#F2C14E",
+      "x": -18.4,
+      "z": -6.8,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "info_NEURO",
+      "type": "deptinfo",
+      "dept": "NEURO",
+      "name": "Neurology information",
+      "prompt": "Read about Neurology",
+      "info": "Neurology checks the brain and nerves. The team records brain activity with EEG and tests movement, memory and reflexes.",
+      "services": [
+        "EEG test",
+        "Reflex check",
+        "Memory test",
+        "Nerve examination"
+      ],
+      "color": "#7C83DB",
+      "x": 10.75,
+      "z": -9.0,
+      "radius": 1.5,
+      "y": 1.25
+    },
+    {
+      "id": "NEURO_exam_bed_1",
+      "type": "equipment",
+      "dept": "NEURO",
+      "name": "Examination bed (Neurology)",
+      "prompt": "Inspect Examination bed",
+      "info": "A height-adjustable examination bed with a clean paper roll and soft head section.",
+      "services": [
+        "EEG test",
+        "Reflex check",
+        "Memory test",
+        "Nerve examination"
+      ],
+      "color": "#7C83DB",
+      "x": 17.2,
+      "z": -6.3,
+      "radius": 1.6,
+      "y": 1.05
+    },
+    {
+      "id": "NEURO_equipment_cart_2",
+      "type": "equipment",
+      "dept": "NEURO",
+      "name": "Medical equipment cart (Neurology)",
+      "prompt": "Inspect Medical equipment cart",
+      "info": "Mobile diagnostic cart with a screen, keys and cable for ECG, EEG or defibrillation.",
+      "services": [
+        "EEG test",
+        "Reflex check",
+        "Memory test",
+        "Nerve examination"
+      ],
+      "color": "#7C83DB",
+      "x": 15.35,
+      "z": -5.3,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "NEURO_doctor_desk_3",
+      "type": "equipment",
+      "dept": "NEURO",
+      "name": "Consultation desk (Neurology)",
+      "prompt": "Inspect Consultation desk",
+      "info": "Doctor desk with a monitor, keyboard and two patient chairs.",
+      "services": [
+        "EEG test",
+        "Reflex check",
+        "Memory test",
+        "Nerve examination"
+      ],
+      "color": "#7C83DB",
+      "x": 8.35,
+      "z": -8.0,
+      "radius": 1.7,
+      "y": 1.05
+    },
+    {
+      "id": "NEURO_handwash_station_4",
+      "type": "equipment",
+      "dept": "NEURO",
+      "name": "Handwashing station (Neurology)",
+      "prompt": "Inspect Handwashing station",
+      "info": "Handwashing sink with soap and paper towels for clean hands.",
+      "services": [
+        "EEG test",
+        "Reflex check",
+        "Memory test",
+        "Nerve examination"
+      ],
+      "color": "#7C83DB",
+      "x": 11.25,
+      "z": -4.35,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "info_ENT",
+      "type": "deptinfo",
+      "dept": "ENT",
+      "name": "ENT information",
+      "prompt": "Read about ENT",
+      "info": "ENT cares for the ear, nose and throat. Doctors use a microscope and light box to examine hearing, sinuses and throat.",
+      "services": [
+        "ENT microscope exam",
+        "Hearing check",
+        "Sinus check",
+        "Throat exam"
+      ],
+      "color": "#7BC8A4",
+      "x": 26.25,
+      "z": -9.0,
+      "radius": 1.5,
+      "y": 1.25
+    },
+    {
+      "id": "ENT_instrument_table_1",
+      "type": "equipment",
+      "dept": "ENT",
+      "name": "Specialist instrument table (ENT)",
+      "prompt": "Inspect Specialist instrument table",
+      "info": "Instrument table with a diagnostic microscope or slit lamp and a patient chin rest.",
+      "services": [
+        "ENT microscope exam",
+        "Hearing check",
+        "Sinus check",
+        "Throat exam"
+      ],
+      "color": "#7BC8A4",
+      "x": 31.75,
+      "z": -8.0,
+      "radius": 1.6,
+      "y": 1.05
+    },
+    {
+      "id": "ENT_doctor_desk_2",
+      "type": "equipment",
+      "dept": "ENT",
+      "name": "Consultation desk (ENT)",
+      "prompt": "Inspect Consultation desk",
+      "info": "Doctor desk with a monitor, keyboard and two patient chairs.",
+      "services": [
+        "ENT microscope exam",
+        "Hearing check",
+        "Sinus check",
+        "Throat exam"
+      ],
+      "color": "#7BC8A4",
+      "x": 23.85,
+      "z": -8.0,
+      "radius": 1.7,
+      "y": 1.05
+    },
+    {
+      "id": "ENT_handwash_station_3",
+      "type": "equipment",
+      "dept": "ENT",
+      "name": "Handwashing station (ENT)",
+      "prompt": "Inspect Handwashing station",
+      "info": "Handwashing sink with soap and paper towels for clean hands.",
+      "services": [
+        "ENT microscope exam",
+        "Hearing check",
+        "Sinus check",
+        "Throat exam"
+      ],
+      "color": "#7BC8A4",
+      "x": 26.75,
+      "z": -4.35,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "ENT_xray_lightbox_4",
+      "type": "equipment",
+      "dept": "ENT",
+      "name": "X-ray light box (ENT)",
+      "prompt": "Inspect X-ray light box",
+      "info": "Illuminated viewer for looking at X-ray film.",
+      "services": [
+        "ENT microscope exam",
+        "Hearing check",
+        "Sinus check",
+        "Throat exam"
+      ],
+      "color": "#7BC8A4",
+      "x": 28.65,
+      "z": -4.1,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "info_PHAR",
+      "type": "deptinfo",
+      "dept": "PHAR",
+      "name": "Pharmacy information",
+      "prompt": "Read about Pharmacy",
+      "info": "Pharmacy prepares and explains medicines. Pharmacists check prescriptions at the counter and keep medicines in a cool fridge.",
+      "services": [
+        "Prescription review",
+        "Medicine pickup",
+        "Dose advice",
+        "Cold storage fridge"
+      ],
+      "color": "#6BBF59",
+      "x": -26.25,
+      "z": 4.0,
+      "radius": 1.5,
+      "y": 1.25
+    },
+    {
+      "id": "PHAR_pharmacy_shelving_1",
+      "type": "equipment",
+      "dept": "PHAR",
+      "name": "Medicine shelving (Pharmacy)",
+      "prompt": "Inspect Medicine shelving",
+      "info": "Shelving unit with five shelves of boxed medicines in mild colours.",
+      "services": [
+        "Prescription review",
+        "Medicine pickup",
+        "Dose advice",
+        "Cold storage fridge"
+      ],
+      "color": "#6BBF59",
+      "x": -30.25,
+      "z": 8.68,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "PHAR_pharmacy_shelving_2",
+      "type": "equipment",
+      "dept": "PHAR",
+      "name": "Medicine shelving (Pharmacy)",
+      "prompt": "Inspect Medicine shelving",
+      "info": "Shelving unit with five shelves of boxed medicines in mild colours.",
+      "services": [
+        "Prescription review",
+        "Medicine pickup",
+        "Dose advice",
+        "Cold storage fridge"
+      ],
+      "color": "#6BBF59",
+      "x": -31.4,
+      "z": 8.68,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "PHAR_pharmacy_shelving_3",
+      "type": "equipment",
+      "dept": "PHAR",
+      "name": "Medicine shelving (Pharmacy)",
+      "prompt": "Inspect Medicine shelving",
+      "info": "Shelving unit with five shelves of boxed medicines in mild colours.",
+      "services": [
+        "Prescription review",
+        "Medicine pickup",
+        "Dose advice",
+        "Cold storage fridge"
+      ],
+      "color": "#6BBF59",
+      "x": -32.55,
+      "z": 8.68,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "PHAR_pharmacy_shelving_4",
+      "type": "equipment",
+      "dept": "PHAR",
+      "name": "Medicine shelving (Pharmacy)",
+      "prompt": "Inspect Medicine shelving",
+      "info": "Shelving unit with five shelves of boxed medicines in mild colours.",
+      "services": [
+        "Prescription review",
+        "Medicine pickup",
+        "Dose advice",
+        "Cold storage fridge"
+      ],
+      "color": "#6BBF59",
+      "x": -33.7,
+      "z": 5.8,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "PHAR_service_counter_5",
+      "type": "equipment",
+      "dept": "PHAR",
+      "name": "Pharmacy counter (Pharmacy)",
+      "prompt": "Inspect Pharmacy counter",
+      "info": "Service counter with a staff terminal, monitor and keyboard.",
+      "services": [
+        "Prescription review",
+        "Medicine pickup",
+        "Dose advice",
+        "Cold storage fridge"
+      ],
+      "color": "#6BBF59",
+      "x": -21.65,
+      "z": 4.2,
+      "radius": 1.9,
+      "y": 1.05
+    },
+    {
+      "id": "PHAR_service_counter_6",
+      "type": "equipment",
+      "dept": "PHAR",
+      "name": "Pharmacy counter (Pharmacy)",
+      "prompt": "Inspect Pharmacy counter",
+      "info": "Service counter with a staff terminal, monitor and keyboard.",
+      "services": [
+        "Prescription review",
+        "Medicine pickup",
+        "Dose advice",
+        "Cold storage fridge"
+      ],
+      "color": "#6BBF59",
+      "x": -21.65,
+      "z": 1.2,
+      "radius": 1.9,
+      "y": 1.05
+    },
+    {
+      "id": "PHAR_doctor_desk_7",
+      "type": "equipment",
+      "dept": "PHAR",
+      "name": "Consultation desk (Pharmacy)",
+      "prompt": "Inspect Consultation desk",
+      "info": "Doctor desk with a monitor, keyboard and two patient chairs.",
+      "services": [
+        "Prescription review",
+        "Medicine pickup",
+        "Dose advice",
+        "Cold storage fridge"
+      ],
+      "color": "#6BBF59",
+      "x": -28.65,
+      "z": 5.0,
+      "radius": 1.7,
+      "y": 1.05
+    },
+    {
+      "id": "PHAR_handwash_station_8",
+      "type": "equipment",
+      "dept": "PHAR",
+      "name": "Handwashing station (Pharmacy)",
+      "prompt": "Inspect Handwashing station",
+      "info": "Handwashing sink with soap and paper towels for clean hands.",
+      "services": [
+        "Prescription review",
+        "Medicine pickup",
+        "Dose advice",
+        "Cold storage fridge"
+      ],
+      "color": "#6BBF59",
+      "x": -25.75,
+      "z": 8.65,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "PHAR_lab_fridge_9",
+      "type": "equipment",
+      "dept": "PHAR",
+      "name": "Laboratory refrigerator (Pharmacy)",
+      "prompt": "Inspect Laboratory refrigerator",
+      "info": "Cooled cabinet for storing samples, reagents and vaccines.",
+      "services": [
+        "Prescription review",
+        "Medicine pickup",
+        "Dose advice",
+        "Cold storage fridge"
+      ],
+      "color": "#6BBF59",
+      "x": -19.35,
+      "z": 1.4,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "info_PATH",
+      "type": "deptinfo",
+      "dept": "PATH",
+      "name": "Pathology Laboratory information",
+      "prompt": "Read about Pathology Laboratory",
+      "info": "Pathology Laboratory tests blood and tissue samples. Technicians use microscopes, centrifuges and analysers to find the cause of illness.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -10.75,
+      "z": 4.0,
+      "radius": 1.5,
+      "y": 1.25
+    },
+    {
+      "id": "PATH_lab_bench_1",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Pathology laboratory bench (Pathology Laboratory)",
+      "prompt": "Inspect Pathology laboratory bench",
+      "info": "Steel-top bench for testing blood and tissue samples.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -5.35,
+      "z": 7.5,
+      "radius": 1.9,
+      "y": 1.05
+    },
+    {
+      "id": "PATH_lab_bench_2",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Pathology laboratory bench (Pathology Laboratory)",
+      "prompt": "Inspect Pathology laboratory bench",
+      "info": "Steel-top bench for testing blood and tissue samples.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -5.35,
+      "z": 5.6,
+      "radius": 1.9,
+      "y": 1.05
+    },
+    {
+      "id": "PATH_lab_bench_3",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Pathology laboratory bench (Pathology Laboratory)",
+      "prompt": "Inspect Pathology laboratory bench",
+      "info": "Steel-top bench for testing blood and tissue samples.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -9.35,
+      "z": 5.5,
+      "radius": 1.9,
+      "y": 1.05
+    },
+    {
+      "id": "PATH_microscope_4",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Laboratory microscope (Pathology Laboratory)",
+      "prompt": "Inspect Laboratory microscope",
+      "info": "Optical microscope for looking at cells and tissue samples.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -4.8,
+      "z": 7.5,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "PATH_microscope_5",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Laboratory microscope (Pathology Laboratory)",
+      "prompt": "Inspect Laboratory microscope",
+      "info": "Optical microscope for looking at cells and tissue samples.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -5.55,
+      "z": 7.5,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "PATH_microscope_6",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Laboratory microscope (Pathology Laboratory)",
+      "prompt": "Inspect Laboratory microscope",
+      "info": "Optical microscope for looking at cells and tissue samples.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -4.8,
+      "z": 5.6,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "PATH_analyser_7",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Benchtop analyser (Pathology Laboratory)",
+      "prompt": "Inspect Benchtop analyser",
+      "info": "Automatic analyser for fast blood chemistry tests.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -6.0,
+      "z": 5.6,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "PATH_analyser_8",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Benchtop analyser (Pathology Laboratory)",
+      "prompt": "Inspect Benchtop analyser",
+      "info": "Automatic analyser for fast blood chemistry tests.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -9.35,
+      "z": 5.9,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "PATH_lab_fridge_9",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Laboratory refrigerator (Pathology Laboratory)",
+      "prompt": "Inspect Laboratory refrigerator",
+      "info": "Cooled cabinet for storing samples, reagents and vaccines.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -3.8,
+      "z": 3.5,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "PATH_lab_fridge_10",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Laboratory refrigerator (Pathology Laboratory)",
+      "prompt": "Inspect Laboratory refrigerator",
+      "info": "Cooled cabinet for storing samples, reagents and vaccines.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -3.8,
+      "z": 2.4,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "PATH_handwash_station_11",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Handwashing station (Pathology Laboratory)",
+      "prompt": "Inspect Handwashing station",
+      "info": "Handwashing sink with soap and paper towels for clean hands.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -8.15,
+      "z": 8.65,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "PATH_handwash_station_12",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Handwashing station (Pathology Laboratory)",
+      "prompt": "Inspect Handwashing station",
+      "info": "Handwashing sink with soap and paper towels for clean hands.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -9.25,
+      "z": 8.65,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "PATH_doctor_desk_13",
+      "type": "equipment",
+      "dept": "PATH",
+      "name": "Consultation desk (Pathology Laboratory)",
+      "prompt": "Inspect Consultation desk",
+      "info": "Doctor desk with a monitor, keyboard and two patient chairs.",
+      "services": [
+        "Blood test",
+        "Microscopy",
+        "Centrifuge",
+        "Benchtop analyser"
+      ],
+      "color": "#4FB8C9",
+      "x": -14.55,
+      "z": 5.6,
+      "radius": 1.7,
+      "y": 1.05
+    },
+    {
+      "id": "info_BILL",
+      "type": "deptinfo",
+      "dept": "BILL",
+      "name": "Billing information",
+      "prompt": "Read about Billing",
+      "info": "Billing handles payments, insurance claims and invoices. Staff at the counters help patients with bills and receipts.",
+      "services": [
+        "Bill payment",
+        "Insurance claim",
+        "Invoice desk",
+        "Receipt"
+      ],
+      "color": "#F4A261",
+      "x": 10.75,
+      "z": 4.0,
+      "radius": 1.5,
+      "y": 1.25
+    },
+    {
+      "id": "BILL_service_counter_1",
+      "type": "equipment",
+      "dept": "BILL",
+      "name": "Billing counter (Billing)",
+      "prompt": "Inspect Billing counter",
+      "info": "Service counter with a staff terminal, monitor and keyboard.",
+      "services": [
+        "Bill payment",
+        "Insurance claim",
+        "Invoice desk",
+        "Receipt"
+      ],
+      "color": "#F4A261",
+      "x": 14.75,
+      "z": 4.5,
+      "radius": 1.9,
+      "y": 1.05
+    },
+    {
+      "id": "BILL_service_counter_2",
+      "type": "equipment",
+      "dept": "BILL",
+      "name": "Billing counter (Billing)",
+      "prompt": "Inspect Billing counter",
+      "info": "Service counter with a staff terminal, monitor and keyboard.",
+      "services": [
+        "Bill payment",
+        "Insurance claim",
+        "Invoice desk",
+        "Receipt"
+      ],
+      "color": "#F4A261",
+      "x": 7.55,
+      "z": 4.5,
+      "radius": 1.9,
+      "y": 1.05
+    },
+    {
+      "id": "BILL_doctor_desk_3",
+      "type": "equipment",
+      "dept": "BILL",
+      "name": "Consultation desk (Billing)",
+      "prompt": "Inspect Consultation desk",
+      "info": "Doctor desk with a monitor, keyboard and two patient chairs.",
+      "services": [
+        "Bill payment",
+        "Insurance claim",
+        "Invoice desk",
+        "Receipt"
+      ],
+      "color": "#F4A261",
+      "x": 14.75,
+      "z": 6.4,
+      "radius": 1.7,
+      "y": 1.05
+    },
+    {
+      "id": "BILL_doctor_desk_4",
+      "type": "equipment",
+      "dept": "BILL",
+      "name": "Consultation desk (Billing)",
+      "prompt": "Inspect Consultation desk",
+      "info": "Doctor desk with a monitor, keyboard and two patient chairs.",
+      "services": [
+        "Bill payment",
+        "Insurance claim",
+        "Invoice desk",
+        "Receipt"
+      ],
+      "color": "#F4A261",
+      "x": 7.55,
+      "z": 6.4,
+      "radius": 1.7,
+      "y": 1.05
+    },
+    {
+      "id": "info_IMAG",
+      "type": "deptinfo",
+      "dept": "IMAG",
+      "name": "Imaging information",
+      "prompt": "Read about Imaging",
+      "info": "Imaging takes X-ray and ultrasound pictures. A radiographer positions the patient and a doctor reviews the images behind a glass screen.",
+      "services": [
+        "X-ray room",
+        "Ultrasound",
+        "Radiographer console",
+        "Image review"
+      ],
+      "color": "#9B7EDE",
+      "x": 26.25,
+      "z": 4.0,
+      "radius": 1.5,
+      "y": 1.25
+    },
+    {
+      "id": "IMAG_xray_table_1",
+      "type": "equipment",
+      "dept": "IMAG",
+      "name": "X-ray examination table (Imaging)",
+      "prompt": "Inspect X-ray examination table",
+      "info": "Radiography table with a padded mattress and height adjustment.",
+      "services": [
+        "X-ray room",
+        "Ultrasound",
+        "Radiographer console",
+        "Image review"
+      ],
+      "color": "#9B7EDE",
+      "x": 31.55,
+      "z": 5.2,
+      "radius": 1.8,
+      "y": 1.05
+    },
+    {
+      "id": "IMAG_imaging_cart_2",
+      "type": "equipment",
+      "dept": "IMAG",
+      "name": "Ultrasound imaging cart (Imaging)",
+      "prompt": "Inspect Ultrasound imaging cart",
+      "info": "Mobile ultrasound console with probes, keyboard and display.",
+      "services": [
+        "X-ray room",
+        "Ultrasound",
+        "Radiographer console",
+        "Image review"
+      ],
+      "color": "#9B7EDE",
+      "x": 28.85,
+      "z": 4.2,
+      "radius": 1.6,
+      "y": 1.05
+    },
+    {
+      "id": "IMAG_doctor_desk_3",
+      "type": "equipment",
+      "dept": "IMAG",
+      "name": "Consultation desk (Imaging)",
+      "prompt": "Inspect Consultation desk",
+      "info": "Doctor desk with a monitor, keyboard and two patient chairs.",
+      "services": [
+        "X-ray room",
+        "Ultrasound",
+        "Radiographer console",
+        "Image review"
+      ],
+      "color": "#9B7EDE",
+      "x": 20.35,
+      "z": 4.5,
+      "radius": 1.7,
+      "y": 1.05
+    },
+    {
+      "id": "IMAG_handwash_station_4",
+      "type": "equipment",
+      "dept": "IMAG",
+      "name": "Handwashing station (Imaging)",
+      "prompt": "Inspect Handwashing station",
+      "info": "Handwashing sink with soap and paper towels for clean hands.",
+      "services": [
+        "X-ray room",
+        "Ultrasound",
+        "Radiographer console",
+        "Image review"
+      ],
+      "color": "#9B7EDE",
+      "x": 27.45,
+      "z": 8.65,
+      "radius": 1.4,
+      "y": 1.05
+    },
+    {
+      "id": "IMAG_xray_lightbox_5",
+      "type": "equipment",
+      "dept": "IMAG",
+      "name": "X-ray light box (Imaging)",
+      "prompt": "Inspect X-ray light box",
+      "info": "Illuminated viewer for looking at X-ray film.",
+      "services": [
+        "X-ray room",
+        "Ultrasound",
+        "Radiographer console",
+        "Image review"
+      ],
+      "color": "#9B7EDE",
+      "x": 25.05,
+      "z": 8.9,
+      "radius": 1.5,
+      "y": 1.05
+    },
+    {
+      "id": "reception_1",
+      "type": "reception",
+      "dept": "PUB",
+      "name": "Reception counter (west)",
+      "prompt": "Talk to reception",
+      "x": -7.0,
+      "z": 11.5,
+      "radius": 2.3,
+      "y": 1.15,
+      "color": "#8FD3C1",
+      "info": "Reception desk. Our staff help with registration, directions and appointments. Please have your ID ready."
+    },
+    {
+      "id": "reception_2",
+      "type": "reception",
+      "dept": "PUB",
+      "name": "Reception counter (east)",
+      "prompt": "Talk to reception",
+      "x": 7.0,
+      "z": 11.5,
+      "radius": 2.3,
+      "y": 1.15,
+      "color": "#8FD3C1",
+      "info": "Reception desk. Our staff help with registration, directions and appointments. Please have your ID ready."
+    },
+    {
+      "id": "directions",
+      "type": "info",
+      "dept": "PUB",
+      "name": "Hospital directory",
+      "prompt": "Read the hospital directory",
+      "info": "Directory: Row 1 (Corridor A north): General Medicine, Cardiology, Dermatology, Ophthalmology. Row 2 (Corridor A south): Orthopaedics, Paediatrics, Neurology, ENT. Row 3 (Corridor B): Pharmacy, Pathology Laboratory, Billing, Imaging. Reception and waiting area are in the lobby.",
+      "x": -12.0,
+      "z": 10.4,
+      "radius": 1.9,
+      "y": 1.25,
+      "color": "#335C81"
+    },
+    {
+      "id": "entrance_info",
+      "type": "info",
+      "dept": "PUB",
+      "name": "Main entrance",
+      "prompt": "View entrance information",
+      "info": "Main entrance of MediCare AI Smart Hospital. The lobby has reception, waiting benches, a directory board and the central spine corridor that leads to all three clinic rows.",
+      "x": 0.0,
+      "z": 19.8,
+      "radius": 1.8,
+      "y": 1.25,
+      "color": "#8FD3C1"
+    }
+  ],
+  "public": {
+    "name": "Lobby and corridors",
+    "accent": "#8FD3C1"
+  }
+}
