@@ -156,8 +156,8 @@
 
 .portal-avatar {
     position: relative;
-    width: 96px;
-    height: 96px;
+    width: 112px;
+    height: 112px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
@@ -261,9 +261,9 @@
     }
 
     .portal-avatar {
-        width: 64px;
-        height: 64px;
-        font-size: 1.5rem;
+        width: 84px;
+        height: 84px;
+        font-size: 2rem;
     }
 }
 

@@ -383,7 +383,7 @@ body.nh-site {
 
 .nh-dd-menu {
     position: absolute;
-    top: calc(100% + 6px);
+    top: 100%;
     right: 0;
     min-width: 230px;
     list-style: none;
@@ -3037,9 +3037,21 @@ body.nh-site {
     color: var(--nh-ink);
 }
 
+.nh-nav:not(.is-stuck) .nh-dd-btn {
+    color: #ffffff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
 .nh-dd-btn:hover {
     color: var(--nh-blue-dark);
     background: var(--nh-bg);
+}
+
+.nh-nav:not(.is-stuck) .nh-dd-btn:hover,
+.nh-nav:not(.is-stuck) .nh-dd-btn:focus-visible,
+.nh-nav:not(.is-stuck) .nh-dd.is-open .nh-dd-btn {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.16);
 }
 
 .nh-dd-menu a {

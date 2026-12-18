@@ -167,6 +167,8 @@
 </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/login-success.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/button-theme.css') }}">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:wght@500;600&display=swap">
 </head>
 <body>
@@ -237,6 +239,7 @@
   <video id="cam" class="pp-hidden-cam" autoplay playsinline muted></video>
   <canvas id="cv" style="display:none;"></canvas>
 
+  <script src="{{ url_for('static', filename='js/login-success.js') }}"></script>
   <script>
     /* ---------- page setup: show the panel, start the background video ---------- */
     document.addEventListener('DOMContentLoaded', function() {
@@ -335,9 +338,11 @@
         })
         .then(function(d) {
           if (d && d.success) {
-            showMsg('Verified. Redirecting…', true);
             setStatus('Welcome back.');
-            setTimeout(function() { location.href = loginTarget(); }, 700);
+            stopCam();
+            window.showPatientLoginSuccess(d.name, function() {
+              location.href = loginTarget();
+            }, document.getElementById('panel'));
             return;
           }
           showMsg((d && d.message) || 'Face not recognised. Try again or use your Patient ID.', false);
@@ -373,8 +378,9 @@
         body: JSON.stringify({ patient_id: looksLikeId ? raw.replace(/^PAT-/i, '') : null, email: looksLikeId ? null : raw })
       }).then(function(r) { return r.json(); }).then(function(d) {
         if (d && d.success) {
-          showMsg('Signed in. Redirecting…', true);
-          setTimeout(function() { location.href = loginTarget(); }, 600);
+          window.showPatientLoginSuccess(d.name, function() {
+            location.href = loginTarget();
+          }, document.getElementById('panel'));
           return;
         }
         showMsg((d && d.message) || 'Sign-in failed. Check your details and try again.', false);
