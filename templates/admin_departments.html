@@ -75,9 +75,10 @@
           <td><input class="dept-input" id="hrs{{ d.department_id }}" value="{{ d.operating_hours }}"></td>
           <td><input class="dept-input" id="cap{{ d.department_id }}" type="number" value="{{ d.capacity_per_day }}"></td>
           <td>
-            {% if d.doctor_image %}
+            {% set photo = doctor_photo_url({'image': d.doctor_image, 'doctor_id': d.doctor_id}) %}
+            {% if photo %}
             <img class="doctor-photo doctor-photo-sm" style="margin-bottom: 6px;"
-                 src="{{ url_for('static', filename='uploads/' ~ d.doctor_image) }}" alt="{{ d.doctor_name }}">
+                 src="{{ photo }}" alt="{{ d.doctor_name }}">
             {% endif %}
             <select class="dept-input" onchange="assignDoctor({{ d.department_id }}, this.value)">
               <option value="">— no doctor —</option>

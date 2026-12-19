@@ -31,7 +31,11 @@
         currentAudioUrl: null,
         abort: null,
         replyLang: 'en',
-        ttsProvider: ''
+        ttsProvider: '',
+        browserStt: false,
+        preferServer: false,
+        sttChecked: false,
+        recognition: null
     };
 
     function $(id) { return document.getElementById(id); }
@@ -58,6 +62,49 @@
 
     function micSupported() {
         return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    }
+
+    function browserSttSupported() {
+        return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    }
+
+    function canListen() {
+        return micSupported() || browserSttSupported();
+    }
+
+    function checkLoginState() {
+        fetch('/api/voice-booking/config', { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                var stateEl = $('vbLoginState');
+                var link = $('vbLoginLink');
+                if (!stateEl) return;
+                if (data && data.patient_name) {
+                    stateEl.textContent = ' Logged in as ' + data.patient_name + '.';
+                    if (link) {
+                        link.textContent = 'Patient Portal';
+                        link.href = '/dashboard';
+                        link.classList.add('vb-login-btn');
+                    }
+                } else if (link) {
+                    link.classList.add('vb-login-btn');
+                }
+            })
+            .catch(function () {});
+    }
+
+    function loadVoiceConfig() {
+        if (state.sttChecked) return Promise.resolve();
+        return fetch('/api/voice-booking/config', { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                state.sttChecked = true;
+                state.browserStt = !!(data && data.stt_configured === false);
+                if (state.browserStt && state.open && !canListen()) {
+                    showError('This browser cannot record audio. You can still type in the box below.');
+                }
+            })
+            .catch(function () { /* keep server mode */ });
     }
 
     /* ---------------- Status + transcript ---------------- */
@@ -152,11 +199,6 @@
 
     function setVoiceTag(provider, ok, lang) {
         if (!el.voiceTag) return;
-        if (state.muted) {
-            el.voiceTag.hidden = false;
-            el.voiceTag.textContent = 'Voice muted';
-            return;
-        }
         if (provider === 'browser') {
             el.voiceTag.hidden = false;
             el.voiceTag.textContent = ok ? ('Device voice (' + langName(lang) + ')') : ('No ' + langName(lang) + ' device voice');
@@ -172,27 +214,14 @@
         if (!el.mic) return;
         var disabled = state.busy || state.done;
         el.mic.disabled = disabled;
-        el.listen.disabled = disabled;
-        el.reset.disabled = false;
-        el.textSend.disabled = state.busy;
-        el.textInput.disabled = false;
-        if (!micSupported()) {
+        if (el.textSend) el.textSend.disabled = state.busy;
+        if (el.textInput) el.textInput.disabled = false;
+        if (!canListen()) {
             el.mic.disabled = true;
-            el.listen.disabled = true;
         }
-        if (state.recording) {
-            el.listen.querySelector('span').textContent = 'Stop and send';
-            el.listen.classList.add('is-active');
-            el.mic.setAttribute('aria-label', 'Stop recording and send');
-        } else {
-            el.listen.querySelector('span').textContent = 'Start listening';
-            el.listen.classList.remove('is-active');
-            el.mic.setAttribute('aria-label', 'Start listening');
-        }
-        var muteLabel = el.mute.querySelector('span');
-        if (muteLabel) muteLabel.textContent = state.muted ? 'Unmute' : 'Mute';
-        el.mute.classList.toggle('is-active', state.muted);
-        el.mute.setAttribute('aria-pressed', state.muted ? 'true' : 'false');
+        el.mic.classList.toggle('is-listening', state.recording);
+        el.mic.setAttribute('aria-label', state.recording ? 'Stop listening and send' : 'Voice input');
+        el.mic.setAttribute('title', state.recording ? 'Stop and send' : 'Voice input');
     }
 
     /* ---------------- Audio output ---------------- */
@@ -288,12 +317,6 @@
         return new Promise(function (resolve) {
             var lang = data.reply_lang || 'en';
             state.replyLang = lang;
-            if (state.muted) {
-                setVoiceTag(data.tts && data.tts.provider, false, lang);
-                setVoiceTag('muted', false, lang);
-                resolve(false);
-                return;
-            }
             if (data.audio && data.audio.audio_b64) {
                 var blob;
                 try {
@@ -426,10 +449,118 @@
 
     function updateListeningHint() {
         var left = Math.max(0, Math.ceil((MAX_RECORD_MS - (Date.now() - state.recordStart)) / 1000));
-        el.hint.textContent = 'Listening... ' + left + 's left. Tap again to send, or Esc to cancel.';
+        if (el.hint) el.hint.textContent = 'Listening... ' + left + 's left. Tap again to send, or Esc to cancel.';
+    }
+
+    function startBrowserListening() {
+        if (state.busy || state.recording || state.done) return;
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+            showError('This browser has no speech recognition. Use the text box below, or open the site in Chrome or Edge.');
+            setStatus('error', 'Voice not supported');
+            setControls();
+            return;
+        }
+        showError('');
+        stopSpeaking(true);
+        if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+            showError('The microphone needs a secure HTTPS page. Open the site with https:// and try again.');
+            setStatus('error', 'Microphone blocked');
+            return;
+        }
+        var recog;
+        try { recog = new SR(); } catch (e) {
+            showError('Speech recognition could not start. Type in the box below.');
+            setStatus('error', 'Voice not supported');
+            setControls();
+            return;
+        }
+        var choice = (el.lang && el.lang.value) || 'auto';
+        recog.lang = choice === 'ta' ? 'ta-IN' : (choice === 'en' ? 'en-IN' : 'en-IN');
+        recog.interimResults = true;
+        recog.continuous = false;
+        recog.maxAlternatives = 1;
+        var finalText = '';
+        var gotError = false;
+        state.recognition = recog;
+        state.recording = true;
+        state.recordStart = Date.now();
+        setStatus('listening', 'Listening');
+        if (el.hint) el.hint.textContent = 'Listening... speak now.';
+        setControls();
+        recog.onresult = function (ev) {
+            var interim = '';
+            finalText = '';
+            for (var i = 0; i < ev.results.length; i++) {
+                var txt = ev.results[i][0] ? ev.results[i][0].transcript : '';
+                if (ev.results[i].isFinal) finalText += txt;
+                else interim += txt;
+            }
+            if (el.hint) el.hint.textContent = interim ? ('Hearing: ' + interim) : (finalText ? ('Heard: ' + finalText) : '');
+        };
+        recog.onerror = function (ev) {
+            gotError = true;
+            var code = ev && ev.error ? ev.error : '';
+            state.recording = false;
+            state.recognition = null;
+            setControls();
+            setStatus('error', 'Microphone error');
+            if ((code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported') && micSupported()) {
+                // Browser speech needs internet. Use server speech recognition instead.
+                state.preferServer = true;
+                try { recog.onend = null; } catch (e) {}
+                showError('');
+                setStatus('processing', 'Processing');
+                setTimeout(function () {
+                    if (state.open && !state.done && !state.busy && !state.recording) startServerRecording();
+                }, 150);
+                return;
+            }
+            if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+                showError('Microphone permission is blocked or no microphone was found. Allow the microphone, or type below.');
+            } else if (code === 'no-speech') {
+                showError('I did not hear anything. Tap the microphone and speak again.');
+            } else if (code === 'network') {
+                showError('Browser speech recognition needs an internet connection. Check the connection, or type below.');
+            } else {
+                showError('Speech recognition failed. Tap the microphone and try again, or type below.');
+            }
+        };
+        recog.onend = function () {
+            state.recognition = null;
+            state.recording = false;
+            setControls();
+            if (gotError) return;
+            var text = (finalText || '').trim();
+            if (!text) {
+                setStatus('error', 'No speech heard');
+                showError('I did not catch any words. Tap the microphone and speak again, or type below.');
+                return;
+            }
+            setStatus('processing', 'Processing');
+            sendText(text);
+        };
+        try {
+            recog.start();
+        } catch (e) {
+            state.recording = false;
+            state.recognition = null;
+            setControls();
+            showError('Speech recognition could not start. Tap the microphone again, or type below.');
+        }
     }
 
     function startRecording() {
+        if (state.busy || state.recording || state.done) return;
+        // Use the same browser speech recognition as the normal chat first.
+        if (state.browserStt || (browserSttSupported() && !state.preferServer)) {
+            startBrowserListening();
+            return;
+        }
+        startServerRecording();
+    }
+
+    function startServerRecording() {
         if (state.busy || state.recording || state.done) return;
         showError('');
         stopSpeaking(true);
@@ -439,6 +570,11 @@
             return;
         }
         if (!micSupported()) {
+            if (browserSttSupported()) {
+                state.browserStt = true;
+                startBrowserListening();
+                return;
+            }
             showError('This browser cannot record audio. Use the text box below, or open the site in Chrome, Edge or Firefox.');
             setStatus('error', 'Voice not supported');
             setControls();
@@ -494,7 +630,7 @@
             state.recordStart = Date.now();
             startLevelMeter(stream);
             setStatus('listening', 'Listening');
-            el.hint.textContent = 'Listening...';
+            if (el.hint) el.hint.textContent = 'Listening...';
             updateListeningHint();
             state.recordTimer = setInterval(function () {
                 var elapsed = Date.now() - state.recordStart;
@@ -523,6 +659,22 @@
     }
 
     function stopRecording(cancel) {
+        if (state.recognition) {
+            var recog = state.recognition;
+            state.recognition = null;
+            state.recording = false;
+            try {
+                if (cancel) { recog.onend = null; recog.onerror = null; }
+                recog.stop();
+            } catch (e) {}
+            cleanupRecording();
+            setControls();
+            if (cancel) {
+                setStatus('ready', 'Ready');
+                if (el.hint) el.hint.textContent = 'Recording cancelled. Tap the microphone to speak.';
+            }
+            return;
+        }
         if (!state.recording || !state.recorder) return;
         state.recording = false;
         if (state.recordTimer) {
@@ -532,7 +684,7 @@
         var rec = state.recorder;
         if (cancel) {
             state.chunks = [];
-            try { rec.onstop = function () { cleanupRecording(); setControls(); setStatus('ready', 'Ready'); el.hint.textContent = 'Recording cancelled. Tap the microphone to speak.'; }; } catch (e) {}
+            try { rec.onstop = function () { cleanupRecording(); setControls(); setStatus('ready', 'Ready'); if (el.hint) el.hint.textContent = 'Recording cancelled. Tap the microphone to speak.'; }; } catch (e) {}
         }
         try { rec.stop(); } catch (e) { cleanupRecording(); setControls(); }
     }
@@ -541,6 +693,9 @@
     function handleHttpError(status, payload) {
         var code = payload && payload.code ? payload.code : '';
         var message = (payload && payload.message) || '';
+        if (status === 401 || code === 'login_required') {
+            return 'Please register and login on the Patient Portal before booking by voice.';
+        }
         if (status === 403 || code === 'csrf_failed' || code === 'csrf_missing') {
             return 'The page security token expired. Reload the page and try again.';
         }
@@ -596,8 +751,14 @@
                 (data.booking.department || '') + ' | ' + (data.booking.doctor_name || '') + ' | ' +
                 (data.booking.date || '') + ' ' + (data.booking.time || '') + ' | status: ' + (data.booking.status || 'pending');
             el.result.appendChild(line);
+            var again = document.createElement('button');
+            again.type = 'button';
+            again.className = 'vb-result-reset';
+            again.textContent = 'Book another appointment';
+            again.addEventListener('click', resetConversation);
+            el.result.appendChild(again);
         }
-        if (data.code === 'registration_required') {
+        if (data.code === 'registration_required' || data.code === 'login_required') {
             addRegistrationNote();
         }
         setStageFromServer(data.stage || 'ready');
@@ -607,7 +768,7 @@
                 setStageFromServer(data.stage || 'ready');
             }
             setControls();
-            if (state.autoListen && !state.done && !state.muted && micSupported() &&
+            if (state.autoListen && !state.done && canListen() &&
                 data.stage !== 'done' && data.stage !== 'error') {
                 setTimeout(function () {
                     if (state.open && state.autoListen && !state.done && !state.busy && !state.recording) {
@@ -623,7 +784,7 @@
         state.busy = true;
         setControls();
         setStatus('processing', 'Processing');
-        el.hint.textContent = 'Sending ' + Math.max(1, Math.round(blob.size / 1024)) + ' KB of audio...';
+        if (el.hint) el.hint.textContent = 'Sending ' + Math.max(1, Math.round(blob.size / 1024)) + ' KB of audio...';
         var fd = new FormData();
         var ext = mime.indexOf('mp4') !== -1 ? 'm4a' : (mime.indexOf('ogg') !== -1 ? 'ogg' : 'webm');
         fd.append('audio', blob, 'recording.' + ext);
@@ -632,9 +793,21 @@
         sendForm(fd, false).then(function (r) {
             state.busy = false;
             if (r.status !== 200 || !r.data.success) {
+                if (r.data && r.data.code === 'stt_not_configured') {
+                    state.browserStt = true;
+                    if (browserSttSupported()) {
+                        setStatus('ready', 'Ready');
+                        if (el.hint) el.hint.textContent = 'Server speech recognition is off. Using browser speech recognition.';
+                        setControls();
+                        setTimeout(function () {
+                            if (state.open && !state.done && !state.busy) startBrowserListening();
+                        }, 350);
+                        return;
+                    }
+                }
                 showError(handleHttpError(r.status, r.data));
                 setStatus('error', 'Error');
-                el.hint.textContent = 'Tap the microphone to try again, or type below.';
+                if (el.hint) el.hint.textContent = 'Tap the microphone to try again, or type below.';
                 setControls();
                 return;
             }
@@ -643,7 +816,7 @@
             if (data.transcript) {
                 addEntry('staff', data.transcript, data.uncertain ? 'Unclear transcription - not used. Please repeat.' : null);
             }
-            el.hint.textContent = 'Tap the microphone to speak again.';
+            if (el.hint) el.hint.textContent = 'Tap the microphone to speak again.';
             afterReply(data);
         }).catch(function (err) {
             state.busy = false;
@@ -653,7 +826,7 @@
             showError(aborted
                 ? 'The request timed out. If you were confirming a booking, say yes again: the server will not create a duplicate.'
                 : 'Connection interrupted. Check the internet and try again. If you were confirming, say yes again; duplicate bookings are prevented.');
-            el.hint.textContent = 'Tap the microphone to retry, or type below.';
+            if (el.hint) el.hint.textContent = 'Tap the microphone to retry, or type below.';
         });
     }
 
@@ -661,7 +834,7 @@
         text = (text || '').trim();
         if (!text || state.busy) return;
         if (state.done) {
-            addEntry('system', 'This booking is complete. Press New booking to start another.');
+            addEntry('system', 'This booking is complete.  Click Book another appointment to start again.');
             return;
         }
         showError('');
@@ -713,7 +886,7 @@
             }
             addEntry('assistant', r.data.reply, 'Spoken in ' + langName(r.data.reply_lang || 'en'));
             setStageFromServer(r.data.stage || 'patient');
-            el.hint.textContent = 'Tap the microphone and speak. The assistant answers aloud.';
+            if (el.hint) el.hint.textContent = 'Tap the microphone and speak. The assistant answers aloud.';
             speakReply(r.data).then(function () {
                 setControls();
             });
@@ -721,7 +894,7 @@
             state.busy = false;
             setControls();
             setStatus('error', 'Connection error');
-            showError('The server did not answer. Check the internet connection, then press New booking.');
+            showError('The server did not answer. Check the internet connection, then click Book Appointment again.');
         });
     }
 
@@ -750,19 +923,22 @@
             if (typeof window.toggleChatbot === 'function') window.toggleChatbot();
             else { el.chatPanel.classList.add('open'); document.body.classList.add('chatbot-open'); }
         }
+        if (el.chatPanel) el.chatPanel.classList.add('vb-open');
         el.panel.hidden = false;
         state.open = true;
         paintIcons();
         emptyLogNotice();
         el.result.hidden = true;
         showError('');
-        el.voiceTag.hidden = true;
-        if (!micSupported()) {
+        if (el.voiceTag) el.voiceTag.hidden = true;
+        if (!canListen()) {
             showError('This browser cannot record audio. You can still type in the box below, or use Chrome, Edge or Firefox.');
         } else if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
             showError('The microphone needs an HTTPS page. Open the site with https:// to use voice.');
         }
-        el.hint.textContent = 'Tap the microphone and speak. The assistant answers aloud.';
+        if (el.hint) el.hint.textContent = 'Tap the microphone and speak. The assistant answers aloud.';
+        loadVoiceConfig();
+        checkLoginState();
         resetConversation();
     }
 
@@ -770,6 +946,7 @@
         if (state.recording) stopRecording(true);
         stopSpeaking(true);
         state.open = false;
+        if (el.chatPanel) el.chatPanel.classList.remove('vb-open');
         if (el.panel) el.panel.hidden = true;
         state.done = false;
         setStatus('ready', 'Ready');
@@ -790,11 +967,6 @@
         el.mic = $('vbMic');
         el.level = $('vbLevel');
         el.hint = $('vbHint');
-        el.listen = $('vbListen');
-        el.stopSpeak = $('vbStopSpeak');
-        el.mute = $('vbMute');
-        el.reset = $('vbReset');
-        el.auto = $('vbAuto');
         el.error = $('vbError');
         el.log = $('vbLog');
         el.result = $('vbResult');
@@ -807,27 +979,9 @@
 
         el.mic.addEventListener('click', function () {
             if (state.recording) { stopRecording(false); return; }
-            if (state.speaking) stopSpeaking(true);
+            if (state.speaking) stopSpeaking();
             startRecording();
         });
-        el.listen.addEventListener('click', function () {
-            if (state.recording) { stopRecording(false); return; }
-            if (state.speaking) stopSpeaking(true);
-            startRecording();
-        });
-        el.stopSpeak.addEventListener('click', function () {
-            stopSpeaking();
-            el.hint.textContent = 'Stopped. Tap the microphone to speak again.';
-            setControls();
-        });
-        el.mute.addEventListener('click', function () {
-            state.muted = !state.muted;
-            if (state.muted) stopSpeaking(true);
-            setVoiceTag('muted', false, state.replyLang);
-            setControls();
-        });
-        el.reset.addEventListener('click', resetConversation);
-        el.auto.addEventListener('change', function () { state.autoListen = !!el.auto.checked; });
         el.lang.addEventListener('change', function () {
             // A new language starts a fresh briefing in that language.
             if (state.open && !state.busy && !state.recording) resetConversation();
@@ -843,7 +997,7 @@
         document.addEventListener('keydown', function (ev) {
             if (ev.key === 'Escape' && state.open && state.recording) {
                 stopRecording(true);
-                el.hint.textContent = 'Recording cancelled.';
+                if (el.hint) el.hint.textContent = 'Recording cancelled.';
             }
         });
         el.log.addEventListener('click', function () {
@@ -855,6 +1009,12 @@
         }
         setControls();
         paintIcons();
+        loadVoiceConfig();
+        try {
+            if (new URLSearchParams(window.location.search).get('voice') === '1') {
+                openPanel();
+            }
+        } catch (e) { /* ignore */ }
     }
 
     if (document.readyState === 'loading') {

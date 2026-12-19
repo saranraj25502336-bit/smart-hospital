@@ -6,26 +6,13 @@ from unittest.mock import MagicMock, patch
 class TestHealthEndpoint:
     """Test health check endpoint."""
 
-    def test_healthz_returns_200_when_healthy(self, client):
-        """Test health check returns 200 when DB connected."""
+    def test_healthz_is_fast_liveness_check(self, client):
+        """Health check answers without touching the database."""
         with patch('database.Database') as mock_db:
-            mock_db.return_value.fetch_one.return_value = {'ok': 1}
-            mock_db.return_value.close.return_value = None
-
+            mock_db.side_effect = AssertionError('healthz must not query the DB')
             resp = client.get('/healthz')
-            assert resp.status_code == 200
-            data = resp.get_json()
-            assert data['status'] == 'healthy'
-
-    def test_healthz_returns_503_when_unhealthy(self, client):
-        """Test health check returns 503 when DB down."""
-        with patch('database.Database') as mock_db:
-            mock_db.return_value.fetch_one.side_effect = Exception('Connection refused')
-
-            resp = client.get('/healthz')
-            assert resp.status_code == 503
-            data = resp.get_json()
-            assert data['status'] == 'unhealthy'
+        assert resp.status_code == 200
+        assert resp.get_json()['status'] == 'ok'
 
 
 class TestChatbotAPI:
@@ -81,31 +68,44 @@ class TestChatbotAPI:
 class TestAppointmentAPI:
     """Test appointment booking API."""
 
-    @patch('app.book_appointment')
-    @patch('app.get_doctor_by_id')
-    def test_book_appointment_success(self, mock_get_doc, mock_book, client):
-        """Test successful appointment booking."""
-        mock_get_doc.return_value = {
-            'doctor_id': 1,
-            'name': 'Dr. Test',
-            'is_active': 1
+    @patch('app.notifier.send_appointment_confirmation')
+    @patch('app.appointment_service.book_for_patient')
+    def test_book_appointment_success(self, mock_book, mock_notify, client):
+        """Authenticated patient books through the shared appointment service."""
+        mock_book.return_value = {
+            'ok': True, 'appointment_id': 1, 'duplicate': False,
+            'appointment': {'appointment_id': 1, 'doctor_name': 'Dr. Test'},
         }
-        mock_book.return_value = 1
-
-        # Need to simulate logged-in patient
         with client.session_transaction() as sess:
             sess['patient_id'] = 1
-
         resp = client.post('/book-appointment', json={
             'doctor_id': 1,
             'appointment_date': '2025-01-20',
             'appointment_time': '10:00',
             'symptoms': 'Test symptoms'
         })
-
         assert resp.status_code == 200
         data = resp.get_json()
         assert data['success'] is True
+        assert mock_book.call_args.kwargs['patient_id'] == 1
+
+    def test_book_appointment_requires_login(self, client):
+        resp = client.post('/book-appointment', json={
+            'doctor_id': 1, 'appointment_date': '2025-01-20',
+            'appointment_time': '10:00'})
+        assert resp.status_code == 401
+
+    @patch('app.appointment_service.book_for_patient')
+    def test_book_appointment_rejects_taken_slot(self, mock_book, client):
+        mock_book.return_value = {'ok': False, 'code': 'slot_taken',
+                                  'message': 'That time slot was just taken.', 'status': 409}
+        with client.session_transaction() as sess:
+            sess['patient_id'] = 1
+        resp = client.post('/book-appointment', json={
+            'doctor_id': 1, 'appointment_date': '2025-01-20',
+            'appointment_time': '10:00'})
+        assert resp.status_code == 409
+        assert resp.get_json()['success'] is False
 
 
 class TestCheckinAPI:

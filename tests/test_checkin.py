@@ -82,14 +82,18 @@ class TestCheckinService:
         assert result['token']['token_code'] == 'GM-R-001'
         assert result['est_wait_min'] == 15
 
+    @patch('modules.checkin_service.get_appointment_by_id')
     @patch('modules.checkin_service.get_patient_by_id')
     @patch('modules.checkin_service.get_active_checkin')
     @patch('modules.checkin_service.routing_engine.evaluate')
     @patch('modules.checkin_service.routing_engine.record')
-    def test_checkin_blocked_appointment(self, mock_record, mock_eval, mock_active, mock_get_patient):
-        """Test check-in blocked for cancelled appointment."""
+    def test_checkin_blocked_appointment(self, mock_record, mock_eval, mock_active,
+                                         mock_get_patient, mock_get_appt):
+        """Test check-in blocked for a cancelled appointment."""
         mock_get_patient.return_value = {'patient_id': 1}
         mock_active.return_value = None
+        mock_get_appt.return_value = {'appointment_id': 1, 'status': 'cancelled',
+                                      'doctor_id': None}
         mock_eval.return_value = {
             'blocked': True,
             'decision_reason': 'Appointment cancelled'
