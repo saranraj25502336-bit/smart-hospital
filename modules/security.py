@@ -44,8 +44,16 @@ def add_security_headers(response):
         "default-src 'self'; style-src 'self' 'unsafe-inline' "
         "https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com; "
         "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com https://cdn.jsdelivr.net; "
-        "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com "
-        "https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; "
-        "connect-src 'self' https:; media-src 'self' blob:;"
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com "
+        "https://cdn.jsdelivr.net; worker-src 'self' blob:; img-src 'self' data: blob: https:; "
+        "connect-src 'self' https: blob: data:; media-src 'self' blob:;"
     )
+    # Long-lived browser caching for static assets cuts repeat traffic and
+    # keeps Render's single worker free for dynamic requests.
+    path = request.path
+    if path.startswith('/static/') and response.status_code in (200, 206, 304):
+        if path.startswith(('/static/models/', '/static/media/', '/static/video/')):
+            response.headers['Cache-Control'] = 'public, max-age=604800'
+        else:
+            response.headers['Cache-Control'] = 'public, max-age=86400'
     return response

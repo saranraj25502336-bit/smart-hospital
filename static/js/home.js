@@ -940,15 +940,20 @@
             dshowRender(dshowSceneAt(dshowVideo.currentTime || 0));
         }
 
-        function dshowStartTimer() {
-            if (dshowTimer || !dshowOrder.length) return;
-            dshowTimerIndex = 0;
-            dshowRender(dshowOrder[0]);
-            dshowRestartFill(dshowOrder[0]);
+        function dshowStartInterval(index) {
+            dshowStopTimer();
+            dshowTimerIndex = index;
             dshowTimer = window.setInterval(function () {
                 dshowTimerIndex = (dshowTimerIndex + 1) % dshowOrder.length;
                 dshowRender(dshowOrder[dshowTimerIndex]);
             }, 2500);
+        }
+
+        function dshowStartTimer() {
+            if (dshowTimer || !dshowOrder.length) return;
+            dshowRender(dshowOrder[0]);
+            dshowRestartFill(dshowOrder[0]);
+            dshowStartInterval(0);
         }
 
         function dshowStopTimer() {
@@ -968,7 +973,7 @@
         }
 
         function dshowPlay() {
-            if (!dshowVideo || dshowVideo.error) {
+            if (!dshowVideo || dshowVideo.error || !dshowVideo.querySelector('source')) {
                 dshow.classList.add('is-fallback');
                 dshowStartTimer();
                 return;
@@ -989,6 +994,23 @@
         if (reduceMotion) {
             dshow.classList.add('is-static');
             dshowRender(dshowOrder[0] || dshowScenes[0]);
+        } else if (!dshowVideo) {
+            dshow.classList.add('is-fallback');
+            dshowRender(dshowOrder[0] || dshowScenes[0]);
+            if (dshow && 'IntersectionObserver' in window) {
+                var dshowObserver = new IntersectionObserver(function (entries) {
+                    entries.forEach(function (entry) {
+                        if (entry.isIntersecting) {
+                            dshowStartTimer();
+                        } else {
+                            dshowStopTimer();
+                        }
+                    });
+                }, { threshold: 0.25 });
+                dshowObserver.observe(dshow);
+            } else {
+                dshowStartTimer();
+            }
         } else if (dshowVideo) {
             dshowRender(dshowSceneAt(0));
             dshowVideo.addEventListener('loadedmetadata', function () {
@@ -1041,13 +1063,16 @@
                 dshowStopTimer();
                 dshowRender(scene);
                 dshowRestartFill(scene);
-                if (dshowVideo && !dshowVideo.error && !reduceMotion) {
+                if (dshowVideo && !dshowVideo.error && dshowVideo.querySelector('source')) {
                     dshowVideo.dataset.started = '1';
                     dshowSeek(start);
                     var attempt = dshowVideo.play();
                     if (attempt && typeof attempt.catch === 'function') {
                         attempt.catch(function () {});
                     }
+                } else if (dshow && dshow.classList.contains('is-fallback')) {
+                    var fallbackIndex = dshowOrder.indexOf(scene);
+                    dshowStartInterval(fallbackIndex < 0 ? 0 : fallbackIndex);
                 }
             });
         });
