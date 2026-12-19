@@ -32,7 +32,7 @@ def _apply_action(action, context, rule):
         or context.get('doctor_department_id')
         or context.get('default_department_id')
     )
-    queue = action.get('queue', 'regular')
+    queue = action.get('queue') or action.get('queue_category') or 'regular'
 
     decision = {
         'applied_rule': rule.get('rule_code'),

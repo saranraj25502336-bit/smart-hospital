@@ -43,8 +43,8 @@ class Config:
     GROQ_API_KEY = os.environ.get('GROQ_API_KEY', '')
     OPENROUTER_API_KEY = os.environ.get('OPENROUTER_API_KEY', '')
 
-    # Doctor / Staff access
-    DOCTOR_ACCESS_CODE = os.environ.get('DOCTOR_ACCESS_CODE', 'DocSecure@2026')
+    # Doctor / Staff access (legacy access code). No default: set it in env.
+    DOCTOR_ACCESS_CODE = os.environ.get('DOCTOR_ACCESS_CODE', '')
 
     # Email (Gmail SMTP)
     EMAIL_ENABLED = os.environ.get('EMAIL_ENABLED', '0') == '1'

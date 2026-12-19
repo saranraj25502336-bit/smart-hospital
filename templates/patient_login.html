@@ -218,7 +218,8 @@
           <input type="text" id="pid" name="patient_id" autocomplete="username"
                  placeholder="e.g. PAT-84920 or name@email.com">
         </div>
-        <button type="submit" class="pp-secondary" id="manualBtn">Continue with Patient ID</button>
+        <p class="pp-caption" style="margin:2px 0 14px;">No password needed. Enter your Patient ID or email.</p>
+        <button type="submit" class="pp-secondary" id="manualBtn">Sign in</button>
       </form>
 
       <div class="pp-alert" id="msg" role="status" aria-live="polite"></div>
@@ -376,7 +377,10 @@
       btn.disabled = true;
       fetch('/manual-login', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ patient_id: looksLikeId ? raw.replace(/^PAT-/i, '') : null, email: looksLikeId ? null : raw })
+        body: JSON.stringify({
+          patient_id: looksLikeId ? (raw.replace(/^PAT-/i, '') || null) : null,
+          email: looksLikeId ? null : raw
+        })
       }).then(function(r) { return r.json(); }).then(function(d) {
         if (d && d.success) {
           window.showPatientLoginSuccess(d.name, function() {

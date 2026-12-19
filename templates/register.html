@@ -72,6 +72,16 @@
                         <label><i class="fas fa-envelope"></i> Email Address</label>
                         <input type="email" class="form-control" id="email" name="email" placeholder="Enter email address" required>
                     </div>
+
+                    <div class="form-group">
+                        <label><i class="fas fa-lock"></i> Password <span style="font-weight:400; font-size:0.75rem; color:var(--text-muted);">(optional)</span></label>
+                        <input type="password" class="form-control" id="password" name="password" placeholder="Optional password (8+ characters)" autocomplete="new-password">
+                    </div>
+
+                    <div class="form-group">
+                        <label><i class="fas fa-lock"></i> Confirm Password</label>
+                        <input type="password" class="form-control" id="confirmPassword" name="confirm_password" placeholder="Repeat your password" autocomplete="new-password">
+                    </div>
                 </div>
 
                 <!-- Face Capture Section -->
@@ -162,8 +172,11 @@
                     <form id="manualLoginForm" onsubmit="manualLogin(event)">
                         <div class="form-group">
                             <label><i class="fas fa-user"></i> Patient ID or Email</label>
-                            <input type="text" class="form-control" id="loginPatientId" placeholder="Enter Patient ID or Email" required>
+                            <input type="text" class="form-control" id="loginPatientId" placeholder="Enter Patient ID or Email" autocomplete="username" required>
                         </div>
+                        <p style="margin: 0 0 12px; font-size: 0.8rem; color: var(--text-secondary);">
+                            <i class="fas fa-info-circle"></i> No password needed. Enter your Patient ID or email.
+                        </p>
                         <button type="submit" class="btn btn-primary" style="width: 100%;">
                             <i class="fas fa-sign-in-alt"></i> Login
                         </button>
@@ -497,7 +510,7 @@
                 return;
             }
 
-            showToast('info', 'Looking up patient...');
+            showToast('info', 'Signing in...');
 
             try {
                 const isNumeric = /^\d+$/.test(input);
@@ -520,44 +533,7 @@
                         window.location.href = '/dashboard';
                     }, 1500);
                 } else {
-                    showToast('error', result.message || 'Patient not found');
-                }
-            } catch (err) {
-                showToast('error', 'Connection error. Please try again.');
-            }
-        }
-
-        async function doctorLogin(e) {
-            e.preventDefault();
-            const doctorId = document.getElementById('loginDoctorId').value;
-            const password = document.getElementById('loginDoctorPassword').value;
-
-            if (!doctorId) {
-                showToast('error', 'Please enter Doctor ID');
-                return;
-            }
-
-            try {
-                const response = await fetch('/doctor-login', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        doctor_id: parseInt(doctorId),
-                        password: password
-                    })
-                });
-
-                const result = await response.json();
-
-                if (result.success) {
-                    showToast('success', 'Doctor login successful!');
-                    setTimeout(() => {
-                        window.location.href = '/doctor';
-                    }, 1500);
-                } else {
-                    showToast('error', result.message || 'Doctor not found');
+                    showToast('error', result.message || 'Sign-in failed');
                 }
             } catch (err) {
                 showToast('error', 'Connection error. Please try again.');

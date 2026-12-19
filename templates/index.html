@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/healthcare.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/login-success.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-booking.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-booking.css', v='20261219e') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/button-theme.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/premium-refresh.css') }}">
     <script src="{{ url_for('static', filename='vendor/lucide/lucide.min.js') }}" defer></script>
@@ -226,7 +226,7 @@
         <div class="nh-team-stage" id="nhTeamStage" role="group" aria-label="Choose a specialist">
             {% for doctor in doctors[:8] %}
             {% set dept = doctor.department_name or doctor.specialization %}
-            {% set cut = doctor.image|replace('.jpg', '.webp')|replace('.jpeg', '.webp') if doctor.image else '' %}
+            {% set photo = doctor_photo_url(doctor) %}
             <button type="button" class="nh-team-figure{{ ' is-current' if loop.first else '' }}"
                     data-doctor-id="{{ doctor.doctor_id or '' }}"
                     data-name="{{ doctor.name }}"
@@ -235,11 +235,11 @@
                     data-days="{{ (doctor.available_days or '')|replace(',', ', ') }}"
                     data-time="{{ doctor.available_time or '' }}"
                     aria-label="Show {{ doctor.name }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
-                {% if doctor.image %}
-                <img src="{{ url_for('static', filename='img/' ~ cut) }}"
+                {% if photo %}
+                <img src="{{ photo }}"
                      alt="Dr. {{ doctor.name|replace('Dr. ', '')|replace('Dr ', '') }}"
                      width="600" height="900" loading="{{ 'eager' if loop.first else 'lazy' }}"
-                     onerror="this.onerror=null;this.classList.add('is-raw');this.src='{{ url_for('static', filename='uploads/' ~ doctor.image) }}';">
+                     onerror="this.onerror=null;this.classList.add('is-raw');this.style.display='none';">
                 {% else %}
                 <span class="nh-team-initial">{{ doctor.name|replace('Dr. ', '')|replace('Dr ', '')|trim|first|upper }}</span>
                 {% endif %}
@@ -707,7 +707,8 @@
         <div id="manualLogin" style="display: none;">
             <form onsubmit="manualLogin(event)">
                 <label class="nh-login-label" for="loginPatientId">Patient ID or email</label>
-                <input type="text" class="nh-login-input" id="loginPatientId" placeholder="Enter patient ID or email" required>
+                <input type="text" class="nh-login-input" id="loginPatientId" placeholder="Enter patient ID or email" autocomplete="username" required>
+                <p class="nh-login-note" style="margin:0 0 12px;">No password needed. Enter your Patient ID or email.</p>
                 <button type="submit" class="nh-btn nh-btn--primary" style="width:100%;"><i data-lucide="log-in" aria-hidden="true"></i> Login</button>
                 <div class="nh-login-foot"><a href="/register"><i data-lucide="user-plus" aria-hidden="true"></i> New patient? Register here</a></div>
             </form>
@@ -741,7 +742,7 @@
 <!-- ================= CHATBOT ================= -->
 <div class="chatbot-widget" id="chatbotWidget">
     <div class="chatbot-panel" id="chatbotPanel">
-        <!-- Voice appointment booking (public, patient-facing). Overlays the chat panel. -->
+        <!-- Voice appointment booking (signed-in patients only). Overlays the chat panel. -->
         <section class="vb-panel" id="vbPanel" aria-label="Voice appointment booking" hidden>
             <header class="vb-head">
                 <div class="vb-head-title">
@@ -762,7 +763,11 @@
             </header>
 
             <div class="vb-staff-note">
-                <p><strong>Registered patients only.</strong> Speak your registered name to book. New patient? <a href="/register">Register here</a>.</p>
+                <p><strong>Registered patients only.</strong> Please login first to book by voice.<span id="vbLoginState" style="font-weight:600; color:#17603a;"></span></p>
+                <div class="vb-staff-links">
+                    <a href="/patient-login" id="vbLoginLink">Patient Login</a>
+                    <a href="/register">Register here</a>
+                </div>
             </div>
 
             <div class="vb-body" id="vbBody">
@@ -771,24 +776,7 @@
                     <span class="vb-voice-tag" id="vbVoiceTag" hidden></span>
                 </div>
 
-                <div class="vb-stage">
-                    <button type="button" class="vb-mic" id="vbMic" aria-label="Start listening" title="Tap to speak">
-                        <span class="vb-ring" aria-hidden="true"></span>
-                        <span class="vb-ring vb-ring--2" aria-hidden="true"></span>
-                        <i data-lucide="mic" aria-hidden="true"></i>
-                    </button>
-                    <div class="vb-level" id="vbLevel" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-                    <p class="vb-hint" id="vbHint">Tap the microphone and speak. The assistant answers aloud.</p>
-                </div>
-
-                <div class="vb-controls">
-                    <button type="button" class="vb-ctl vb-ctl--primary" id="vbListen"><i data-lucide="mic" aria-hidden="true"></i><span>Start listening</span></button>
-                    <button type="button" class="vb-ctl" id="vbStopSpeak"><i data-lucide="volume-x" aria-hidden="true"></i><span>Stop speaking</span></button>
-                    <button type="button" class="vb-ctl" id="vbMute" aria-pressed="false"><i data-lucide="volume-2" aria-hidden="true"></i><span>Mute</span></button>
-                    <button type="button" class="vb-ctl" id="vbReset"><i data-lucide="rotate-ccw" aria-hidden="true"></i><span>New booking</span></button>
-                </div>
-
-                <label class="vb-auto"><input type="checkbox" id="vbAuto" checked> Listen again after each spoken reply</label>
+                <p class="vb-hint" id="vbHint" hidden></p>
 
                 <div class="vb-error" id="vbError" role="alert" hidden></div>
 
@@ -798,7 +786,8 @@
 
                 <form class="vb-text-form" id="vbTextForm" autocomplete="off">
                     <label for="vbText" class="vb-sr">Type instead of speaking</label>
-                    <input type="text" id="vbText" placeholder="Type here if the microphone is not available" maxlength="300">
+                    <input type="text" id="vbText" placeholder="Type your message here" maxlength="300">
+                    <button type="button" class="vb-mic-btn" id="vbMic" aria-label="Voice input" title="Voice input"><i data-lucide="mic" aria-hidden="true"></i></button>
                     <button type="submit" aria-label="Send typed message"><i data-lucide="send" aria-hidden="true"></i></button>
                 </form>
             </div>
@@ -877,6 +866,6 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <script src="{{ url_for('static', filename='js/chatbot.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/voice_booking.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/voice_booking.js', v='20261219f') }}" defer></script>
 </body>
 </html>

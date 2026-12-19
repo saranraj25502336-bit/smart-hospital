@@ -52,6 +52,9 @@ def _ensure_runtime_columns(cursor):
         # its patient and record lists.
         'ALTER TABLE medical_records ADD COLUMN doctor_id INT NULL',
         'ALTER TABLE patient_followups ADD COLUMN doctor_id INT NULL',
+        # Appointment lifecycle statuses (migration 002).
+        "ALTER TABLE appointments MODIFY COLUMN status ENUM('pending','approved',"
+        "'rejected','completed','cancelled','rescheduled') NOT NULL DEFAULT 'pending'",
     ):
         try:
             cursor.execute(statement)
@@ -310,6 +313,19 @@ class Database:
             )
         """)
 
+        # Doctor leave / unavailable dates (used by appointment validation).
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS doctor_leaves (
+                leave_id INT AUTO_INCREMENT PRIMARY KEY,
+                doctor_id INT NOT NULL,
+                leave_date DATE NOT NULL,
+                reason VARCHAR(255) NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_doctor_leave (doctor_id, leave_date),
+                FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id) ON DELETE CASCADE
+            )
+        """)
+
         # Seed doctors if table empty
         cursor.execute("SELECT COUNT(*) FROM doctors")
         _count_row = cursor.fetchone()
@@ -444,6 +460,42 @@ def register_patient(name, age, phone, email, face_encoding=None, face_image=Non
     q = """INSERT INTO patients (name, age, phone, email, face_encoding, face_image)
            VALUES (%s, %s, %s, %s, %s, %s)"""
     return db.execute_query(q, (name, age, phone, email, face_encoding, face_image))
+
+
+def register_patient_account(name, age, phone, email, password_hash,
+                            face_encoding=None, face_image=None):
+    """Create a patient row and its password hash in one INSERT."""
+    db = Database()
+    q = """INSERT INTO patients (name, age, phone, email, password,
+                               face_encoding, face_image)
+           VALUES (%s, %s, %s, %s, %s, %s, %s)"""
+    return db.execute_query(
+        q, (name, age, phone, email, password_hash, face_encoding, face_image)
+    )
+
+
+def update_patient_password(patient_id, hashed_password):
+    """Set a new password hash (staff-assisted recovery)."""
+    db = Database()
+    return db.execute_query(
+        "UPDATE patients SET password = %s WHERE patient_id = %s",
+        (hashed_password, int(patient_id)),
+    )
+
+
+def get_patient_by_phone(phone):
+    db = Database()
+    digits = ''.join(ch for ch in str(phone or '') if ch.isdigit())[-10:]
+    if not digits:
+        return None
+    rows = db.fetch_all(
+        "SELECT * FROM patients WHERE phone = %s OR phone LIKE %s LIMIT 2",
+        (digits, '%' + digits),
+    ) or []
+    if len(rows) != 1:
+        return None
+    stored = ''.join(ch for ch in str(rows[0].get('phone') or '') if ch.isdigit())
+    return rows[0] if stored.endswith(digits) else None
 
 
 def get_patient_by_id(patient_id):
@@ -619,28 +671,73 @@ def add_doctor(name, specialization, email=None, phone=None,
     return db.execute_query(q, (name, specialization, email, phone, available_days, available_time))
 
 
+def doctor_photo_path(doc):
+    """Static-relative image path for a doctor card.
+
+    Uploaded image paths win. If a doctor has no image row, the bundled photo
+    static/img/doctors/doctor_<id>.webp is used when it exists.
+    """
+    if not isinstance(doc, dict):
+        return None
+    image = str(doc.get('image') or '').strip().replace(chr(92), '/').lstrip('/')
+    if image.startswith('static/'):
+        image = image[len('static/'):]
+    if image:
+        return image if '/' in image else 'uploads/' + image
+    try:
+        did = int(doc.get('doctor_id'))
+    except (TypeError, ValueError):
+        did = 0
+    if 1 <= did <= 8:
+        rel = 'img/doctors/doctor_%d.webp' % did
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'img', 'doctors', 'doctor_%d.webp' % did)
+        if os.path.exists(path):
+            return rel
+    return None
+
+
+def _dedupe_doctor_rows(rows):
+    """Keep one row per doctor name (lowest id first). Removes seed duplicates."""
+    seen = set()
+    out = []
+    for row in sorted(rows or [], key=lambda r: int(r.get('doctor_id') or 0)):
+        key = (str(row.get('name') or '').strip().lower(),
+               str(row.get('email') or '').strip().lower())
+        if key[0] and key in seen:
+            continue
+        if key[0]:
+            seen.add(key)
+        out.append(row)
+    return out
+
+
 def get_all_doctors():
     db = Database()
-    return db.fetch_all(
+    rows = db.fetch_all(
         "SELECT doctor_id, name, specialization, email, phone, "
         "available_days, available_time, image, is_active, created_at "
         "FROM doctors ORDER BY name"
     )
+    return _dedupe_doctor_rows(rows)
 
 
 def get_public_doctors():
     """Doctors for the public homepage, with the department they serve.
 
-    One row per doctor. The department comes from departments.doctor_id.
+    One row per doctor (duplicate rows are removed). The department comes from
+    departments.doctor_id, then from the doctor_departments link table.
     """
     db = Database()
-    return db.fetch_all(
+    rows = db.fetch_all(
         "SELECT d.doctor_id, d.name, d.specialization, d.email, d.phone, "
         "d.available_days, d.available_time, d.image, "
-        "(SELECT dep.name FROM departments dep WHERE dep.doctor_id = d.doctor_id "
-        " ORDER BY dep.department_id LIMIT 1) AS department_name "
-        "FROM doctors d ORDER BY d.name"
+        "COALESCE("
+        "  (SELECT dep.name FROM departments dep WHERE dep.doctor_id = d.doctor_id AND dep.is_active = 1 ORDER BY dep.department_id LIMIT 1),"
+        "  (SELECT dep2.name FROM departments dep2 JOIN doctor_departments dd ON dd.department_id = dep2.department_id WHERE dd.doctor_id = d.doctor_id AND dep2.is_active = 1 ORDER BY dep2.department_id LIMIT 1)"
+        ") AS department_name "
+        "FROM doctors d WHERE d.is_active = 1 ORDER BY d.doctor_id, d.name"
     )
+    return _dedupe_doctor_rows(rows)
 
 
 def get_home_stats():
@@ -719,7 +816,8 @@ def _convert_timedelta(data):
         t = item.get('appointment_time')
         if t and not isinstance(t, str) and hasattr(t, 'seconds'):
             total = t.seconds
-            item['appointment_time'] = f"{total // 3600:02d}:{(total % 3600) // 60:02d}:00"
+            if isinstance(total, int):
+                item['appointment_time'] = f"{total // 3600:02d}:{(total % 3600) // 60:02d}:00"
         d = item.get('appointment_date')
         if d and not isinstance(d, str) and hasattr(d, 'strftime'):
             item['appointment_date'] = d.strftime('%Y-%m-%d')
@@ -776,7 +874,7 @@ def update_appointment_status(appointment_id, status):
 
 def get_appointment_by_id(appointment_id):
     db = Database()
-    return db.fetch_one("""
+    row = db.fetch_one("""
         SELECT a.*, p.name as patient_name, p.email as patient_email,
                p.phone as patient_phone, d.name as doctor_name, d.specialization
         FROM appointments a
@@ -784,6 +882,9 @@ def get_appointment_by_id(appointment_id):
         JOIN doctors d ON a.doctor_id = d.doctor_id
         WHERE a.appointment_id = %s
     """, (appointment_id,))
+    if not row:
+        return row
+    return _convert_timedelta([row])[0]
 
 
 def save_notification(patient_id, ntype, message, sent_via='email'):
@@ -1544,22 +1645,16 @@ def get_doctors_with_departments():
     db = Database()
     rows = db.fetch_all(
         "SELECT d.doctor_id, d.name, d.specialization, d.image, d.available_days, "
-        "dep.department_id, dep.name AS department_name "
+        "(SELECT dep.department_id FROM departments dep WHERE dep.doctor_id = d.doctor_id AND dep.is_active = 1 ORDER BY dep.department_id LIMIT 1) AS department_id, "
+        "COALESCE("
+        "  (SELECT dep.name FROM departments dep WHERE dep.doctor_id = d.doctor_id AND dep.is_active = 1 ORDER BY dep.department_id LIMIT 1),"
+        "  (SELECT dep2.name FROM departments dep2 JOIN doctor_departments dd ON dd.department_id = dep2.department_id WHERE dd.doctor_id = d.doctor_id AND dep2.is_active = 1 ORDER BY dep2.department_id LIMIT 1)"
+        ") AS department_name "
         "FROM doctors d "
-        "LEFT JOIN departments dep ON dep.doctor_id = d.doctor_id "
         "WHERE d.is_active = 1 "
-        "ORDER BY dep.department_id IS NULL, dep.department_id, d.doctor_id, d.name"
+        "ORDER BY d.doctor_id, d.name"
     ) or []
-    seen = set()
-    unique = []
-    for row in rows:
-        key = (row.get('name') or '').strip().lower()
-        if key and key in seen:
-            continue
-        if key:
-            seen.add(key)
-        unique.append(row)
-    return unique
+    return _dedupe_doctor_rows(rows)
 
 
 def get_doctor_patients(doctor_id):
@@ -1630,14 +1725,24 @@ def get_records_for_patients(patient_ids):
 # ============================================================================
 
 def get_booking_departments():
-    """Active departments with the doctor who serves each one (one per dept)."""
+    """Active departments with the doctor who serves each one (one per dept).
+
+    Uses departments.doctor_id first, then falls back to the legacy
+    doctor_departments link for databases that were not migrated yet.
+    """
     db = Database()
     return db.fetch_all(
-        "SELECT dep.department_id, dep.name, dep.operating_hours, dep.doctor_id, "
+        "SELECT dep.department_id, dep.name, dep.operating_hours, "
+        "COALESCE(dep.doctor_id, (SELECT MIN(dd.doctor_id) FROM doctor_departments dd "
+        "  WHERE dd.department_id = dep.department_id)) AS doctor_id, "
         "d.name AS doctor_name, d.specialization, d.is_active AS doctor_active "
         "FROM departments dep "
-        "LEFT JOIN doctors d ON d.doctor_id = dep.doctor_id "
-        "WHERE dep.is_active = 1 ORDER BY dep.name"
+        "LEFT JOIN doctor_departments dd ON dd.department_id = dep.department_id "
+        "LEFT JOIN doctors d ON d.doctor_id = COALESCE(dep.doctor_id, dd.doctor_id) "
+        "WHERE dep.is_active = 1 "
+        "GROUP BY dep.department_id, dep.name, dep.operating_hours, dep.doctor_id, "
+        "d.name, d.specialization, d.is_active "
+        "ORDER BY dep.name"
     )
 
 
@@ -1697,6 +1802,37 @@ def search_patients_for_booking(name=None, phone=None, patient_id=None, limit=8)
             )
         return []
     return []
+
+
+def get_doctor_leave_dates(doctor_id):
+    """Unavailable dates for a doctor (from doctor_leaves, if present)."""
+    db = Database()
+    try:
+        rows = db.fetch_all(
+            "SELECT leave_date FROM doctor_leaves "
+            "WHERE doctor_id = %s AND leave_date >= CURDATE()",
+            (int(doctor_id),),
+        ) or []
+    except Exception as exc:
+        logger.debug('doctor_leaves unavailable: %s', exc)
+        return []
+    return [str(r.get('leave_date'))[:10] for r in rows if r.get('leave_date')]
+
+
+def add_doctor_leave(doctor_id, leave_date, reason=''):
+    db = Database()
+    return db.execute_query(
+        "INSERT INTO doctor_leaves (doctor_id, leave_date, reason) VALUES (%s, %s, %s)",
+        (int(doctor_id), leave_date, (reason or '')[:255]),
+    )
+
+
+def remove_doctor_leave(doctor_id, leave_date):
+    db = Database()
+    return db.execute_query(
+        "DELETE FROM doctor_leaves WHERE doctor_id = %s AND leave_date = %s",
+        (int(doctor_id), leave_date),
+    )
 
 
 def get_doctor_schedules(doctor_id):

@@ -443,9 +443,10 @@ def match_doctors(text, doctors):
 # ---------------------------------------------------------------------------
 MESSAGES = {
     'en': {
-        'start': "Voice appointment booking. Tell me your registered name, and which department and date you want.",
-        'greeting': "Hello. I can book an appointment for you. May I know your registered name?",
-        'ask_name': "May I know your registered name?",
+        'start': "Voice appointment booking. Which department do you need, and on which date?",
+        'greeting': "Hello. I can book an appointment for you. Which department do you need?",
+        'login_required': "Please register and login on the patient portal first. Then I can book an appointment for you.",
+        'ask_name': "Please login on the patient portal to book an appointment.",
         'no_patient': "I could not find a registered patient with that name. Please register on the hospital website first, or tell me your registered name again.",
         'need_more_info': "I found more than one registered patient with that name. Please tell me your registered mobile number, or your patient ID.",
         'no_match_info': "I could not find a registered patient with those details. Please say your registered name and mobile number again.",
@@ -475,13 +476,14 @@ MESSAGES = {
         'unclear': "I did not catch that clearly. Please say it again.",
         'empty': "I did not hear anything. Press start listening and speak.",
         'done_hint': "This booking is complete. Say start again, or press New booking, to book another appointment.",
-        'restart': "Okay, let us start again. Tell me your registered name, department and date.",
+        'restart': "Okay, let us start again. Tell me the department and date.",
         'db_unavailable': "I cannot reach the hospital database right now. Please say it again in a moment.",
     },
     'ta': {
-        'start': "குரல் சந்திப்பு பதிவு. உங்கள் பதிவு செய்த பெயர், எந்த பிரிவு, எந்த தேதி வேண்டும் என்று சொல்லுங்கள்.",
-        'greeting': "வணக்கம். நான் உங்களுக்கு சந்திப்பு பதிவு செய்ய முடியும். உங்கள் பதிவு செய்த பெயர் என்ன?",
-        'ask_name': "உங்கள் பதிவு செய்த பெயர் என்ன?",
+        'start': "குரல் சந்திப்பு பதிவு. எந்த பிரிவு மற்றும் எந்த தேதி வேண்டும் என்று சொல்லுங்கள்.",
+        'greeting': "வணக்கம். நான் உங்களுக்கு சந்திப்பு பதிவு செய்ய முடியும். எந்த பிரிவு வேண்டும்?",
+        'login_required': "முதலில் நோயாளி போர்ட்டலில் பதிவு செய்து உள்நுழையுங்கள். பிறகு சந்திப்பு பதிவு செய்ய முடியும்.",
+        'ask_name': "சந்திப்பு பதிவு செய்ய முதலில் போர்ட்டலில் உள்நுழையுங்கள்.",
         'no_patient': "அந்த பெயரில் பதிவு செய்த நோயாளி கிடைக்கவில்லை. முதலில் மருத்துவமனை இணையதளத்தில் பதிவு செய்யுங்கள், அல்லது பெயரை மீண்டும் சொல்லுங்கள்.",
         'need_more_info': "அந்த பெயரில் ஒன்றுக்கு மேற்பட்ட நோயாளிகள் உள்ளனர். உங்கள் பதிவு செய்த கைபேசி எண் அல்லது நோயாளி எண்ணைச் சொல்லுங்கள்.",
         'no_match_info': "அந்த விவரங்களில் பதிவு செய்த நோயாளி கிடைக்கவில்லை. உங்கள் பெயரையும் கைபேசி எண்ணையும் மீண்டும் சொல்லுங்கள்.",
@@ -511,7 +513,7 @@ MESSAGES = {
         'unclear': "அதைத் தெளிவாகக் கேட்கவில்லை. தயவுசெய்து மீண்டும் சொல்லுங்கள்.",
         'empty': "எதுவும் கேட்கவில்லை. கேட்பதைத் தொடங்கி பேசுங்கள்.",
         'done_hint': "சந்திப்பு முடிந்தது. புதிய பதிவுக்கு 'புதிதாக' என்று சொல்லுங்கள் அல்லது புதிய பதிவு பொத்தானை அழுத்துங்கள்.",
-        'restart': "சரி, மீண்டும் தொடங்குவோம். உங்கள் பதிவு பெயர், பிரிவு, தேதி ஆகியவற்றைச் சொல்லுங்கள்.",
+        'restart': "சரி, மீண்டும் தொடங்குவோம். பிரிவு மற்றும் தேதியைச் சொல்லுங்கள்.",
         'db_unavailable': "மருத்துவமனை தரவுத்தளத்தை இப்போது அணுக முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் சொல்லுங்கள்.",
     },
 }
@@ -732,6 +734,7 @@ class VoiceBookingEngine:
     def new_state(self, lang='en'):
         return {
             'v': STATE_VERSION, 'lang': lang or 'en',
+            'auth_patient_id': None,
             'patient': None, 'verified': False, 'patient_query': None,
             'department_id': None, 'department_name': None,
             'doctor_id': None, 'doctor_name': None,
@@ -770,10 +773,39 @@ class VoiceBookingEngine:
             return 'en'
         return stored if stored in ('en', 'ta') else 'en'
 
+    # ---------------- patient binding (server session only) ----------------
+    def _bind_patient(self, state, patient):
+        """Bind conversation state to the authenticated patient.
+
+        Identity comes only from the server-side session. If a stored state
+        belongs to another patient, it is discarded.
+        """
+        if not patient or not patient.get('patient_id'):
+            return None
+        pid = patient.get('patient_id')
+        if state.get('auth_patient_id') not in (None, pid):
+            state = self.new_state(state.get('lang'))
+        state['auth_patient_id'] = pid
+        state['patient'] = {
+            'patient_id': pid,
+            'name': patient.get('name') or '',
+        }
+        state['verified'] = True
+        state['patient_query'] = None
+        return state
+
     # ---------------- first greeting / reset ----------------
-    def start(self, lang='en'):
+    def start(self, lang='en', patient=None):
         state = self.new_state(lang)
-        return self._result(state, lang, msg(lang, 'start'), 'patient')
+        if patient is not None:
+            state = self._bind_patient(state, patient)
+            if not state:
+                return self._result(self.new_state(lang), lang,
+                                    msg(lang, 'login_required'), 'login', code='login_required')
+            deps = ', '.join(d['name'] for d in self._departments()[:8])
+            state['stage'] = 'department'
+            return self._result(state, lang, msg(lang, 'ask_department', depts=deps), 'department')
+        return self._result(state, lang, msg(lang, 'login_required'), 'login', code='login_required')
 
     def _departments(self):
         try:
@@ -812,20 +844,29 @@ class VoiceBookingEngine:
         }
 
     # ---------------- main entry ----------------
-    def handle_turn(self, state, text, lang_choice='auto', extractor=None, staff=None):
-        """Handle one patient utterance. `staff` is accepted but ignored; this
-        assistant is public and patient-facing."""
+    def handle_turn(self, state, text, lang_choice='auto', extractor=None, staff=None,
+                    patient=None):
+        """Handle one authenticated patient utterance.
+
+        ``patient`` must come from the server-side session (never from voice
+        or the request body). Without it no booking is allowed.
+        """
         text = (text or '').strip()
         prev = self._clean_state(state)
         if self._is_expired(prev):
             prev = self.new_state(prev.get('lang'))
         lang = self._lang(prev, lang_choice)
+        if not patient or not patient.get('patient_id'):
+            return self._result(self.new_state(lang), lang,
+                                msg(lang, 'login_required'), 'login', code='login_required',
+                                done=False)
+        prev = self._bind_patient(prev, patient)
         if not text:
             return self._result(prev, lang, msg(lang, 'empty'), 'retry', code='empty')
 
         if is_restart(text):
-            state = self.new_state(lang)
-            return self._result(state, lang, msg(lang, 'restart'), 'patient')
+            state = self._bind_patient(self.new_state(lang), patient)
+            return self._result(state, lang, msg(lang, 'restart'), 'department')
 
         if prev.get('stage') == 'done':
             return self._result(prev, lang, msg(lang, 'done_hint'), 'done', code='done')
@@ -850,14 +891,20 @@ class VoiceBookingEngine:
         ext = self._extract_with_context(text, ctx, extractor)
         intent = ext.get('intent') or 'provide_info'
         if intent == 'restart':
-            state = self.new_state(lang)
-            return self._result(state, lang, msg(lang, 'restart'), 'patient')
+            state = self._bind_patient(self.new_state(lang), patient)
+            return self._result(state, lang, msg(lang, 'restart'), 'department')
+        # Personal identity fields in speech are ignored: the signed-in
+        # session decides who is booking.
+        for key in ('patient_id', 'phone', 'phone_last4', 'patient_name'):
+            ext.pop(key, None)
         if intent in ('other', 'greeting') and not any(
-                ext.get(k) for k in ('patient_id', 'phone', 'phone_last4', 'patient_name',
-                                     'department', 'doctor_name', 'date', 'date_text',
+                ext.get(k) for k in ('department', 'doctor_name', 'date', 'date_text',
                                      'time', 'time_period')):
-            if not state.get('verified') and not state.get('department_id') and not state.get('date'):
-                return self._result(state, lang, msg(lang, 'greeting'), 'patient')
+            if not state.get('department_id') and not state.get('date'):
+                if state.get('stage') == 'department':
+                    deps = ', '.join(d['name'] for d in self._departments()[:8])
+                    return self._result(state, lang, msg(lang, 'ask_department', depts=deps), 'department')
+                return self._result(state, lang, msg(lang, 'greeting'), state.get('stage') or 'department')
             intent = 'provide_info'
 
         # Affirmative / negative from the literal words too (Whisper can drop tone).
@@ -932,8 +979,7 @@ class VoiceBookingEngine:
 
         # 2) Rejected summary without a real change -> ask what to fix.
         has_updates = any(ext.get(k) for k in (
-            'patient_id', 'phone', 'phone_last4', 'patient_name', 'department',
-            'doctor_name', 'date', 'date_text', 'time', 'time_period'))
+            'department', 'doctor_name', 'date', 'date_text', 'time', 'time_period'))
         if intent == 'deny' and not has_updates and state.get('stage') == 'confirm':
             state['stage'] = 'collect'
             state['request_id'] = None
@@ -941,72 +987,13 @@ class VoiceBookingEngine:
             return self._result(state, lang, msg(lang, 'ask_change'), 'collect')
         snapshot = self._field_snapshot(state)
 
-        # 3) Identity: look up only registered patients, never create one.
+        # 3) Identity: always the authenticated session patient. Never looked
+        # up from speech, name, phone or a patient ID spoken by the caller.
         identity_notice = None
-        match_row = None
         found_now = False
-        if state.get('verified'):
-            verified_patient = state.get('patient') or {}
-            different = False
-            if ext.get('patient_id') and str(ext['patient_id']) != str(verified_patient.get('patient_id')):
-                different = True
-            elif ext.get('patient_name') and not self._same_name(ext.get('patient_name'), verified_patient.get('name')):
-                different = True
-            elif ext.get('phone') or ext.get('phone_last4'):
-                given = str(ext.get('phone') or ext.get('phone_last4') or '')[-4:]
-                if given and given != str(verified_patient.get('phone_last4') or ''):
-                    different = True
-            if different:
-                state['verified'] = False
-                state['patient'] = None
-                state['patient_query'] = None
-                state['request_id'] = None
-                if state.get('stage') == 'confirm':
-                    state['stage'] = 'collect'
-        if not state.get('verified'):
-            if ext.get('patient_id'):
-                rows = self.repo.find_patients(patient_id=ext['patient_id']) or []
-                if len(rows) == 1:
-                    match_row = self._minimal_patient(rows[0])
-                else:
-                    identity_notice = ('no_match_info', {}, 'no_match')
-            elif ext.get('phone') or ext.get('phone_last4'):
-                name_hint = ext.get('patient_name') or state.get('patient_query')
-                if ext.get('phone'):
-                    rows = self.repo.find_patients(phone=ext['phone'], name=name_hint) or []
-                else:
-                    rows = self.repo.find_patients(phone_last4=ext['phone_last4'], name=name_hint) or []
-                rows = [r for r in rows if self._row_matches_phone(r, ext)]
-                if len(rows) == 1:
-                    match_row = self._minimal_patient(rows[0])
-                elif len(rows) > 1:
-                    identity_notice = ('need_more_info', {}, 'identify_required')
-                else:
-                    identity_notice = ('no_match_info', {}, 'no_match')
-            elif ext.get('patient_name'):
-                state['patient_query'] = ext['patient_name']
-                rows = self.repo.find_patients(name=ext['patient_name']) or []
-                if len(rows) == 1:
-                    match_row = self._minimal_patient(rows[0])
-                elif len(rows) > 1:
-                    identity_notice = ('need_more_info', {}, 'identify_required')
-                else:
-                    state['patient_query'] = None
-                    identity_notice = ('no_patient', {}, 'registration_required')
-            elif state.get('patient_query'):
-                rows = self.repo.find_patients(name=state['patient_query']) or []
-                if len(rows) == 1:
-                    match_row = self._minimal_patient(rows[0])
-                elif len(rows) > 1:
-                    identity_notice = ('need_more_info', {}, 'identify_required')
-                else:
-                    state['patient_query'] = None
-                    identity_notice = ('no_patient', {}, 'registration_required')
-        if match_row is not None:
-            state['verified'] = True
-            state['patient'] = match_row
-            state['patient_query'] = None
-            found_now = True
+        if not state.get('verified') or not (state.get('patient') or {}).get('patient_id'):
+            return self._result(state, lang, msg(lang, 'login_required'),
+                                'login', code='login_required')
 
         # 4) Department + doctor.
         departments = self._departments()
@@ -1068,17 +1055,8 @@ class VoiceBookingEngine:
             state['awaiting_correction'] = True
             return self._result(state, lang, msg(lang, 'ask_change'), 'collect')
 
-        # 7) Readiness checks, one missing step at a time. Identity first.
-        prefix = (msg(lang, 'patient_found') + ' ') if found_now else ''
-        if not state.get('verified'):
-            if identity_notice:
-                key, kw, code = identity_notice
-                res = self._result(state, lang, msg(lang, key, **kw), 'patient', code=code)
-            else:
-                res = self._result(state, lang, msg(lang, 'ask_name'), 'patient')
-            if prefix:
-                res['reply'] = prefix + res['reply']
-            return res
+        # 7) Readiness checks, one missing step at a time.
+        prefix = ''
 
         def finish(res):
             if prefix:
@@ -1339,9 +1317,8 @@ class VoiceBookingEngine:
     def _book(self, state, lang, dep, doctor, d_obj):
         patient = state.get('patient') or {}
         if not state.get('verified') or not patient.get('patient_id'):
-            state['verified'] = False
-            state['patient'] = None
-            return self._result(state, lang, msg(lang, 'ask_name'), 'patient')
+            return self._result(state, lang, msg(lang, 'login_required'),
+                                'login', code='login_required')
         try:
             res = self.repo.book(
                 patient_id=patient.get('patient_id'),
@@ -1431,6 +1408,7 @@ class VoiceBookingEngine:
         new_state = self.new_state(lang)
         new_state['stage'] = 'done'
         new_state['verified'] = True
+        new_state['auth_patient_id'] = patient.get('patient_id')
         new_state['patient'] = patient
         new_state['department_id'] = state.get('department_id')
         new_state['department_name'] = state.get('department_name')

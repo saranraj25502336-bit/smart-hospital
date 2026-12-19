@@ -23,6 +23,7 @@ from modules import (
     analytics, realtime, audit, journey,
 )
 from modules.security import csrf_required, generate_csrf_token
+import bcrypt
 
 smart_bp = Blueprint('smart', __name__)
 
@@ -215,6 +216,7 @@ def appointment_qr_page(appointment_id):
 
 
 @smart_bp.route('/api/qr/generate/<int:appointment_id>', methods=['POST'])
+@csrf_required
 def api_qr_generate(appointment_id):
     appt = get_appointment_by_id(appointment_id)
     if not appt:
@@ -321,22 +323,111 @@ def api_queue_token_status(token_id):
 
 @smart_bp.route('/cancel-appointment', methods=['POST'])
 @patient_required(api=True)
+@csrf_required
 def cancel_patient_appointment():
     """Allow a logged-in patient to cancel their own pending/approved appointment."""
+    from services import appointments as appointment_service
     data = request.get_json(silent=True) or {}
     appointment_id = data.get('appointment_id')
     if not appointment_id:
         return jsonify({'success': False, 'message': 'Appointment ID is required.'}), 400
-    appt = get_appointment_by_id(int(appointment_id))
-    if not appt or appt.get('patient_id') != session.get('patient_id'):
-        return jsonify({'success': False, 'message': 'Appointment not found.'}), 404
-    if appt.get('status') not in ('pending', 'approved'):
-        return jsonify({'success': False, 'message': 'This appointment cannot be cancelled.'}), 400
-    Database().execute_query(
-        "UPDATE appointments SET status = 'rejected' WHERE appointment_id = %s AND patient_id = %s",
-        (int(appointment_id), session['patient_id'])
-    )
+    try:
+        appointment_id = int(appointment_id)
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'message': 'Invalid appointment.'}), 400
+    result = appointment_service.cancel_for_patient(session['patient_id'], appointment_id)
+    if not result.get('ok'):
+        return jsonify({'success': False, 'message': result.get('message')}), \
+            result.get('status', 400)
+    try:
+        audit.log_audit(user_type='patient', user_id=session['patient_id'],
+                        action='appointment_cancelled', entity_type='appointment',
+                        entity_id=appointment_id, request=request)
+    except Exception:
+        pass
+    try:
+        from notifications import NotificationService
+        appt = result.get('appointment') or {}
+        NotificationService().send_appointment_status_update({
+            'appointment_id': appointment_id,
+            'patient_id': session['patient_id'],
+            'patient_phone': appt.get('patient_phone'),
+            'appointment_date': appt.get('appointment_date'),
+            'appointment_time': appt.get('appointment_time'),
+            'doctor_name': appt.get('doctor_name'),
+            'status': 'cancelled',
+        })
+    except Exception:
+        pass
     return jsonify({'success': True, 'message': 'Appointment cancelled successfully!'})
+
+
+@smart_bp.route('/api/reception/register-patient', methods=['POST'])
+@staff_required(api=True)
+@csrf_required
+def api_reception_register_patient():
+    """Reception/authorised staff register a walk-in patient account."""
+    from database import (register_patient_account, get_patient_by_email,
+                          get_patient_by_phone)
+    data = request.get_json(silent=True) or {}
+    name = (data.get('name') or '').strip()
+    age = data.get('age')
+    phone = (data.get('phone') or '').strip()
+    email = (data.get('email') or '').strip()
+    password = (data.get('password') or '').strip()
+    if not all([name, age, phone, email, password]):
+        return jsonify({'success': False, 'message': 'Name, age, phone, email and password are required.'}), 400
+    if len(name) < 2:
+        return jsonify({'success': False, 'message': 'Name must be at least 2 characters.'}), 400
+    try:
+        age = int(age)
+        if not (1 <= age <= 120):
+            raise ValueError
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'message': 'Age must be between 1 and 120.'}), 400
+    if len(password) < 8:
+        return jsonify({'success': False, 'message': 'Password must be at least 8 characters.'}), 400
+    if get_patient_by_email(email):
+        return jsonify({'success': False, 'message': 'Email already exists.'}), 409
+    if get_patient_by_phone(phone):
+        return jsonify({'success': False, 'message': 'Phone number already exists.'}), 409
+    pw_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+    patient_id = register_patient_account(name, age, phone, email, pw_hash)
+    if not patient_id:
+        return jsonify({'success': False, 'message': 'Registration failed.'}), 500
+    try:
+        audit.log_audit(user_type='staff', user_id=session.get('doctor_id') or 0,
+                        action='reception_registered_patient',
+                        entity_type='patient', entity_id=patient_id, request=request)
+    except Exception:
+        pass
+    return jsonify({'success': True, 'patient_id': patient_id,
+                    'message': 'Patient registered.'})
+
+
+@smart_bp.route('/api/reception/patients/<int:patient_id>/reset-password', methods=['POST'])
+@staff_required(api=True)
+@csrf_required
+def api_reception_reset_password(patient_id):
+    """Staff-assisted account recovery: set a new password for a patient."""
+    from database import get_patient_by_id, update_patient_password
+    patient = get_patient_by_id(patient_id)
+    if not patient:
+        return jsonify({'success': False, 'message': 'Patient not found.'}), 404
+    data = request.get_json(silent=True) or {}
+    password = (data.get('password') or '').strip()
+    if len(password) < 8 or len(password) > 128:
+        return jsonify({'success': False, 'message': 'Password must be 8 to 128 characters.'}), 400
+    pw_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+    if not update_patient_password(patient_id, pw_hash):
+        return jsonify({'success': False, 'message': 'Could not update password.'}), 500
+    try:
+        audit.log_audit(user_type='staff', user_id=session.get('doctor_id') or 0,
+                        action='patient_password_reset', entity_type='patient',
+                        entity_id=patient_id, request=request)
+    except Exception:
+        pass
+    return jsonify({'success': True, 'message': 'Patient password updated.'})
 
 
 def _booked_department_id(patient_id):
@@ -547,6 +638,34 @@ def api_admin_toggle_rule():
     is_active = int(data.get('is_active', data.get('is_enabled', 1)))
     ok = set_rule_status(rule_id, is_active)
     return jsonify({'success': bool(ok)})
+
+
+@smart_bp.route('/api/admin/doctors/<int:doctor_id>/leave', methods=['POST'])
+@admin_required(api=True)
+@csrf_required
+def api_admin_add_doctor_leave(doctor_id):
+    """Admin: mark a doctor unavailable on one date (leave)."""
+    from database import add_doctor_leave, get_doctor_by_id
+    import re as _re
+    if not get_doctor_by_id(doctor_id):
+        return jsonify({'success': False, 'message': 'Doctor not found.'}), 404
+    data = request.get_json(silent=True) or {}
+    leave_date = (data.get('leave_date') or '').strip()
+    if not _re.match(r'^\d{4}-\d{2}-\d{2}$', leave_date):
+        return jsonify({'success': False, 'message': 'leave_date must be YYYY-MM-DD.'}), 400
+    if not add_doctor_leave(doctor_id, leave_date, data.get('reason') or ''):
+        return jsonify({'success': False, 'message': 'Could not save leave (it may already exist).'}), 409
+    return jsonify({'success': True, 'message': 'Doctor leave saved.'})
+
+
+@smart_bp.route('/api/admin/doctors/<int:doctor_id>/leave/<leave_date>', methods=['DELETE'])
+@admin_required(api=True)
+@csrf_required
+def api_admin_remove_doctor_leave(doctor_id, leave_date):
+    from database import remove_doctor_leave
+    if not remove_doctor_leave(doctor_id, leave_date):
+        return jsonify({'success': False, 'message': 'Leave not found.'}), 404
+    return jsonify({'success': True, 'message': 'Doctor leave removed.'})
 
 
 @smart_bp.route('/admin/analytics')

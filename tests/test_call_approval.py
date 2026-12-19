@@ -177,8 +177,14 @@ def test_doctor_cannot_retry_a_call(doctor_client):
 
 
 def test_admin_retry_needs_csrf(admin_client):
-    with patch('modules.call_jobs.requeue_job') as requeue:
-        response = admin_client.post('/api/calls/5/retry', json={})
+    app = admin_client.application
+    old = app.config.get('WTF_CSRF_ENABLED')
+    app.config['WTF_CSRF_ENABLED'] = True
+    try:
+        with patch('modules.call_jobs.requeue_job') as requeue:
+            response = admin_client.post('/api/calls/5/retry', json={})
+    finally:
+        app.config['WTF_CSRF_ENABLED'] = old
     assert response.status_code == 403
     requeue.assert_not_called()
 

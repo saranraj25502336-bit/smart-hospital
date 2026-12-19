@@ -136,6 +136,9 @@
                                     <td>{{ apt.specialization }}</td>
                                     <td><span class="badge {% if apt.status == 'approved' %}badge-success{% elif apt.status == 'pending' %}badge-warning{% else %}badge-secondary{% endif %}">{{ apt.status }}</span></td>
                                     <td>
+                                        <button type="button" onclick="openReschedule({{ apt.appointment_id }}, {{ apt.doctor_id }})" class="btn btn-sm btn-secondary">
+                                            <i class="fas fa-calendar-day"></i> Reschedule
+                                        </button>
                                         <button onclick="cancelAppointment({{ apt.appointment_id }})" class="btn btn-sm btn-danger">
                                             <i class="fas fa-times"></i> Cancel
                                         </button>
@@ -210,11 +213,21 @@
             <div class="modal-body">
                 <form id="bookAppointmentForm" onsubmit="bookAppointment(event)">
                     <div class="form-group">
+                        <label><i class="fas fa-building"></i> Department</label>
+                        <select class="form-control" id="departmentSelect" required>
+                            <option value="">Choose a department</option>
+                            {% for dept in departments %}
+                            <option value="{{ dept.department_id }}" data-doctor="{{ dept.doctor_id or '' }}">{{ dept.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
                         <label><i class="fas fa-user-md"></i> Select Doctor</label>
                         <select class="form-control" id="doctorSelect" required>
-                            <option value="">Choose a doctor</option>
+                            <option value="">Choose a department first</option>
                             {% for doctor in doctors %}
-                            <option value="{{ doctor.doctor_id }}">
+                            <option value="{{ doctor.doctor_id }}" data-dept="{{ doctor.department_id or '' }}">
                                 Dr. {{ doctor.name }} - {{ doctor.specialization }}
                             </option>
                             {% endfor %}
@@ -238,17 +251,10 @@
 
                     <div class="form-group">
                         <label><i class="fas fa-clock"></i> Time</label>
-                        <select class="form-control" id="aptTime" required>
-                            <option value="">Select time slot</option>
-                            <option value="09:00">09:00 AM</option>
-                            <option value="10:00">10:00 AM</option>
-                            <option value="11:00">11:00 AM</option>
-                            <option value="12:00">12:00 PM</option>
-                            <option value="14:00">02:00 PM</option>
-                            <option value="15:00">03:00 PM</option>
-                            <option value="16:00">04:00 PM</option>
-                            <option value="17:00">05:00 PM</option>
+                        <select class="form-control" id="aptTime" required disabled>
+                            <option value="">Select doctor and date first</option>
                         </select>
+                        <small id="slotHint" class="text-muted" style="font-size: 0.78rem;">Real free slots load from the doctor's schedule.</small>
                     </div>
 
                     <div class="form-group">
@@ -260,6 +266,33 @@
                         <i class="fas fa-check"></i> Confirm Booking
                     </button>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reschedule Modal -->
+    <div class="modal-overlay" id="rescheduleModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3><i class="fas fa-calendar-day"></i> Reschedule Appointment</h3>
+                <button onclick="closeReschedule()" class="close-modal"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="rescheduleId">
+                <input type="hidden" id="rescheduleDoctorId">
+                <div class="form-group">
+                    <label>New Date</label>
+                    <input type="date" class="form-control" id="rescheduleDate" min="{{ min_date }}" required>
+                </div>
+                <div class="form-group">
+                    <label>New Time</label>
+                    <select class="form-control" id="rescheduleTime" required disabled>
+                        <option value="">Select date first</option>
+                    </select>
+                </div>
+                <button type="button" class="btn btn-primary" style="width:100%;" onclick="submitReschedule()">
+                    <i class="fas fa-check"></i> Confirm Reschedule
+                </button>
             </div>
         </div>
     </div>
@@ -368,16 +401,84 @@
     <script>
         /* Doctor data from server - using tojson to safely render */
         var doctorsData = JSON.parse('{{ doctors_json|safe }}');
+        var CSRF_TOKEN = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+        var allDoctors = {{ doctors|tojson }};
+
+        function loadSlots() {
+            var doctorId = document.getElementById('doctorSelect').value;
+            var date = document.getElementById('aptDate').value;
+            var timeSelect = document.getElementById('aptTime');
+            var hint = document.getElementById('slotHint');
+            if (!doctorId || !date) {
+                timeSelect.innerHTML = '<option value="">Select doctor and date first</option>';
+                timeSelect.disabled = true;
+                return;
+            }
+            timeSelect.innerHTML = '<option value="">Loading slots...</option>';
+            timeSelect.disabled = true;
+            fetch('/api/doctors/' + encodeURIComponent(doctorId) + '/slots?date=' + encodeURIComponent(date))
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    timeSelect.innerHTML = '';
+                    var slots = (data && data.success && data.slots) ? data.slots : [];
+                    var opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = slots.length ? 'Select time slot' : (data.message || 'No free slots on this date');
+                    timeSelect.appendChild(opt);
+                    slots.forEach(function(s) {
+                        var o = document.createElement('option');
+                        o.value = s;
+                        o.textContent = s;
+                        timeSelect.appendChild(o);
+                    });
+                    timeSelect.disabled = slots.length === 0;
+                    if (hint) hint.textContent = slots.length ? (slots.length + ' free slot(s) available.') : (data.message || 'No free slots on this date.');
+                })
+                .catch(function() {
+                    timeSelect.innerHTML = '<option value="">Could not load slots</option>';
+                    if (hint) hint.textContent = 'Could not load slots. Please try again.';
+                });
+        }
+
+        (function initDepartmentDoctors() {
+            var deptSelect = document.getElementById('departmentSelect');
+            if (!deptSelect) return;
+            var doctorSelect = document.getElementById('doctorSelect');
+            function fillDoctors(deptId) {
+                var chosenDept = deptSelect.options[deptSelect.selectedIndex];
+                var assigned = chosenDept ? chosenDept.getAttribute('data-doctor') : '';
+                doctorSelect.innerHTML = '<option value="">Choose a doctor</option>';
+                allDoctors.forEach(function(d) {
+                    var match = assigned ? String(d.doctor_id) === String(assigned) : String(d.department_id || '') === String(deptId);
+                    if (!deptId || match || (!assigned && !d.department_id)) {
+                        var o = document.createElement('option');
+                        o.value = d.doctor_id;
+                        o.textContent = 'Dr. ' + d.name + ' - ' + d.specialization;
+                        doctorSelect.appendChild(o);
+                    }
+                });
+                if (doctorSelect.options.length === 1 && assigned) {
+                    doctorSelect.value = assigned;
+                }
+                doctorSelect.dispatchEvent(new Event('change'));
+            }
+            deptSelect.addEventListener('change', function() {
+                fillDoctors(this.value);
+                loadSlots();
+            });
+            document.getElementById('aptDate').addEventListener('change', loadSlots);
+        })();
 
         /* Auto-fill specialization when doctor is selected */
         document.getElementById('doctorSelect').addEventListener('change', function() {
             var doctorId = this.value;
+            if (typeof loadSlots === 'function') loadSlots();
             var specDisplay = document.getElementById('specializationDisplay');
             var photo = document.getElementById('doctorPickPhoto');
             if (doctorId && doctorsData[doctorId]) {
                 specDisplay.value = doctorsData[doctorId].specialization;
                 if (doctorsData[doctorId].image && photo) {
-                    photo.src = '/static/uploads/' + doctorsData[doctorId].image;
+                    photo.src = '/static/' + doctorsData[doctorId].image;
                     photo.style.display = 'inline-flex';
                 } else if (photo) {
                     photo.style.display = 'none';
@@ -431,7 +532,8 @@
                 var response = await fetch('/book-appointment', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': CSRF_TOKEN
                     },
                     body: JSON.stringify({
                         doctor_id: parseInt(doctorId),
@@ -445,10 +547,12 @@
 
                 if (result.success) {
                     closeBookModal();
+                    showToast('success', 'Appointment booked! ID: ' + result.appointment_id);
                     // Show AI suggestions modal
                     showAISuggestions(symptoms);
                 } else {
                     showToast('error', result.message || 'Failed to book appointment');
+                    if (response.status === 409) loadSlots();
                 }
             } catch (err) {
                 showToast('error', 'Connection error. Please try again.');
@@ -536,6 +640,64 @@
             if (e.target === this) closeSuggestionsModal();
         });
 
+        function openReschedule(aptId, doctorId) {
+            document.getElementById('rescheduleId').value = aptId;
+            document.getElementById('rescheduleDoctorId').value = doctorId;
+            document.getElementById('rescheduleDate').value = '';
+            var sel = document.getElementById('rescheduleTime');
+            sel.innerHTML = '<option value="">Select date first</option>';
+            sel.disabled = true;
+            document.getElementById('rescheduleModal').classList.add('active');
+        }
+        function closeReschedule() {
+            document.getElementById('rescheduleModal').classList.remove('active');
+        }
+        function loadRescheduleSlots() {
+            var doctorId = document.getElementById('rescheduleDoctorId').value;
+            var date = document.getElementById('rescheduleDate').value;
+            var sel = document.getElementById('rescheduleTime');
+            if (!doctorId || !date) return;
+            sel.innerHTML = '<option value="">Loading slots...</option>';
+            sel.disabled = true;
+            fetch('/api/doctors/' + encodeURIComponent(doctorId) + '/slots?date=' + encodeURIComponent(date))
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var slots = (data && data.success && data.slots) ? data.slots : [];
+                    sel.innerHTML = '';
+                    var opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = slots.length ? 'Select time slot' : (data.message || 'No free slots');
+                    sel.appendChild(opt);
+                    slots.forEach(function(s) {
+                        var o = document.createElement('option'); o.value = s; o.textContent = s; sel.appendChild(o);
+                    });
+                    sel.disabled = slots.length === 0;
+                });
+        }
+        document.getElementById('rescheduleDate').addEventListener('change', loadRescheduleSlots);
+        async function submitReschedule() {
+            var aptId = document.getElementById('rescheduleId').value;
+            var date = document.getElementById('rescheduleDate').value;
+            var time = document.getElementById('rescheduleTime').value;
+            if (!date || !time) { showToast('error', 'Choose a new date and slot'); return; }
+            try {
+                var resp = await fetch('/reschedule-appointment', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF_TOKEN },
+                    body: JSON.stringify({ appointment_id: parseInt(aptId), appointment_date: date, appointment_time: time })
+                });
+                var result = await resp.json();
+                if (result.success) {
+                    showToast('success', 'Appointment rescheduled');
+                    setTimeout(function() { window.location.reload(); }, 1200);
+                } else {
+                    showToast('error', result.message || 'Reschedule failed');
+                }
+            } catch (err) {
+                showToast('error', 'Connection error. Please try again.');
+            }
+        }
+
         async function cancelAppointment(aptId) {
             if (!confirm('Are you sure you want to cancel this appointment?')) return;
 
@@ -543,7 +705,8 @@
                 var response = await fetch('/cancel-appointment', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': CSRF_TOKEN
                     },
                     body: JSON.stringify({
                         appointment_id: aptId

@@ -41,6 +41,38 @@
     border-radius: 4px;
 }
 
+/* ---------- Bigger panel while voice booking is open ---------- */
+.nh-site .chatbot-panel.vb-open,
+.chatbot-panel.vb-open {
+    position: fixed;
+    top: auto;
+    left: auto;
+    right: 20px;
+    bottom: 84px;
+    width: min(620px, calc(100vw - 32px));
+    height: min(760px, calc(100dvh - 112px));
+    min-width: 0;
+    min-height: 420px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 112px);
+    resize: none;
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+@media (max-width: 640px) {
+    .nh-site .chatbot-panel.vb-open,
+    .chatbot-panel.vb-open {
+        right: 10px;
+        bottom: 76px;
+        width: calc(100vw - 20px);
+        height: calc(100dvh - 88px);
+        min-height: 0;
+        max-width: calc(100vw - 20px);
+        max-height: calc(100dvh - 88px);
+    }
+}
+
 /* ---------- Overlay panel ---------- */
 .vb-panel {
     position: absolute;
@@ -59,10 +91,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 8px 10px;
     background: #14568f;
     color: #fff;
-    padding: 10px 12px;
+    padding: 12px 16px;
     flex-shrink: 0;
 }
 
@@ -73,9 +106,9 @@
     min-width: 0;
 }
 
-.vb-head-title svg { width: 18px; height: 18px; flex-shrink: 0; }
-.vb-head-title strong { display: block; font-size: 0.92rem; font-weight: 600; }
-.vb-head-title span { display: block; font-size: 0.7rem; opacity: 0.85; }
+.vb-head-title svg { width: 20px; height: 20px; flex-shrink: 0; }
+.vb-head-title strong { display: block; font-size: 1.05rem; font-weight: 600; line-height: 1.25; }
+.vb-head-title span { display: block; font-size: 0.8rem; opacity: 0.9; }
 
 .vb-head-tools {
     display: flex;
@@ -88,8 +121,8 @@
     color: #fff;
     border: 1px solid rgba(255, 255, 255, 0.4);
     border-radius: 6px;
-    font-size: 0.76rem;
-    padding: 4px 6px;
+    font-size: 0.86rem;
+    padding: 6px 8px;
     font-family: inherit;
 }
 
@@ -98,8 +131,8 @@
 .vb-icon-btn {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
+    width: 34px;
+    height: 34px;
     border: 1px solid rgba(255, 255, 255, 0.35);
     border-radius: 6px;
     background: transparent;
@@ -112,26 +145,39 @@
 .vb-icon-btn svg { width: 15px; height: 15px; }
 
 .vb-staff-note {
-    margin: 12px;
-    padding: 12px;
+    margin: 12px 14px 0;
+    padding: 12px 14px;
     border: 1px solid #e4c98a;
     background: #fff8e6;
     border-radius: 8px;
-    font-size: 0.84rem;
-    line-height: 1.45;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    flex-shrink: 0;
 }
 
 .vb-staff-note p { margin: 0 0 8px; }
-.vb-staff-links { display: flex; gap: 14px; }
+.vb-staff-links { display: flex; flex-wrap: wrap; gap: 10px 16px; }
 .vb-staff-links a { color: #14568f; font-weight: 600; text-decoration: underline; }
+
+.vb-login-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border-radius: 7px;
+    background: #14568f;
+    color: #fff !important;
+    text-decoration: none !important;
+}
+.vb-login-btn:hover { background: #0f4473; }
 
 .vb-body {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px 12px 12px;
+    gap: 10px;
+    padding: 12px 14px 14px;
     overflow-y: auto;
     overscroll-behavior: contain;
 }
@@ -148,7 +194,7 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font-size: 0.8rem;
+    font-size: 0.86rem;
     font-weight: 600;
     padding: 4px 10px;
     border-radius: 999px;
@@ -179,7 +225,7 @@
 .vb-status--error .vb-dot { background: #c23030; }
 
 .vb-voice-tag {
-    font-size: 0.68rem;
+    font-size: 0.76rem;
     color: #5b7188;
     text-align: right;
     overflow: hidden;
@@ -198,15 +244,15 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
-    padding: 4px 0 2px;
+    gap: 8px;
+    padding: 6px 0 4px;
     flex-shrink: 0;
 }
 
 .vb-mic {
     position: relative;
-    width: 62px;
-    height: 62px;
+    width: 74px;
+    height: 74px;
     border-radius: 50%;
     border: 0;
     background: #14568f;
@@ -217,7 +263,7 @@
     box-shadow: 0 6px 16px rgba(20, 86, 143, 0.25);
 }
 
-.vb-mic svg { width: 26px; height: 26px; position: relative; z-index: 1; }
+.vb-mic svg { width: 30px; height: 30px; position: relative; z-index: 1; }
 .vb-mic:hover { background: #0f4473; }
 .vb-mic:focus-visible { outline: 2px solid #0f4473; outline-offset: 3px; }
 .vb-mic:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
@@ -262,17 +308,17 @@
 
 .vb-hint {
     margin: 0;
-    font-size: 0.76rem;
+    font-size: 0.88rem;
     color: #526b84;
     text-align: center;
-    line-height: 1.35;
+    line-height: 1.45;
 }
 
 /* ---------- Controls ---------- */
 .vb-controls {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
     flex-shrink: 0;
 }
 
@@ -280,17 +326,21 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 7px 8px;
+    gap: 7px;
+    min-height: 42px;
+    min-width: 0;
+    padding: 8px 10px;
     border: 1px solid #cad8e4;
-    border-radius: 7px;
+    border-radius: 8px;
     background: #fff;
     color: #203047;
-    font: 600 0.75rem/1.2 "Inter", Arial, sans-serif;
+    font: 600 0.86rem/1.25 "Inter", Arial, sans-serif;
+    text-align: center;
     cursor: pointer;
 }
 
-.vb-ctl svg { width: 14px; height: 14px; flex-shrink: 0; }
+.vb-ctl span { min-width: 0; overflow-wrap: anywhere; }
+.vb-ctl svg { width: 16px; height: 16px; flex-shrink: 0; }
 .vb-ctl:hover { border-color: #14568f; color: #14568f; }
 .vb-ctl:focus-visible { outline: 2px solid #14568f; outline-offset: 2px; }
 .vb-ctl:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -300,9 +350,10 @@
 
 .vb-auto {
     display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.72rem;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 0.84rem;
+    line-height: 1.4;
     color: #526b84;
     flex-shrink: 0;
 }
@@ -314,40 +365,44 @@
     background: #fdecec;
     border: 1px solid #f2c0c0;
     color: #8f1f1f;
-    border-radius: 7px;
-    padding: 6px 9px;
-    font-size: 0.76rem;
-    line-height: 1.35;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
 }
 
 /* ---------- Transcript ---------- */
 .vb-log {
-    flex: 1;
-    min-height: 60px;
+    flex: 1 1 70px;
+    min-height: 70px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 8px;
+    gap: 8px;
+    padding: 10px;
     background: #fff;
     border: 1px solid #dfeaf3;
-    border-radius: 8px;
+    border-radius: 10px;
 }
 
 .vb-log-empty {
     color: #6a8198;
-    font-size: 0.78rem;
+    font-size: 0.88rem;
+    line-height: 1.5;
     text-align: center;
     margin: auto 0;
+    padding: 0 6px;
 }
 
 .vb-entry {
     max-width: 92%;
-    padding: 6px 9px;
-    border-radius: 8px;
-    font-size: 0.8rem;
-    line-height: 1.4;
+    padding: 8px 11px;
+    border-radius: 9px;
+    font-size: 0.9rem;
+    line-height: 1.45;
     word-break: break-word;
+    overflow-wrap: anywhere;
 }
 
 .vb-entry small {
@@ -369,14 +424,15 @@
     flex-shrink: 0;
     background: #e6f4ea;
     border: 1px solid #b9dfc6;
-    border-radius: 8px;
-    padding: 7px 10px;
-    font-size: 0.76rem;
-    line-height: 1.4;
+    border-radius: 9px;
+    padding: 9px 12px;
+    font-size: 0.86rem;
+    line-height: 1.45;
     color: #17603a;
+    overflow-wrap: anywhere;
 }
 
-.vb-result strong { display: block; font-size: 0.8rem; margin-bottom: 2px; }
+.vb-result strong { display: block; font-size: 0.9rem; margin-bottom: 3px; }
 
 /* ---------- Manual text fallback ---------- */
 .vb-text-form {
@@ -388,10 +444,10 @@
 .vb-text-form input {
     flex: 1;
     min-width: 0;
-    padding: 8px 10px;
+    padding: 10px 12px;
     border: 1px solid #cad8e4;
-    border-radius: 7px;
-    font: 400 0.82rem/1.2 "Inter", Arial, sans-serif;
+    border-radius: 8px;
+    font: 400 0.92rem/1.25 "Inter", Arial, sans-serif;
     color: #203047;
     background: #fff;
 }
@@ -399,7 +455,7 @@
 .vb-text-form input:focus { outline: 2px solid #14568f; outline-offset: 1px; border-color: #14568f; }
 
 .vb-text-form button {
-    width: 38px;
+    width: 44px;
     display: grid;
     place-items: center;
     border: 0;
@@ -411,7 +467,24 @@
 
 .vb-text-form button:hover { background: #0f4473; }
 .vb-text-form button:focus-visible { outline: 2px solid #0f4473; outline-offset: 2px; }
+.vb-text-form button:disabled { opacity: 0.45; cursor: not-allowed; }
 .vb-text-form button svg { width: 16px; height: 16px; }
+.vb-text-form .vb-mic-btn.is-listening { background: #c23030; animation: vbPulse 1s infinite; }
+.vb-text-form .vb-mic-btn.is-listening:hover { background: #a52626; }
+
+.vb-result-reset {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #14568f;
+    font: 600 0.86rem/1.3 "Inter", Arial, sans-serif;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.vb-result-reset:hover { color: #0f4473; }
+.vb-result-reset:focus-visible { outline: 2px solid #14568f; outline-offset: 2px; }
 
 .vb-sr {
     position: absolute;
@@ -422,29 +495,34 @@
     white-space: nowrap;
 }
 
-/* ---------- Smaller chatbot panel (short screens, phones) ---------- */
-@media (max-height: 620px) {
-    .vb-stage { padding: 0; }
-    .vb-mic { width: 52px; height: 52px; }
-    .vb-mic svg { width: 22px; height: 22px; }
-    .vb-hint { display: none; }
-    .vb-auto { display: none; }
+/* ---------- Phones ---------- */
+@media (max-width: 480px) {
+    .vb-head { padding: 8px 12px; }
+    .vb-head-title strong { font-size: 1rem; }
+    .vb-head-title span { font-size: 0.76rem; }
+    .vb-body { padding: 8px 12px 10px; gap: 7px; }
+    .vb-staff-note { margin: 8px 12px 0; padding: 8px 10px; font-size: 0.82rem; line-height: 1.4; }
+    .vb-staff-note p { margin-bottom: 6px; }
+    .vb-staff-links { gap: 6px 12px; }
+    .vb-status { font-size: 0.8rem; padding: 3px 9px; }
+    .vb-stage { padding: 2px 0; gap: 5px; }
+    .vb-mic { width: 56px; height: 56px; }
+    .vb-mic svg { width: 24px; height: 24px; }
+    .vb-level { height: 10px; }
+    .vb-hint { font-size: 0.8rem; line-height: 1.35; }
+    .vb-controls { gap: 6px; }
+    .vb-ctl { min-height: 38px; padding: 6px 8px; font-size: 0.82rem; }
+    .vb-auto { font-size: 0.78rem; }
+    .vb-error { padding: 7px 10px; font-size: 0.82rem; line-height: 1.4; }
+    .vb-log { min-height: 56px; padding: 8px; }
+    .vb-log-empty { font-size: 0.82rem; }
+    .vb-entry { font-size: 0.84rem; padding: 7px 9px; }
+    .vb-text-form input { padding: 8px 10px; font-size: 0.86rem; }
+    .vb-text-form button { width: 40px; }
 }
 
-@media (max-width: 480px) {
-    .vb-head { padding: 8px 10px; }
-    .vb-head-title span { display: none; }
-    .vb-body { padding: 8px 10px 10px; gap: 6px; }
-    .vb-controls { gap: 5px; }
-    .vb-ctl { padding: 6px 6px; font-size: 0.72rem; }
-    .vb-stage { padding: 0; gap: 3px; }
-    .vb-mic { width: 46px; height: 46px; }
-    .vb-mic svg { width: 20px; height: 20px; }
-    .vb-hint { display: none; }
-    .vb-auto { font-size: 0.68rem; }
-    .vb-log { min-height: 42px; padding: 6px; }
-    .vb-text-form input { padding: 7px 8px; }
-    .vb-text-form button { height: 34px; }
+@media (max-width: 340px) {
+    .vb-controls { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

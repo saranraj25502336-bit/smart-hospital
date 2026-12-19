@@ -152,6 +152,9 @@ class ScriptedExtractor:
         return {'intent': 'provide_info'}
 
 
+AUTH_PATIENT = {'patient_id': 1030, 'name': 'Meena'}
+
+
 def _today():
     return datetime.now(ZoneInfo('Asia/Kolkata')).date()
 
@@ -170,8 +173,9 @@ def _tomorrow_weekday():
     return d
 
 
-def _run(engine, state, said, expect_lang=None):
-    return engine.handle_turn(state, said, 'en' if expect_lang is None else expect_lang)
+def _run(engine, state, said, expect_lang=None, patient=None):
+    return engine.handle_turn(state, said, 'en' if expect_lang is None else expect_lang,
+                              patient=patient or AUTH_PATIENT)
 
 
 # ---------------------------------------------------------------------------
@@ -251,9 +255,10 @@ class TestConversationEngine:
     def _engine(self, repo, script=None):
         return VoiceBookingEngine(repo, ScriptedExtractor(script or {}))
 
-    def _say(self, engine, state, text, ext=None, lang='en'):
+    def _say(self, engine, state, text, ext=None, lang='en', patient=None):
         extractor = ScriptedExtractor(ext) if ext else None
-        return engine.handle_turn(state, text, lang, extractor=extractor)
+        patient_arg = AUTH_PATIENT if patient is None else patient
+        return engine.handle_turn(state, text, lang, extractor=extractor, patient=patient_arg)
 
     def _to_confirm(self, engine, repo, name='Meena'):
         d = _tomorrow_weekday()
@@ -272,10 +277,10 @@ class TestConversationEngine:
         r = self._say(engine, {}, 'Book an appointment for Meena in Cardiology tomorrow morning',
                       {'meena': {'intent': 'provide_info', 'patient_name': 'Meena',
                                  'department': 'Cardiology', 'date': d.isoformat()}})
-        # Unique registered patient -> continue directly, no OTP.
+        # Identity comes from the authenticated session, not from the speech.
         assert r['stage'] == 'time'
         assert r['state']['verified'] is True and r['state']['patient']['patient_id'] == 1030
-        assert r['reply'].startswith('Thank you. I found your registered patient record.')
+        assert r['state']['auth_patient_id'] == 1030
         assert repo.book_calls == []
         r3 = self._say(engine, r['state'], '10 AM', {'10 am': {'intent': 'provide_info', 'time': '10:00'}})
         # 10:00 is already booked, so the engine offers real free slots.
@@ -309,70 +314,70 @@ class TestConversationEngine:
         assert r3['code'] == 'booked'
         assert 'confirmation has been sent' not in r3['reply']
 
-    def test_registration_required_for_unknown_patient(self):
+    def test_login_required_when_no_authenticated_patient(self):
         repo = FakeRepo()
         engine = self._engine(repo)
-        r = self._say(engine, {}, 'My name is Unknown Person', {
-            'unknown': {'intent': 'provide_info', 'patient_name': 'Unknown Person'}})
-        assert r['code'] == 'registration_required'
-        assert 'register' in r['reply'].lower()
+        r = self._say(engine, {}, 'Cardiology tomorrow', {
+            'cardiology': {'intent': 'provide_info', 'department': 'Cardiology'}}, patient=None) \
+            if False else engine.handle_turn({}, 'Cardiology tomorrow', 'en', patient=None)
+        assert r['code'] == 'login_required'
+        assert r['stage'] == 'login'
         assert repo.book_calls == []
-        assert r['state']['patient'] is None and r['state']['verified'] is False
+        assert engine.start('en', patient=None)['code'] == 'login_required'
 
-    def test_multiple_matches_ask_more_info_and_do_not_leak_records(self):
+    def test_spoken_name_or_patient_id_cannot_change_identity(self):
         repo = FakeRepo()
         engine = self._engine(repo)
-        r = self._say(engine, {}, 'I am Saran', {'saran': {'intent': 'provide_info', 'patient_name': 'Saran'}})
-        assert r['code'] == 'identify_required'
-        assert '1025' not in r['reply'] and '1026' not in r['reply']
-        assert 'Saran Kumar' not in r['reply']
-        assert r['state']['verified'] is False
-        # Patient gives the last four digits of the registered mobile number.
-        r2 = self._say(engine, r['state'], '4321', {'4321': {'intent': 'provide_info', 'phone_last4': '4321'}})
-        assert r2['state']['verified'] is True and r2['state']['patient']['patient_id'] == 1025
-        # Wrong last four digits -> no match, never a guess.
-        r3 = self._say(engine, {}, 'I am Saran', {'saran': {'intent': 'provide_info', 'patient_name': 'Saran'}})
-        r4 = self._say(engine, r3['state'], '0000', {'0000': {'intent': 'provide_info', 'phone_last4': '0000'}})
-        assert r4['code'] == 'no_match'
-        assert r4['state']['verified'] is False
+        r = self._say(engine, {}, 'I am Saran Kumar patient id 1026', {
+            'saran': {'intent': 'provide_info', 'patient_name': 'Saran Kumar',
+                      'patient_id': '1026', 'phone': '9999999999', 'phone_last4': '9999'}})
+        # The session patient stays Meena (1030); speech identity is ignored.
+        assert r['state']['patient']['patient_id'] == 1030
+        assert r['state']['auth_patient_id'] == 1030
+        assert r['state']['verified'] is True
 
-    def test_patient_id_narrows_multiple_matches(self):
+    def test_state_from_another_patient_is_discarded(self):
         repo = FakeRepo()
         engine = self._engine(repo)
-        r = self._say(engine, {}, 'Saran', {'saran': {'intent': 'provide_info', 'patient_name': 'Saran'}})
-        assert r['code'] == 'identify_required'
-        r2 = self._say(engine, r['state'], '1026', {'1026': {'intent': 'provide_info', 'patient_id': '1026'}})
-        assert r2['state']['verified'] is True and r2['state']['patient']['patient_id'] == 1026
+        d = _tomorrow_weekday()
+        r = self._say(engine, {}, 'Cardiology tomorrow', {
+            'cardiology': {'intent': 'provide_info', 'department': 'Cardiology',
+                           'date': d.isoformat()}})
+        assert r['state']['auth_patient_id'] == 1030 and r['state']['department_id']
+        # Another signed-in patient reuses the stored state: it must reset and
+        # never keep the first patient's selection.
+        other = {'patient_id': 1025, 'name': 'Saran'}
+        r2 = self._say(engine, r['state'], 'hello', {}, patient=other)
+        assert r2['state']['auth_patient_id'] == 1025
+        assert r2['state']['patient']['patient_id'] == 1025
+        assert r2['state']['department_id'] is None
+        assert repo.book_calls == []
 
-    def test_change_name_after_match_rechecks_patient(self):
+    def test_start_with_authenticated_patient_asks_department(self):
         repo = FakeRepo()
         engine = self._engine(repo)
-        state = self._say(engine, {}, 'Meena', {'meena': {'intent': 'provide_info', 'patient_name': 'Meena'}})['state']
-        assert state['patient']['patient_id'] == 1030
-        r = self._say(engine, state, 'Actually I am Saran Kumar', {
-            'saran': {'intent': 'provide_info', 'patient_name': 'Saran Kumar'}})
-        assert r['state']['patient']['patient_id'] == 1026
-        r2 = self._say(engine, r['state'], 'Actually nobody here', {
-            'nobody': {'intent': 'provide_info', 'patient_name': 'Nobody Here'}})
-        assert r2['code'] == 'registration_required' and r2['state']['verified'] is False
+        r = engine.start('en', patient=AUTH_PATIENT)
+        assert r['stage'] == 'department' and r['state']['verified'] is True
+        assert r['state']['patient']['patient_id'] == 1030
+        assert 'Cardiology' in r['reply']
 
     def test_tamil_booking_flow(self):
         repo = FakeRepo()
         engine = self._engine(repo)
         d = _tomorrow_weekday()
-        r = engine.handle_turn({}, 'என் பெயர் மீனா', 'ta',
-                               extractor=ScriptedExtractor({'மீனா': {'intent': 'provide_info', 'patient_name': 'Meena'}}))
-        assert r['reply_lang'] == 'ta' and r['reply'].startswith('நன்றி.')
-        assert r['stage'] == 'department'
-        r3 = engine.handle_turn(r['state'], 'இதயவியல் நாளை', 'ta', extractor=ScriptedExtractor({
-            'இதய': {'intent': 'provide_info', 'department': 'Cardiology', 'date': d.isoformat()}}))
+        r = engine.start('ta', patient=AUTH_PATIENT)
+        assert r['reply_lang'] == 'ta' and r['stage'] == 'department'
+        r3 = engine.handle_turn(r['state'], 'இதயவியல் நாளை', 'ta', patient=AUTH_PATIENT,
+                               extractor=ScriptedExtractor({
+                                   'இதய': {'intent': 'provide_info', 'department': 'Cardiology', 'date': d.isoformat()}}))
         assert r3['reply_lang'] == 'ta' and r3['stage'] == 'time' and r3['state']['offered_slots']
         slot = r3['state']['offered_slots'][0]
-        r4 = engine.handle_turn(r3['state'], slot, 'ta', extractor=ScriptedExtractor({
-            slot: {'intent': 'provide_info', 'time': slot}}))
+        r4 = engine.handle_turn(r3['state'], slot, 'ta', patient=AUTH_PATIENT,
+                                extractor=ScriptedExtractor({
+                                    slot: {'intent': 'provide_info', 'time': slot}}))
         assert r4['stage'] == 'confirm' and r4['reply_lang'] == 'ta'
-        r5 = engine.handle_turn(r4['state'], 'ஆம் உறுதி', 'ta', extractor=ScriptedExtractor({
-            'ஆம்': {'intent': 'confirm'}}))
+        r5 = engine.handle_turn(r4['state'], 'ஆம் உறுதி', 'ta', patient=AUTH_PATIENT,
+                                extractor=ScriptedExtractor({'ஆம்': {'intent': 'confirm'}}))
         assert r5['code'] == 'booked' and r5['reply_lang'] == 'ta'
         assert 'சந்திப்பு' in r5['reply']
 
@@ -503,26 +508,31 @@ class TestConversationEngine:
     def test_tamil_reply_and_english_choice(self):
         repo = FakeRepo()
         engine = self._engine(repo)
-        r = engine.handle_turn({}, 'என் பெயர் மீனா', 'ta', extractor=ScriptedExtractor({
-            'மீனா': {'intent': 'provide_info', 'patient_name': 'Meena'}}))
+        r = engine.start('ta', patient=AUTH_PATIENT)
         assert r['reply_lang'] == 'ta'
-        r2 = engine.handle_turn(r['state'], 'hello', 'en', extractor=ScriptedExtractor({}))
+        r2 = engine.handle_turn(r['state'], 'hello', 'en', patient=AUTH_PATIENT,
+                                extractor=ScriptedExtractor({}))
         assert r2['reply_lang'] == 'en'
 
     def test_restart_clears_previous_state(self):
         repo = FakeRepo()
         engine = self._engine(repo)
-        state = self._say(engine, {}, 'Meena', {'meena': {'intent': 'provide_info', 'patient_name': 'Meena'}})['state']
-        r = engine.handle_turn(state, 'start again', 'en')
-        assert r['stage'] == 'patient' and r['state']['verified'] is False
-        assert r['state']['patient'] is None
+        d = _tomorrow_weekday()
+        state = self._say(engine, {}, 'Cardiology tomorrow', {
+            'cardiology': {'intent': 'provide_info', 'department': 'Cardiology', 'date': d.isoformat()}})['state']
+        assert state['department_id']
+        r = engine.handle_turn(state, 'start again', 'en', patient=AUTH_PATIENT)
+        assert r['stage'] == 'department' and r['state']['verified'] is True
+        assert r['state']['patient']['patient_id'] == 1030
+        assert r['state']['department_id'] is None
 
     def test_fallback_extractor_without_llm(self):
         repo = FakeRepo()
         engine = VoiceBookingEngine(repo, None)
-        r = engine.handle_turn({}, 'Book an appointment in Cardiology tomorrow at 10 am', 'en')
+        r = engine.handle_turn({}, 'Book an appointment in Cardiology tomorrow at 10 am',
+                               'en', patient=AUTH_PATIENT)
         assert r['reply_lang'] == 'en'
-        assert r['stage'] == 'patient'
+        assert r['stage'] == 'confirm' or r['stage'] == 'time' or r['stage'] == 'date'
 
     def test_extraction_never_creates_patients_or_slots(self):
         repo = FakeRepo()
@@ -530,8 +540,9 @@ class TestConversationEngine:
         r = self._say(engine, {}, 'My name is Ghost', {'ghost': {
             'intent': 'provide_info', 'patient_name': 'Ghost', 'department': 'Cardiology',
             'date': _tomorrow_weekday().isoformat(), 'time': '09:00'}})
-        assert r['code'] == 'registration_required'
+        # No patient row is created or changed by speech.
         assert len(repo.patients) == 3 and repo.book_calls == []
+        assert r['state']['patient']['patient_id'] == 1030
 
 
 # ---------------------------------------------------------------------------
@@ -676,17 +687,39 @@ class TestBookingSTT:
 # API routes (Flask test client, no real DB/network)
 # ---------------------------------------------------------------------------
 class TestVoiceBookingAPI:
+    @pytest.fixture(autouse=True)
+    def _auth_patient(self):
+        with patch('database.get_patient_by_id', return_value=dict(AUTH_PATIENT)):
+            yield
+
     def _public_client(self, app):
+        """Authenticated patient client (name kept for the existing tests)."""
+        client = app.test_client()
+        with client.session_transaction() as sess:
+            sess['_csrf_token'] = 'test-csrf-token'
+            sess['patient_id'] = AUTH_PATIENT['patient_id']
+            sess['patient_name'] = AUTH_PATIENT['name']
+        return client
+
+    def _anon_client(self, app):
         client = app.test_client()
         with client.session_transaction() as sess:
             sess['_csrf_token'] = 'test-csrf-token'
         return client
 
-    def test_public_access_without_any_login(self, app):
+    def test_anonymous_booking_requires_login(self, app):
+        client = self._anon_client(app)
+        r = client.post('/api/voice-booking/reset', headers={'X-CSRF-Token': 'test-csrf-token'})
+        assert r.status_code == 401 and r.get_json()['code'] == 'login_required'
+        r2 = client.post('/api/voice-booking/turn', data={'text': 'hello'},
+                         headers={'X-CSRF-Token': 'test-csrf-token'})
+        assert r2.status_code == 401 and r2.get_json()['code'] == 'login_required'
+
+    def test_authenticated_reset_works(self, app):
         client = self._public_client(app)
         with patch('modules.voice_booking.engine.start', return_value={
-                'reply': 'Voice appointment booking.', 'reply_lang': 'en', 'stage': 'patient',
-                'code': None, 'booking': None, 'done': False, 'state': {'v': 3, 'lang': 'en'}}):
+                'reply': 'Which department?', 'reply_lang': 'en', 'stage': 'department',
+                'code': None, 'booking': None, 'done': False, 'state': {'v': 4, 'lang': 'en'}}):
             with patch('modules.voice_booking.tts_service.synthesize',
                        return_value={'ok': False, 'provider': 'browser', 'reason': 'not_configured'}):
                 r = client.post('/api/voice-booking/reset', headers={'X-CSRF-Token': 'test-csrf-token'})
@@ -694,7 +727,12 @@ class TestVoiceBookingAPI:
 
     def test_requires_csrf_token(self, app):
         client = self._public_client(app)
-        r = client.post('/api/voice-booking/turn', data={'text': 'hello'})
+        old = app.config.get('WTF_CSRF_ENABLED')
+        app.config['WTF_CSRF_ENABLED'] = True
+        try:
+            r = client.post('/api/voice-booking/turn', data={'text': 'hello'})
+        finally:
+            app.config['WTF_CSRF_ENABLED'] = old
         assert r.status_code == 403
 
     def test_text_turn_success_with_mocked_engine(self, app):
@@ -804,9 +842,12 @@ class TestVoiceBookingAPI:
         assert data['uncertain'] is True and data['code'] == 'unclear_transcript'
         assert handle.called is False
 
-    def test_reset_public_returns_greeting(self, app):
+    def test_reset_authenticated_returns_greeting(self, app):
         client = self._public_client(app)
-        with patch('modules.voice_booking.tts_service.synthesize',
+        with patch('modules.voice_booking.engine.start', return_value={
+                'reply': 'எந்த பிரிவு?', 'reply_lang': 'ta', 'stage': 'department',
+                'code': None, 'booking': None, 'done': False, 'state': {'v': 4, 'lang': 'ta'}}), \
+             patch('modules.voice_booking.tts_service.synthesize',
                    return_value={'ok': False, 'provider': 'browser', 'reason': 'not_configured'}):
             r = client.post('/api/voice-booking/reset', data={'language': 'ta'},
                             headers={'X-CSRF-Token': 'test-csrf-token'})

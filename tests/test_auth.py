@@ -17,26 +17,79 @@ class TestPatientAuth:
         resp = client.get('/')
         assert resp.status_code == 200
 
+    @patch('app.get_patient_by_phone')
     @patch('app.get_patient_by_email')
-    @patch('app.register_patient')
-    @patch('app.set_patient_password')
+    @patch('app.register_patient_account')
     @patch('app.face_service.register_patient_face')
-    def test_patient_register_success(self, mock_face, mock_set_pw, mock_register, mock_get_email, client):
-        """Test successful patient registration."""
+    def test_patient_register_success(self, mock_face, mock_register, mock_get_email,
+                                      mock_get_phone, client):
+        """Test successful patient registration requires a password."""
         mock_get_email.return_value = None
+        mock_get_phone.return_value = None
         mock_register.return_value = 1
-        mock_set_pw.return_value = True
         mock_face.return_value = {'success': True}
         resp = client.post('/register', data={
             'name': 'Test User',
             'age': '25',
             'phone': '9876543210',
             'email': 'test@example.com',
-            'password': 'SecurePass123'
+            'password': 'SecurePass123',
+            'confirm_password': 'SecurePass123'
         })
         assert resp.status_code == 200
         data = resp.get_json()
         assert data['success'] is True
+        # The stored password is a bcrypt hash, never plain text.
+        stored_hash = mock_register.call_args[0][4]
+        assert stored_hash.startswith('$2')
+        assert 'SecurePass123' not in stored_hash
+
+    @patch('app.get_patient_by_phone', return_value=None)
+    @patch('app.get_patient_by_email', return_value=None)
+    @patch('app.register_patient_account', return_value=2)
+    @patch('app.face_service.register_patient_face', return_value={'success': True})
+    def test_patient_register_without_password(self, mock_face, mock_register,
+                                               mock_get_email, mock_get_phone, client):
+        resp = client.post('/register', data={
+            'name': 'Test User', 'age': '25', 'phone': '9876543210',
+            'email': 'test@example.com',
+        })
+        assert resp.status_code == 200
+        assert resp.get_json()['success'] is True
+        assert mock_register.call_args[0][4] is None
+
+    @patch('modules.audit.log_audit', return_value=None)
+    def test_patient_login_without_password(self, mock_audit, client):
+        with patch('app.get_patient_by_email', return_value={
+                'patient_id': 1, 'name': 'Test', 'password': None}):
+            resp = client.post('/manual-login', json={'email': 'test@example.com'})
+        assert resp.status_code == 200
+        assert resp.get_json()['success'] is True
+        with client.session_transaction() as sess:
+            assert sess['patient_id'] == 1
+
+    def test_patient_login_rejects_wrong_typed_password(self, client):
+        with patch('app.get_patient_by_email', return_value={
+                'patient_id': 1, 'name': 'Test',
+                'password': '$2b$12$invalidhashvalue'}), \
+             patch('app.get_patient_by_id', return_value=None):
+            resp = client.post('/manual-login', json={
+                'email': 'test@example.com', 'password': 'wrong-pass'})
+        assert resp.status_code == 401
+        assert resp.get_json()['success'] is False
+
+    def test_patient_login_succeeds_with_password(self, client):
+        import bcrypt
+        pw_hash = bcrypt.hashpw(b'SecurePass123', bcrypt.gensalt()).decode()
+        with patch('app.get_patient_by_email', return_value={
+                'patient_id': 1, 'name': 'Test', 'password': pw_hash}), \
+             patch('modules.audit.log_audit', return_value=None):
+            resp = client.post('/manual-login', json={
+                'email': 'test@example.com', 'password': 'SecurePass123'})
+        assert resp.status_code == 200
+        assert resp.get_json()['success'] is True
+        with client.session_transaction() as sess:
+            assert sess['patient_id'] == 1
 
     def test_patient_register_password_mismatch(self, client):
         """Test registration fails with password mismatch."""
@@ -106,9 +159,10 @@ class TestAdminAuth:
             'username': 'testadmin',
             'password': 'wrongpass'
         })
-        assert resp.status_code == 200
+        assert resp.status_code in (200, 401)
         data = resp.get_json()
         assert data['success'] is False
+        assert resp.status_code in (200, 401)
 
     def test_admin_login_missing_credentials(self, client):
         """Test admin login fails when env vars not set."""

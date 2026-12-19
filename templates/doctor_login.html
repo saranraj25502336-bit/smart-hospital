@@ -149,8 +149,9 @@
     {% for doc in doctors %}
     <button type="button" class="doc-card" data-doctor-id="{{ doc.doctor_id }}"
             onclick="quickLogin(this, {{ doc.doctor_id }})">
-      {% if doc.image %}
-      <img class="doc-photo" src="{{ url_for('static', filename='uploads/' ~ doc.image) }}"
+      {% set photo = doctor_photo_url(doc) %}
+      {% if photo %}
+      <img class="doc-photo" src="{{ photo }}"
            alt="{{ doc.name }}" loading="eager">
       {% else %}
       <span class="doc-photo">{{ doc.name|replace('Dr. ', '')|replace('Dr ', '')|trim|first|upper }}</span>
@@ -198,8 +199,13 @@
     setStatus('Signing in as ' + name + '…');
     fetch('/doctor-login/quick', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ doctor_id: doctorId })
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': (document.querySelector('meta[name="csrf-token"]') || {}).content || '{{ csrf_token }}'
+      },
+      body: JSON.stringify({ doctor_id: doctorId, csrf_token: '{{ csrf_token }}' })
     })
       .then(function (r) { return r.json(); })
       .then(function (d) {
@@ -217,30 +223,6 @@
       });
   }
 
-  function passwordLogin() {
-    var id = document.getElementById('did').value.trim();
-    var pw = document.getElementById('dpw').value;
-    if (!id || !pw) { setStatus('Enter your Doctor ID and password.', 'err'); return; }
-    setStatus('Authenticating…');
-    fetch('/doctor-login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ doctor_id: id, password: pw })
-    })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (d.success) {
-          setStatus('Welcome, ' + d.name + ' — redirecting…', 'ok');
-          setTimeout(function () { window.location.href = '/doctor'; }, 500);
-        } else {
-          setStatus(d.message || 'Login failed.', 'err');
-        }
-      })
-      .catch(function () { setStatus('Connection error.', 'err'); });
-  }
-
-  document.getElementById('dpw') && document.getElementById('dpw')
-    .addEventListener('keydown', function (e) { if (e.key === 'Enter') passwordLogin(); });
 </script>
 </body>
 </html>
