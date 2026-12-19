@@ -9,7 +9,8 @@ export class InputController {
     this.zoomAccum = 0;
     this.pressed = { interact: false, camCycle: false, jump: false, pause: false, overview: false, topView: false };
     this.active = false;
-    this.pointerLockEnabled = true;
+    // Desktop uses drag-to-look with a free cursor, so HUD buttons always work.
+    this.pointerLockEnabled = false;
     this.mobile = false;
     this.mobileMove = { x: 0, y: 0 };
     this.mobileSprint = false;
@@ -53,7 +54,7 @@ export class InputController {
     canvas.addEventListener('mousedown', (e) => {
       if (!this.active || this.mobile) return;
       this.dragging = true;
-      if (!this.pointerLocked && this.pointerLockEnabled && canvas.requestPointerLock) this.requestPointer();
+      e.preventDefault();
     });
     window.addEventListener('mouseup', () => { this.dragging = false; });
     document.addEventListener('mousemove', (e) => {
@@ -191,11 +192,8 @@ export class InputController {
   }
 
   requestPointer() {
-    if (this.mobile || !this.pointerLockEnabled || !this.canvas.requestPointerLock) return;
-    try {
-      const p = this.canvas.requestPointerLock();
-      if (p && p.catch) p.catch(() => {});
-    } catch (err) { /* pointer lock unavailable: drag look still works */ }
+    // Pointer lock is off on purpose: the cursor stays free so the Depts button,
+    // top buttons and department labels stay clickable on desktop.
   }
 
   releasePointer() {

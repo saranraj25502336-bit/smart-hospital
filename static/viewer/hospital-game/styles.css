@@ -38,6 +38,9 @@ body.playing #scene { cursor: crosshair; }
   cursor: pointer; box-shadow: var(--shadow); backdrop-filter: blur(10px);
 }
 .hud-btn:hover { background: #fff; }
+a.hud-btn { text-decoration: none; display: inline-flex; align-items: center; }
+.back-home { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 9px 16px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.75); color: var(--ink); font-weight: 650; font-size: 13px; text-decoration: none; cursor: pointer; }
+.back-home:hover { background: #fff; }
 .hud-btn.on { background: var(--teal); color: #fff; border-color: transparent; }
 #cam-badge { top: max(66px, calc(env(safe-area-inset-top) + 50px)); right: 16px; padding: 7px 12px; pointer-events: none; text-align: right; }
 #cam-badge strong { font-size: 12px; display: block; }
@@ -299,3 +302,35 @@ body.mobile #location { top: max(12px, env(safe-area-inset-top)); left: 12px; }
 body.mobile #overview-bar { top: max(76px, calc(env(safe-area-inset-top) + 62px)); bottom: auto; }
 body.mobile #start-screen .tiny { display: none; }
 body.mobile #start-screen .primary { width: 100%; padding: 16px; font-size: 17px; }
+body.mobile #btn-sound { display: none; }
+
+/* ---------- Mobile landscape (short wide screens) ---------- */
+@media (orientation: landscape) and (max-height: 540px) {
+  body.mobile #location { top: max(6px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); padding: 6px 10px; }
+  body.mobile #location small { font-size: 8px; }
+  body.mobile #location strong { font-size: 12px; }
+  body.mobile #top-actions { top: max(6px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); gap: 4px; }
+  body.mobile #top-actions .hud-btn { padding: 6px 8px; font-size: 10.5px; border-radius: 8px; }
+  body.mobile #overview-bar {
+    top: max(46px, calc(env(safe-area-inset-top) + 40px));
+    width: calc(100vw - 16px); max-height: 52vh; overflow-y: auto;
+    padding: 6px 8px; gap: 4px; border-radius: 12px;
+  }
+  .ov-btn { font-size: 10.5px; padding: 5px 8px; }
+  .ov-btn.walk { padding: 6px 11px; }
+  .ov-btn.icon { width: 26px; padding: 5px 0; font-size: 13px; }
+  #overview-hint { display: none; }
+  body.mobile #dept-panel { top: max(44px, calc(env(safe-area-inset-top) + 38px)); right: max(8px, env(safe-area-inset-right)); max-height: 66vh; width: min(300px, 46vw); overflow-y: auto; }
+  #joy-zone { left: max(14px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); width: 118px; height: 118px; }
+  #joy-base { width: 96px; height: 96px; }
+  #joy-knob { width: 44px; height: 44px; }
+  #mobile-buttons { right: max(8px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom)); transform: scale(.8); transform-origin: 100% 100%; }
+  body.mobile #prompt { bottom: 84px; padding: 6px 12px; font-size: 12px; }
+  body.mobile #nav-hud { bottom: 84px; max-width: min(360px, calc(100vw - 300px)); padding: 7px 10px; }
+  body.mobile #npc-caption { bottom: 8px; left: 50%; right: auto; transform: translateX(-50%); max-width: min(440px, 56vw); padding: 7px 12px; font-size: 12px; }
+  .dept-label { font-size: 10px; padding: 3px 7px; }
+  #start-screen .card { max-height: 92vh; overflow-y: auto; padding: 14px 18px; }
+  #start-screen .lead { margin: 6px 0; font-size: 12.5px; }
+  body.mobile #start-screen .primary { padding: 11px; font-size: 15px; }
+  #pause-menu .card { max-height: 92vh; overflow-y: auto; }
+}

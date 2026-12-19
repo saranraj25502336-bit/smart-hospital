@@ -8,7 +8,7 @@ import { InteractionSystem } from './interactions.js?v=7';
 import { EnhancedNPCSystem } from './npcs-enhanced.js?v=9';
 import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=6';
 import { AmbientAudio } from './audio.js?v=5';
-import { InputController } from './input.js?v=5';
+import { InputController } from './input.js?v=6';
 import { HospitalProps } from './props.js?v=7';
 
 const MODEL_URL = '/hospital-model';
@@ -243,6 +243,7 @@ function enterOverview(preset = 'cinematic') {
 
 function exitOverview(opts = {}) {
   if (!overview || !overview.active) return;
+  $('dept-panel')?.classList.add('hidden');
   overview.exit();
   input.setPointerLockEnabled(true);
   if (tpc) tpc.initialized = false;
@@ -451,8 +452,25 @@ function talkToNpc(npc) {
   const bubble = $('npc-bubble');
   if (bubble) { bubble.textContent = text; bubble.classList.remove('hidden'); }
   npcCaption = { npc, until: performance.now() + Math.min(9000, Math.max(4200, text.length * 65)) };
+  autoGreetAt.set(npc.id || npc.name, performance.now());
+  autoGreetBlockUntil = performance.now() + 3800;
   if (npc.react) npc.react('greet');
   speakNpcLine(text, npc.gender);
+}
+
+// Every NPC greets the player in own style when the player walks close.
+const autoGreetAt = new Map();
+let autoGreetBlockUntil = 0;
+function updateAutoGreet() {
+  if (!state.started || state.paused || state.infoOpen || (overview && overview.active) || !enhancedNpcs || !player) return;
+  const now = performance.now();
+  if (now < autoGreetBlockUntil) return;
+  if (npcCaption && npcCaption.until > now) return;
+  const near = enhancedNpcs.getNearestNPC(player.pos, 2.45);
+  if (!near || !near.position) return;
+  const key = near.id || near.name;
+  if (now - (autoGreetAt.get(key) || 0) < 25000) return;
+  talkToNpc(near);
 }
 
 function updateNpcOverlay() {
@@ -697,6 +715,7 @@ function openPause() {
 }
 
 function closePause() {
+  // Desktop never locks the pointer, so buttons stay usable after closing menus.
   if (!state.paused) return;
   state.paused = false;
   $('pause-menu').classList.add('hidden');
@@ -833,6 +852,7 @@ function frame() {
     }
     updateDeptLabels();
     updateNpcOverlay();
+    if (state.started && !state.paused) updateAutoGreet();
     if (state.started && !state.paused) updateNavigation();
     renderer.render(scene, camera);
     drawCalls = renderer.info.render.calls;
