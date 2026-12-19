@@ -13,9 +13,9 @@ export const CAMERA_MODES = [
 // the player so the whole hospital can be explored without moving the avatar.
 export const OVERVIEW_PRESETS = {
   cinematic: {
-    id: 'cinematic', label: 'Cinematic overview',
-    yaw: 0.42, pitch: 0.78, fov: 50, dist: 31,
-    minDist: 9, maxDist: 58, pitchMin: 0.24, pitchMax: 1.28,
+    id: 'cinematic', label: '3D full view (all sides)',
+    yaw: 0.62, pitch: 0.78, fov: 48, dist: 62,
+    minDist: 14, maxDist: 240, pitchMin: 0.08, pitchMax: 1.46,
     target: [0, -3], autoOrbit: true,
   },
   top: {
@@ -192,11 +192,17 @@ export class CinematicOverviewCamera {
   // current aspect ratio, so the map stays readable on desktop and mobile.
   fitDistance(name) {
     const p = OVERVIEW_PRESETS[name] || OVERVIEW_PRESETS.cinematic;
-    if (p.id !== 'top') return p.dist;
     const aspect = Math.max(0.35, this.camera.aspect || 1.6);
     const halfTan = Math.tan(THREE.MathUtils.degToRad(p.fov * 0.5));
-    const fitDepth = 50 / (2 * halfTan);
-    const fitWidth = 70 / (2 * halfTan * aspect);
+    if (p.id === 'top') {
+      const fitDepth = 50 / (2 * halfTan);
+      const fitWidth = 70 / (2 * halfTan * aspect);
+      return THREE.MathUtils.clamp(Math.max(fitDepth, fitWidth), p.minDist, p.maxDist);
+    }
+    // 3D full view: frame the whole 68 x 48 m floor-plan from a tilted angle,
+    // on both desktop and portrait phones, so every side can be viewed.
+    const fitDepth = 68 / (2 * halfTan);
+    const fitWidth = 90 / (2 * halfTan * aspect);
     return THREE.MathUtils.clamp(Math.max(fitDepth, fitWidth), p.minDist, p.maxDist);
   }
 
@@ -319,13 +325,13 @@ export class CinematicOverviewCamera {
     this.time += dt;
     const p = this.preset;
 
-    // Keep the top view fitted to the whole floor-plan until the user zooms.
-    if (this.presetName === 'top' && !this._userZoomed) {
-      const fit = this.fitDistance('top');
+    // Keep the full view fitted to the whole floor-plan until the user zooms.
+    if (!this._userZoomed) {
+      const fit = this.fitDistance(this.presetName);
       this.distance += (fit - this.distance) * Math.min(1, dt * 4);
     }
-    if (this.autoOrbit && this.presetName === 'cinematic' && this.time - this.lastInput > 2.5) {
-      this.yaw += dt * 0.065;
+    if (this.autoOrbit && this.presetName === 'cinematic' && this.time - this.lastInput > 1.5) {
+      this.yaw += dt * 0.14;
     }
     this.pitch = THREE.MathUtils.clamp(this.pitch, p.pitchMin, p.pitchMax);
     this.distance = THREE.MathUtils.clamp(this.distance, p.minDist, p.maxDist);
