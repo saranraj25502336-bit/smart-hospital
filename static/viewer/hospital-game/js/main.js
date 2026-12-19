@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Environment, meshoptReady } from './environment.js?v=7';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
-import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=13';
+import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=14';
 import { WheelchairPair } from './wheelchair.js?v=4';
 import { WaitingPeople } from './waiting-people.js?v=3';
 import { InteractionSystem } from './interactions.js?v=7';
@@ -233,7 +233,7 @@ function updateOverviewUI() {
     const hint = $('overview-hint');
     if (hint && active) {
       hint.textContent = overview.presetName === 'cinematic'
-        ? 'Cinematic tour: inside the hospital through all 12 department interiors · smooth camera with slow reveals and faster travel · drag to look around · pick 3D view, Top view or Walk View to take control'
+        ? 'Cinematic tour: lobby materials first, then all 12 department interiors and their equipment · smooth slow/fast camera · drag to look around · pick 3D view, Top view or Walk View to take control'
         : overview.presetName === 'top'
           ? 'Drag to rotate map · WASD / joystick to pan · +/− to zoom · T top view · 3D view or Cinematic below'
           : 'Drag to rotate all sides (left/right + up/down) · WASD / joystick to pan · Wheel or +/− to zoom · Cinematic for close-up tour · Walk View to walk';
