@@ -266,6 +266,7 @@ export class Environment {
       const maxAngle = d.door === 'south' ? 1.42 : -1.42;
       const door = {
         code, name: d.name, x: d.cx, z: zDoor, group,
+        side: d.door === 'south' ? -1 : 1,
         open: false, progress: 0, angle: 0, maxAngle,
         box: { minX: d.cx - 0.7, maxX: d.cx + 0.7, minZ: zDoor - 0.12, maxZ: zDoor + 0.12, minY: 0, maxY: 2.2, type: 'door', name: 'door_' + code }
       };
@@ -364,10 +365,16 @@ export class Environment {
       }
     }
     // Room doors open automatically when the cinematic camera approaches a
-    // department, then swing shut again once the camera has moved on.
+    // department, stay open while the camera sweeps around the room, then
+    // swing shut again once the camera has moved on.
     const cine = this.cinematicFocus;
     for (const d of this.doors) {
-      const near = cine && Math.abs(cine.x - d.x) < 2.6 && Math.abs(cine.z - d.z) < 3.4;
+      const side = d.side || 1;
+      const dz = ((cine ? cine.z : 0) - d.z) * side;
+      const near = !!(cine
+        && Math.abs(cine.x - d.x) < 2.9
+        && dz > -1.25
+        && dz < 4.9);
       if (near) {
         d.cineHold = 0.9;
         if (!d.open) {

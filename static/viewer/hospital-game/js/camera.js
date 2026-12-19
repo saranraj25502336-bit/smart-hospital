@@ -42,32 +42,32 @@ const CINEMATIC_TOUR_BASE_SPEED = 4.2;
 
 const CINEMATIC_ROOMS = [
   // --- Row 3 (corridor B, z = -2.55): Billing, Imaging, Pharmacy, Pathology ---
-  // la = right-side materials, lm = centre / back materials, lb = left-side
+  // la = right-side materials, lm = centre / back equipment, lb = left-side
   { code: 'BILL', cx: 10.75, doorZ: -1, dir: 1, laneZ: -2.55,
-    la: [3.8, 7.2, 1.15], lm: [0.2, 8.2, 1.2], lb: [-3.2, 6.6, 1.15], out: [16.5, 1.55, -2.4] },
+    la: [3.9, 6.0, 1.15], lm: [0.4, 7.0, 1.2], lb: [-3.3, 5.9, 1.15], out: [16.5, 1.55, -2.4] },
   { code: 'IMAG', cx: 26.25, doorZ: -1, dir: 1, laneZ: -2.55,
-    la: [4.9, 6.2, 1.05], lm: [1.0, 8.2, 1.15], lb: [-5.8, 5.6, 1.15], out: [15.0, 1.55, -2.4] },
+    la: [4.9, 6.2, 1.05], lm: [1.2, 7.8, 1.15], lb: [-5.3, 5.6, 1.15], out: [15.0, 1.55, -2.4] },
   { code: 'PHAR', cx: -26.25, doorZ: -1, dir: 1, laneZ: -2.55,
-    la: [4.6, 3.8, 1.1], lm: [-0.5, 8.8, 1.15], lb: [-4.6, 6.8, 1.15], out: [-10.75, 1.55, -1.5] },
+    la: [4.6, 3.8, 1.1], lm: [0.0, 8.4, 1.15], lb: [-4.2, 6.2, 1.1], out: [-10.75, 1.55, -1.5] },
   { code: 'PATH', cx: -10.75, doorZ: -1, dir: 1, laneZ: -2.55,
-    la: [4.8, 6.8, 1.1], lm: [1.2, 8.8, 1.1], lb: [-3.9, 6.6, 1.1], out: [-2.0, 1.6, -6.0] },
+    la: [5.2, 7.2, 1.1], lm: [1.1, 7.6, 1.15], lb: [-4.2, 6.8, 1.1], out: [-2.0, 1.6, -6.0] },
   // --- Corridor A (z = -15.4): row 2 doors at z = -14, row 1 at z = -17 ---
   { code: 'NEURO', cx: 10.75, doorZ: -14, dir: 1, laneZ: -15.4,
-    la: [4.4, 5.6, 1.15], lm: [0.0, 8.8, 1.1], lb: [-2.4, 6.3, 1.15], out: [10.75, 1.5, -17.0] },
+    la: [4.4, 5.8, 1.15], lm: [0.5, 8.4, 1.15], lb: [-2.4, 6.2, 1.15], out: [10.75, 1.5, -17.0] },
   { code: 'DERM', cx: 10.75, doorZ: -17, dir: -1, laneZ: -15.4,
-    la: [2.2, 6.6, 1.15], lm: [0.2, 8.8, 1.15], lb: [-4.9, 6.2, 1.15], out: [18.0, 1.55, -15.4] },
+    la: [2.2, 6.4, 1.15], lm: [0.4, 8.4, 1.15], lb: [-4.9, 5.8, 1.15], out: [18.0, 1.55, -15.4] },
   { code: 'ENT', cx: 26.25, doorZ: -14, dir: 1, laneZ: -15.4,
-    la: [4.2, 6.0, 1.05], lm: [0.0, 8.8, 1.1], lb: [-2.4, 6.1, 1.15], out: [26.25, 1.5, -17.0] },
+    la: [4.2, 6.0, 1.05], lm: [0.4, 8.4, 1.15], lb: [-2.4, 6.0, 1.15], out: [26.25, 1.5, -17.0] },
   { code: 'OPHT', cx: 26.25, doorZ: -17, dir: -1, laneZ: -15.4,
-    la: [2.2, 6.6, 1.15], lm: [0.0, 8.8, 1.15], lb: [-4.8, 5.8, 1.1], out: [13.0, 1.55, -15.4] },
+    la: [2.2, 6.4, 1.15], lm: [0.4, 8.4, 1.15], lb: [-4.7, 5.8, 1.1], out: [13.0, 1.55, -15.4] },
   { code: 'PAED', cx: -10.75, doorZ: -14, dir: 1, laneZ: -15.4,
-    la: [4.2, 6.0, 1.1], lm: [0.0, 8.8, 1.1], lb: [-3.4, 6.5, 1.1], out: [-10.75, 1.5, -17.0] },
+    la: [4.5, 6.2, 1.1], lm: [0.4, 8.3, 1.1], lb: [-3.3, 6.2, 1.1], out: [-10.75, 1.5, -17.0] },
   { code: 'CARD', cx: -10.75, doorZ: -17, dir: -1, laneZ: -15.4,
-    la: [2.2, 6.6, 1.15], lm: [0.0, 8.8, 1.15], lb: [-4.6, 6.2, 1.15], out: [-18.5, 1.55, -15.4] },
+    la: [2.2, 6.3, 1.15], lm: [0.0, 8.4, 1.15], lb: [-4.7, 6.0, 1.15], out: [-18.5, 1.55, -15.4] },
   { code: 'ORTH', cx: -26.25, doorZ: -14, dir: 1, laneZ: -15.4,
-    la: [4.5, 6.4, 1.15], lm: [0.2, 8.0, 1.05], lb: [-2.4, 6.1, 1.15], out: [-26.25, 1.5, -17.0] },
+    la: [4.4, 6.2, 1.15], lm: [0.9, 7.0, 1.1], lb: [-2.4, 6.0, 1.15], out: [-26.25, 1.5, -17.0] },
   { code: 'GM', cx: -26.25, doorZ: -17, dir: -1, laneZ: -15.4,
-    la: [5.4, 6.8, 1.0], lm: [2.2, 8.8, 1.2], lb: [-3.5, 7.0, 1.15], out: [-18.0, 1.55, -15.4] },
+    la: [5.2, 6.8, 1.05], lm: [1.4, 7.6, 1.15], lb: [-2.2, 5.6, 1.1], out: [-18.0, 1.55, -15.4] },
 ];
 
 function buildCinematicTour() {
@@ -90,15 +90,19 @@ function buildCinematicTour() {
     if (!opt.skipStart) add([cx, 1.85, lane], doorLook, 0.72);
     add([cx, 1.84, lane + dir * 0.8], doorLook, 0.56);
     add([cx, 1.83, d + dir * 0.06], lookA, 0.44);
-    add(at(0.0, 1.05, 1.80), lookA, 0.42);
-    add(at(0.35, 2.75, 1.78), lookA, 0.34);
-    // deeper slow sweep: right materials, centre/back materials, left materials
-    add(at(0.55, 4.25, 1.77), lookM, 0.27);
-    add(at(-0.35, 4.45, 1.77), lookM, 0.25);
-    add(at(-1.35, 3.35, 1.78), lookB, 0.29);
-    // slow wide loop back to the door and out into the corridor
-    add(at(-1.05, 1.90, 1.79), out, 0.40);
-    add(at(-0.25, 0.75, 1.82), out, 0.52);
+    add(at(0.0, 1.05, 1.78), lookA, 0.42);
+    // Slide left of the doorway to view the right-hand materials, then arc
+    // across the front of the room so the equipment is surrounded from
+    // different angles: left high/wide, centre close-up, right, then pan
+    // across the left-hand materials on the way out.
+    add(at(-1.20, 2.15, 1.86), lookA, 0.36);
+    add(at(-2.15, 3.35, 1.98), lookM, 0.30);
+    add(at(-0.55, 4.15, 1.70), lookM, 0.26);
+    add(at(1.35, 4.05, 1.73), lookM, 0.27);
+    add(at(2.25, 3.35, 1.92), lookB, 0.31);
+    // sweep back to the door through the clear front zone and out
+    add(at(-0.30, 2.45, 1.86), doorLook, 0.46);
+    add(at(0.0, 0.75, 1.82), out, 0.54);
     add([cx, 1.83, d - dir * 0.06], out, 0.62);
     add([cx, 1.84, lane + dir * 0.8], out, 0.72);
     add([cx, 1.85, lane], out, 0.78);
@@ -371,6 +375,7 @@ export class CinematicOverviewCamera {
     this.tourSpeed = 1.8;
     this._cineYaw = 0;
     this._cinePitch = 0;
+    this._cineZoom = 0;
     this._tourPos = null;
     this._tourLook = null;
     this._tourLen = 0;
@@ -455,6 +460,7 @@ export class CinematicOverviewCamera {
       this.tourU = 0;
       this._cineYaw = 0;
       this._cinePitch = 0;
+      this._cineZoom = 0;
       this._updateCinematic(0, true);
       return;
     }
@@ -483,6 +489,7 @@ export class CinematicOverviewCamera {
       this.tourU = 0;
       this._cineYaw = 0;
       this._cinePitch = 0;
+      this._cineZoom = 0;
       this._updateCinematic(0, true);
       return;
     }
@@ -494,6 +501,7 @@ export class CinematicOverviewCamera {
       this.tourU = 0;
       this._cineYaw = 0;
       this._cinePitch = 0;
+      this._cineZoom = 0;
       this._updateCinematic(0, true);
       return;
     }
@@ -511,9 +519,10 @@ export class CinematicOverviewCamera {
     if (!this.active) return;
     const p = this.preset;
     if (this.presetName === 'cinematic') {
-      // Small look-around offset while the close-up tour keeps playing.
-      this._cineYaw = THREE.MathUtils.clamp(this._cineYaw - dx * 0.0022, -1.0, 1.0);
-      this._cinePitch = THREE.MathUtils.clamp(this._cinePitch + dy * 0.0018, -0.35, 0.5);
+      // Interactive look-around while the close-up tour keeps playing: drag
+      // freely around the current shot, then it eases back after a pause.
+      this._cineYaw = THREE.MathUtils.clamp(this._cineYaw - dx * 0.0024, -1.35, 1.35);
+      this._cinePitch = THREE.MathUtils.clamp(this._cinePitch + dy * 0.0020, -0.45, 0.62);
       this.lastInput = this.time;
       return;
     }
@@ -528,7 +537,14 @@ export class CinematicOverviewCamera {
   }
 
   zoom(deltaY) {
-    if (!this.active || this.presetName === 'cinematic') return;
+    if (!this.active) return;
+    if (this.presetName === 'cinematic') {
+      // Wheel zoom during the tour: negative = zoom in on materials/equipment,
+      // positive = wider establishing view of the room.
+      this._cineZoom = THREE.MathUtils.clamp(this._cineZoom + deltaY * 0.0009, -0.65, 0.75);
+      this.lastInput = this.time;
+      return;
+    }
     const p = this.preset;
     this.distance = THREE.MathUtils.clamp(
       this.distance * Math.exp(deltaY * 0.0010), p.minDist, p.maxDist);
@@ -537,7 +553,13 @@ export class CinematicOverviewCamera {
   }
 
   zoomStep(factor) {
-    if (!this.active || this.presetName === 'cinematic') return;
+    if (!this.active) return;
+    if (this.presetName === 'cinematic') {
+      this._cineZoom = THREE.MathUtils.clamp(
+        this._cineZoom + Math.log(factor), -0.65, 0.75);
+      this.lastInput = this.time;
+      return;
+    }
     const p = this.preset;
     this.distance = THREE.MathUtils.clamp(this.distance * factor, p.minDist, p.maxDist);
     this._userZoomed = true;
@@ -585,7 +607,9 @@ export class CinematicOverviewCamera {
   _updateCinematic(dt, snap = false) {
     this._ensureTour();
     const p = this.preset;
-    this.fov = p.fov;
+    // Interactive wheel / button zoom adjusts the lens while keeping the
+    // camera on its collision-free path.
+    this.fov = THREE.MathUtils.clamp(p.fov * (1 + this._cineZoom * 0.55), 28, 82);
     // Vary the speed with the planned shot: slow near each department sign,
     // faster on long walks. A small breathing change keeps it organic.
     const factor = this._tourSpeedAt(this.tourU);
@@ -621,8 +645,12 @@ export class CinematicOverviewCamera {
       this.pos.lerp(this._cPos, kp);
       this.smoothTarget.lerp(this._cLook, 1 - Math.exp(-dt * 5));
       this.target.copy(this._cLook);
-      this._cineYaw *= Math.exp(-dt * 0.4);
-      this._cinePitch *= Math.exp(-dt * 0.4);
+      // Hold the user's look-around for a moment, then gently return to shot.
+      if (this.time - this.lastInput > 1.6) {
+        const decay = Math.exp(-dt * 0.7);
+        this._cineYaw *= decay;
+        this._cinePitch *= decay;
+      }
     }
     const cam = this.camera;
     cam.position.copy(this.pos);
@@ -693,6 +721,9 @@ export class CinematicOverviewCamera {
       autoOrbit: this.autoOrbit,
       tourU: +this.tourU.toFixed(4),
       tourSpeed: +this.tourSpeed.toFixed(2),
+      cineYaw: +this._cineYaw.toFixed(3),
+      cinePitch: +this._cinePitch.toFixed(3),
+      cineZoom: +this._cineZoom.toFixed(3),
       target: this.target.toArray().map((v) => +v.toFixed(3)),
       position: this.pos.toArray().map((v) => +v.toFixed(3)),
     };
