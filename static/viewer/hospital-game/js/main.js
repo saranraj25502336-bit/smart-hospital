@@ -1,13 +1,14 @@
 // SM Smart Hospital - Third-person hospital exploration game bootstrap.
 import * as THREE from 'three';
-import { Environment, meshoptReady } from './environment.js?v=9';
+import { Environment, meshoptReady } from './environment.js?v=10';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
-import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=8';
-import { WheelchairPair } from './wheelchair.js?v=2';
+import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=17';
+import { WheelchairPair } from './wheelchair.js?v=5';
+import { WaitingPeople } from './waiting-people.js?v=4';
 import { InteractionSystem } from './interactions.js?v=7';
 import { EnhancedNPCSystem } from './npcs-enhanced.js?v=11';
-import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=8';
+import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=11';
 import { AmbientAudio } from './audio.js?v=5';
 import { InputController } from './input.js?v=6';
 import { HospitalProps } from './props.js?v=11';
@@ -120,6 +121,7 @@ let audio = null;
 let input = null;
 let hospitalProps = null;
 let wheelchair = null;
+let waitingPeople = null;
 let tpcClock = null;
 let fpsSmooth = 60;
 let toastTimer = 0;
@@ -264,7 +266,7 @@ function updateOverviewUI() {
     const hint = $('overview-hint');
     if (hint && active) {
       hint.textContent = overview.presetName === 'cinematic'
-        ? 'Close-up cinematic tour · moving smoothly with changing speed · drag to look around · pick 3D view, Top view or Walk View to take control'
+        ? 'Cinematic tour: full lobby hall first, then slow centered orbits around the talking groups at the lounge tables, then all 12 department interiors and their equipment · smooth slow/fast camera · drag to look around · scroll or +/- to zoom · pick 3D view, Top view or Walk View to take control'
         : overview.presetName === 'top'
           ? 'Drag to rotate map · WASD / joystick to pan · +/− to zoom · T top view · 3D view or Cinematic below'
           : 'Drag to rotate all sides (left/right + up/down) · WASD / joystick to pan · Wheel or +/− to zoom · Cinematic for close-up tour · Walk View to walk';
@@ -1488,6 +1490,13 @@ function frame() {
   const dtRaw = tpcClock.getDelta();
   const dt = Math.min(dtRaw, 0.05);
   if (hospitalProps) hospitalProps.update(dt);
+  // Let the entrance and room doors open automatically for the cinematic camera.
+  if (env) {
+    const cineFocus = (overview && overview.active && overview.presetName === 'cinematic')
+      ? overview.pos : null;
+    env.entranceFocus = cineFocus;
+    env.cinematicFocus = cineFocus;
+  }
   const instFps = 1 / Math.max(dtRaw, 0.0001);
   fpsSmooth = fpsSmooth * 0.92 + Math.min(instFps, 240) * 0.08;
 
@@ -1574,6 +1583,7 @@ function frame() {
       wheelchair.overviewActive = !!(overview && overview.active);
       if (!state.paused) wheelchair.update(dt, state.started ? player.pos : null);
     }
+    if (waitingPeople && !state.paused) waitingPeople.update(dt);
     renderer.render(scene, camera);
     drawCalls = renderer.info.render.calls;
     renderedTris = renderer.info.render.triangles;
@@ -1787,6 +1797,23 @@ async function boot() {
     wheelchair = new WheelchairPair(scene);
     await wheelchair.init();
     window.__game.wheelchair = wheelchair;
+
+    // Fill most lobby waiting chairs with seated people (no repeated models).
+    loadingText.textContent = 'Filling the waiting chairs…';
+    waitingPeople = new WaitingPeople(scene, env);
+    await waitingPeople.init();
+    window.__game.waitingPeople = waitingPeople;
+    // Reserve those chairs so roaming NPCs leave the seated people in peace
+    // and only consider the remaining empty chairs.
+    const navSeats = enhancedNpcs && enhancedNpcs.navGraph ? enhancedNpcs.navGraph.seats : null;
+    if (navSeats) {
+      for (const person of waitingPeople.people) {
+        const seat = navSeats.find((s) => !s.taken
+          && Math.abs(s.x - person.seat.x) < 0.35
+          && Math.abs(s.z - person.seat.z) < 0.35);
+        if (seat) seat.taken = waitingPeople;
+      }
+    }
 
     const ui = {
       setPrompt,
