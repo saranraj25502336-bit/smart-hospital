@@ -1864,7 +1864,10 @@ class CharacterLoader {
     const isChild = /Child/i.test(modelName);
     const opts = { targetHeight: isChild ? 1.2 : 1.75, ...options };
 
-    return this._createCharacterFromGLTF(gltf, opts);
+    const character = await this._createCharacterFromGLTF(gltf, opts);
+    character.modelName = modelName;
+    character.gender = /female|woman|girl/i.test(modelName) ? 'female' : 'male';
+    return character;
   }
 
   async _loadGLTF(url) {

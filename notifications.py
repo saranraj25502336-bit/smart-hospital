@@ -406,7 +406,7 @@ class NotificationService:
             patient['phone'] = appointment.get('patient_phone')
 
         status = str(appointment.get('status') or '').upper()
-        if status not in ('APPROVED', 'REJECTED'):
+        if status not in ('APPROVED', 'REJECTED', 'CANCELLED'):
             return False
 
         patient_id = patient.get('patient_id', appointment.get('patient_id'))
@@ -431,6 +431,24 @@ class NotificationService:
                 f"- Time: {appt_time}\n"
                 f"- Patient ID: {patient_id}\n\n"
                 f"Please arrive 15 minutes before your scheduled time.\n\n"
+                f"Regards,\n{self.hospital_name} Management System"
+            )
+        elif status == 'CANCELLED':
+            sms_message = (
+                f"Dear {name}, your appointment with {doctor} on {appt_date} "
+                f"at {appt_time} has been CANCELLED. Please book a new slot "
+                f"if you still need a visit. Patient ID: {patient_id}. "
+                f"- {self.hospital_name}"
+            )
+            email_message = (
+                f"Dear {name},\n\n"
+                f"Your appointment has been CANCELLED.\n\n"
+                f"Details:\n"
+                f"- Doctor: {doctor}\n"
+                f"- Date: {appt_date}\n"
+                f"- Time: {appt_time}\n"
+                f"- Patient ID: {patient_id}\n\n"
+                f"Book a new appointment from your patient portal if needed.\n\n"
                 f"Regards,\n{self.hospital_name} Management System"
             )
         else:

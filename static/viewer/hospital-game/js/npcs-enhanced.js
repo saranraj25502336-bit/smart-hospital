@@ -3,7 +3,7 @@
 // role-based animations, and GLB character integration.
 
 import * as THREE from 'three';
-import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=5';
+import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=6';
 import { damp, dampAngle } from './collision.js?v=5';
 import { createHuman } from './character.js?v=5';
 
@@ -325,6 +325,10 @@ class NavGraph {
         pushSeat(b.x + perpX * off, b.z + perpZ * off, b.yaw, b.seatTop, b.name);
       }
     }
+    // Extra waiting chairs added by the props system (procedural rows).
+    for (const s of (this.env.extraSeats || [])) {
+      pushSeat(s.x, s.z, s.yaw || 0, s.seatTop || 0.48, s.label || 'waiting_chair');
+    }
     if (seats.length) return seats;
 
     // Fallback for older environments: derive from the public bench proxies.
@@ -556,6 +560,8 @@ class EnhancedNPC {
     this.id = config.id || THREE.MathUtils.generateUUID();
     this.name = config.name || 'NPC';
     this.role = config.role || NPC_ROLES.VISITOR;
+    this.gender = config.gender || character.gender || 'male';
+    this.deptLabel = config.deptLabel || '';
     this.profile = BEHAVIOR_PROFILES[this.role] || BEHAVIOR_PROFILES[NPC_ROLES.VISITOR];
     this.isStationary = !!(this.profile.stationary || config.stationary);
     this.homeArea = config.area || 'lobby';
@@ -574,6 +580,33 @@ class EnhancedNPC {
     this.behaviorIndex = config.behaviorOffset || 0;
     this.behaviorMin = config.behaviorMin || 3.8;
     this.behaviorMax = config.behaviorMax || 6.8;
+
+    // Personal mind: a fixed character seed gives every NPC different needs,
+    // patience, focus and speaking style. No two people think the same way.
+    const seed = String(this.id) + '|' + this.name + '|' + this.role;
+    const rand01 = (salt) => {
+      let h = 2166136261;
+      const s = seed + '|' + salt;
+      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return ((h >>> 0) % 10000) / 10000;
+    };
+    this.mind = {
+      energy: 0.3 + rand01('energy') * 0.7,
+      patience: 0.2 + rand01('patience') * 0.8,
+      friendliness: 0.2 + rand01('friend') * 0.8,
+      curiosity: 0.2 + rand01('curious') * 0.8,
+      focus: 0.25 + rand01('focus') * 0.75,
+      stress: 0.1 + rand01('stress') * 0.65,
+    };
+    const styles = ['warm', 'formal', 'cheerful', 'calm', 'shy', 'busy'];
+    this.persona = styles[Math.floor(rand01('style') * styles.length) % styles.length];
+    const tempo = (this.persona === 'busy' || this.persona === 'cheerful') ? 0.82
+      : (this.persona === 'calm' || this.persona === 'shy') ? 1.16 : 1;
+    this.behaviorMin *= tempo;
+    this.behaviorMax *= tempo;
+    this.thought = '';
+    this.thoughtTimer = null;
+    this._think();
 
     // State
     this.state = NPC_STATES.IDLE;
@@ -645,15 +678,117 @@ class EnhancedNPC {
     this.characterRootOffset = 0.05;
   }
 
+  _pickThought() {
+    const m = this.mind;
+    const place = this.deptLabel ? ' in ' + this.deptLabel : '';
+    const dept = this.deptLabel || 'this department';
+    const pools = {
+      doctor: [
+        ['I need to check the reports from ' + dept + '.', 0.4 + m.focus],
+        ['My next patient is waiting for me.', 0.3 + m.energy],
+        ['I want to explain the treatment in simple words.', 0.3 + m.friendliness],
+        ['Let me think carefully about this diagnosis.', 0.2 + m.focus + m.patience],
+      ],
+      nurse: [
+        ['I should check on the patients' + place + '.', 0.4 + m.friendliness],
+        ['The doctor needs these notes soon.', 0.3 + m.focus],
+        ['Let me make sure everything is clean and ready.', 0.3 + m.focus],
+        ['I hope everyone here is comfortable.', 0.3 + m.friendliness],
+      ],
+      receptionist: [
+        ['More people are arriving. I should keep the queue calm.', 0.4 + m.patience],
+        ['I need to check the appointment list.', 0.4 + m.focus],
+        ['I should help the next visitor find the right department.', 0.4 + m.friendliness],
+      ],
+      security: [
+        ['I must keep the entrance safe and calm.', 0.5 + m.focus],
+        ['Let me watch the lobby in case someone looks lost.', 0.3 + m.curiosity],
+      ],
+      delivery: [
+        ['I need to reach the pharmacy with this box.', 0.5 + m.energy],
+        ['I should not keep the staff waiting.', 0.4 + m.patience],
+      ],
+      chef: [
+        ['Lunch should be warm and healthy.', 0.5 + m.friendliness],
+        ['Let me check if more food is needed.', 0.4 + m.focus],
+      ],
+      janitor: [
+        ['This floor needs a quick clean.', 0.5 + m.energy],
+        ['I should empty the bins near the lobby.', 0.4 + m.focus],
+      ],
+      patient: [
+        ['How long is my turn? I hope it is soon.', 0.3 + (1 - m.patience) * 2],
+        ['I am a bit nervous about the results.', 0.3 + m.stress],
+        ['I can wait a little more, it is okay.', 0.3 + m.patience],
+        ['I should ask the nurse about my medicine.', 0.3 + m.friendliness],
+      ],
+      visitor: [
+        ['I hope my family member is doing better.', 0.4 + m.friendliness],
+        ['I should find the ward soon.', 0.3 + m.energy],
+        ['This hospital looks busy today.', 0.3 + m.curiosity],
+        ['I should switch my phone to silent.', 0.3 + m.focus],
+      ],
+    };
+    const options = pools[this.role] || pools.visitor;
+    let total = 0;
+    for (const o of options) total += Math.max(0.05, o[1]);
+    let r = Math.random() * total;
+    for (const o of options) {
+      r -= Math.max(0.05, o[1]);
+      if (r <= 0) return o[0];
+    }
+    return options[0][0];
+  }
+
+  _think() {
+    this.thought = this._pickThought();
+    this.thoughtTimer = 7 + Math.random() * 10;
+  }
+
   _nextBehavior(pool) {
     if (!pool || !pool.length) return 'look_around';
-    const behavior = pool[this.behaviorIndex % pool.length];
+    const m = this.mind || {};
+    const persona = this.persona || 'warm';
+    const weights = [];
+    let total = 0;
+    for (const b of pool) {
+      if (b === this.currentBehavior && pool.length > 1) { weights.push(0); continue; }
+      let w = 0.7;
+      if (b === 'check_watch' || b === 'look_worried' || b === 'wait_check_watch') w += (1 - (m.patience ?? 0.5)) * 2.2 + (m.stress ?? 0.25);
+      if (b === 'stretch' || b === 'look_around' || b === 'look_at_visitor') w += (m.energy ?? 0.5) * 1.1 + (m.curiosity ?? 0.5) * 0.8;
+      if (b === 'read' || b === 'write' || b === 'write_notes' || b === 'type' || b === 'check_clipboard' || b === 'lab_check' || b === 'microscope' || b === 'organize_papers' || b === 'machine') w += (m.focus ?? 0.5) * 1.6;
+      if (b === 'greet' || b === 'talk' || b === 'point' || b === 'assist' || b === 'look_at_visitor') w += (m.friendliness ?? 0.5) * 1.3;
+      if (b === 'phone' || b === 'check_phone' || b === 'cheer_up' || b === 'think') w += 0.4 + (persona === 'shy' ? 0.6 : 0);
+      if (b === 'cough' || b === 'look_worried') w += (m.stress ?? 0.25) * 0.9;
+      if (b.startsWith('sit_')) w += 0.2;
+      w = Math.max(0.05, w);
+      weights.push(w);
+      total += w;
+    }
     this.behaviorIndex = (this.behaviorIndex + 1) % pool.length;
-    return behavior;
+    if (total <= 0) return pool[this.behaviorIndex];
+    let r = Math.random() * total;
+    for (let i = 0; i < pool.length; i++) {
+      r -= weights[i];
+      if (r <= 0) {
+        if (!this.thought || !this.thoughtTimer || this.thoughtTimer <= 0) this._think();
+        return pool[i];
+      }
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
   update(dt, playerPos, allNPCs) {
     this.stateTimer += dt;
+
+    // Personal thought: new ideas appear as people change activity, then fade.
+    if (this.thoughtTimer != null) {
+      this.thoughtTimer -= dt;
+      if (this.thoughtTimer <= 0) {
+        this.thought = '';
+        this.thoughtTimer = null;
+      }
+    }
 
     // Update perception
     this._updatePerception(playerPos, allNPCs);
@@ -672,8 +807,12 @@ class EnhancedNPC {
     // Animation
     this._updateAnimation(dt);
 
-    // Character update (procedural pose + look-at)
-    this.character.update(dt);
+    // Character update (procedural pose + look-at). Far characters update
+    // every second frame to keep the frame rate fast on phones.
+    this._animTick = (this._animTick || 0) + 1;
+    if (this.distanceToPlayer < 16 || (this._animTick & 1) === 0) {
+      this.character.update(this.distanceToPlayer < 16 ? dt : dt * 2);
+    }
   }
 
   _updatePerception(playerPos, allNPCs) {
@@ -1437,6 +1576,10 @@ class EnhancedNPC {
       id: this.id,
       name: this.name,
       role: this.role,
+      gender: this.gender,
+      persona: this.persona,
+      thought: this.thought,
+      mind: { energy: +this.mind.energy.toFixed(2), patience: +this.mind.patience.toFixed(2), friendliness: +this.mind.friendliness.toFixed(2), focus: +this.mind.focus.toFixed(2), stress: +this.mind.stress.toFixed(2) },
       state: this.state,
       area: this.homeArea,
       department: this.department,
@@ -1577,8 +1720,48 @@ export class EnhancedNPCSystem {
       });
     }
 
+    // ---- Waiting queue patients outside every department ------------------
+    const deptInfo = {};
+    (this.data && this.data.departments || []).forEach((x) => { deptInfo[x.code] = x; });
+    const queueAreaFor = (z) => (z <= -13.9 ? 'corridorA' : (z <= -0.9 ? 'corridorB' : 'lobby'));
+    for (const d of doctors) {
+      const info = deptInfo[d.code];
+      if (!info) continue;
+      const side = info.doorZ >= info.cz ? 1 : -1;
+      const queueZ = info.doorZ + side * 1.65;
+      const offset = (d.variant % 2 === 0) ? -1.45 : 1.45;
+      configs.push({
+        role: NPC_ROLES.PATIENT, count: 1, area: queueAreaFor(queueZ),
+        near: [info.cx + offset, queueZ],
+        yaw: info.cz > queueZ ? Math.PI : 0,
+        variant: d.variant, behaviorOffset: d.variant % 4, behaviorMin: 3.4, behaviorMax: 5.6,
+        behaviors: ['look_worried', 'check_phone', 'cough', 'look_around', 'read', 'check_watch'],
+        sitBehaviors: ['sit_wait', 'sit_phone', 'sit_read', 'sit_talk'],
+      });
+    }
+
     // ---- Extra clinical staff inside departments --------------------------
     configs.push(
+      {
+        role: NPC_ROLES.NURSE, count: 1, area: 'dept_GM', department: 'GM',
+        near: [-21.0, -21.5], variant: 1, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['assist', 'check_clipboard', 'sanitize_hands', 'look_around', 'examine'],
+      },
+      {
+        role: NPC_ROLES.NURSE, count: 1, area: 'dept_NEURO', department: 'NEURO',
+        near: [14.0, -7.5], variant: 3, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['assist', 'machine', 'check_clipboard', 'reflex', 'sanitize_hands'],
+      },
+      {
+        role: NPC_ROLES.NURSE, count: 1, area: 'dept_PHAR', department: 'PHAR',
+        near: [-22.0, 4.0], variant: 0, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['dispense', 'read', 'check_clipboard', 'sanitize_hands', 'look_around'],
+      },
+      {
+        role: NPC_ROLES.NURSE, count: 1, area: 'dept_PATH', department: 'PATH',
+        near: [-5.5, 4.5], variant: 2, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['lab_check', 'microscope', 'check_clipboard', 'sanitize_hands'],
+      },
       {
         role: NPC_ROLES.NURSE, count: 1, area: 'dept_CARD', department: 'CARD',
         near: [-15.0, -24.2], variant: 2, behaviorMin: 3.0, behaviorMax: 4.8,
@@ -1708,6 +1891,40 @@ export class EnhancedNPCSystem {
         variant: 0, behaviorMin: 3.2, behaviorMax: 5.0,
         behaviors: ['lean_mop', 'wipe_brow', 'scan_area', 'check_watch', 'stretch', 'drink'],
         sitBehaviors: ['sit_wait', 'sit_read', 'sit_phone', 'sit_talk'],
+      },
+    );
+
+    // ---- Extra seated patients and visitors waiting in the lobby ----------
+    configs.push(
+      {
+        role: NPC_ROLES.PATIENT, count: 1, area: 'lobby', seat: true, seatArea: ['lobby'],
+        variant: 5, behaviorOffset: 1, behaviorMin: 3.4, behaviorMax: 5.6,
+        behaviors: ['check_phone', 'cough', 'look_around', 'read'],
+        sitBehaviors: ['sit_wait', 'sit_phone', 'sit_read', 'sit_talk'],
+      },
+      {
+        role: NPC_ROLES.VISITOR, count: 1, area: 'lobby', seat: true, seatArea: ['lobby'],
+        variant: 3, behaviorOffset: 2, behaviorMin: 3.6, behaviorMax: 5.6,
+        behaviors: ['check_phone', 'look_around', 'read', 'stretch'],
+        sitBehaviors: ['sit_read', 'sit_wait', 'sit_phone', 'sit_talk'],
+      },
+      {
+        role: NPC_ROLES.PATIENT, count: 1, area: 'lobby', seat: true, seatArea: ['lobby'],
+        variant: 2, behaviorOffset: 3, behaviorMin: 3.4, behaviorMax: 5.4,
+        behaviors: ['look_worried', 'check_watch', 'cough', 'look_around'],
+        sitBehaviors: ['sit_talk', 'sit_wait', 'sit_phone', 'sit_read'],
+      },
+      {
+        role: NPC_ROLES.VISITOR, count: 1, area: 'lobby', seat: true, seatArea: ['lobby'],
+        variant: 5, behaviorOffset: 0, behaviorMin: 3.4, behaviorMax: 5.5,
+        behaviors: ['phone', 'read', 'look_around', 'check_watch'],
+        sitBehaviors: ['sit_phone', 'sit_read', 'sit_wait', 'sit_talk'],
+      },
+      {
+        role: NPC_ROLES.PATIENT, count: 1, area: 'corridorA', seat: true, seatArea: ['corridorA'],
+        variant: 6, behaviorOffset: 2, behaviorMin: 3.4, behaviorMax: 5.4,
+        behaviors: ['cough', 'check_phone', 'look_worried', 'look_around'],
+        sitBehaviors: ['sit_read', 'sit_wait', 'sit_phone', 'sit_talk'],
       },
     );
 
@@ -1856,7 +2073,7 @@ export class EnhancedNPCSystem {
 
         let character;
         try {
-          character = await createNPCCharacter(role, { variant });
+          character = await createNPCCharacter(role, { variant, castShadow: false });
           successCount++;
         } catch (err) {
           console.warn(`Failed to load GLB character for ${role} (variant ${variant}), using procedural fallback:`, err);
@@ -1911,10 +2128,17 @@ export class EnhancedNPCSystem {
           ? spec.behaviorMax
           : config.behaviorMax;
 
+        const gender = (spec && spec.gender) || config.gender || character.gender || (Math.random() < 0.5 ? 'female' : 'male');
+        const deptObj = config.department && this.data && this.data.departments
+          ? this.data.departments.find((d) => d.code === config.department) : null;
+        const deptLabel = (spec && spec.deptLabel) || config.deptLabel || (deptObj ? deptObj.name : '');
+
         const npcConfig = {
           id: `npc_${npcIndex++}`,
-          name: (spec && spec.name) || config.name || this._generateName(role),
+          name: (spec && spec.name) || config.name || this._generateName(role, gender),
           role,
+          gender,
+          deptLabel,
           area: configArea,
           department: config.department || null,
           workArea: config.workArea || (config.department ? 'dept_' + config.department : null),
@@ -1957,38 +2181,73 @@ export class EnhancedNPCSystem {
     };
 
     return {
-      root: human.group,
+      root: human.root,
       mixer: { update: () => {} }, // No-op mixer
       animations,
       currentAction: null,
       currentAnimName: 'idle',
-      playAnimation: (name) => { /* procedural handled by pose functions */ },
-      crossfadeTo: (name) => { /* procedural handled by pose functions */ },
-      stopCurrent: () => {},
-      update: (dt) => { /* procedural update handled by NPC system */ },
+      _anim: 'idle',
+      playAnimation: function (name) { this._anim = name; this.currentAnimName = name; },
+      crossfadeTo: function (name) { this._anim = name; this.currentAnimName = name; },
+      stopCurrent: function () { this._anim = 'idle'; },
+      update: function (dt) {
+        const speed = (this._anim === 'run') ? 3.4 : (this._anim === 'walk' ? 1.3 : 0);
+        const wave = this._anim === 'wave' ? 1 : 0;
+        human.update(dt, { speed, grounded: true, wave });
+      },
       lookAt: (pos) => { /* procedural look-at */ },
       setLookAtEnabled: () => {},
-      dispose: () => { human.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); },
+      dispose: () => { human.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); },
     };
   }
 
-  _generateName(role) {
-    const firstNames = {
-      [NPC_ROLES.DOCTOR]: ['Dr. Chen', 'Dr. Patel', 'Dr. Williams', 'Dr. Kim', 'Dr. Rodriguez', 'Dr. Okafor', 'Dr. Singh', 'Dr. Mueller', 'Dr. Novak', 'Dr. Rossi', 'Dr. Hassan', 'Dr. Tan'],
-      [NPC_ROLES.NURSE]: ['Nurse Li', 'Nurse Garcia', 'Nurse Thompson', 'Nurse Nakamura', 'Nurse Kowalski', 'Nurse Silva', 'Nurse Andersen', 'Nurse Okafor'],
-      [NPC_ROLES.RECEPTIONIST]: ['Alex', 'Jordan', 'Taylor', 'Morgan', 'Casey', 'Riley'],
-      [NPC_ROLES.VISITOR]: ['Maria', 'James', 'Priya', 'Ahmed', 'Sofia', 'David', 'Yuki', 'Carlos'],
-      [NPC_ROLES.PATIENT]: ['Mr. Johnson', 'Mrs. Lee', 'Ms. Brown', 'Mr. Davis', 'Mrs. Wilson', 'Mr. Martinez', 'Mrs. Patel', 'Mr. Okafor'],
-      [NPC_ROLES.DELIVERY]: ['Mike', 'Sarah', 'Tony'],
-      [NPC_ROLES.CHEF]: ['Chef Marco', 'Chef Ana'],
-      [NPC_ROLES.SECURITY]: ['Officer Davis', 'Officer Kim', 'Officer Reyes'],
-      [NPC_ROLES.JANITOR]: ['Carlos', 'Maria'],
+  _generateName(role, gender = 'male') {
+    // Names are chosen by the model gender so the name always fits the person.
+    const g = gender === 'female' ? 'female' : 'male';
+    const namesByGender = {
+      [NPC_ROLES.DOCTOR]: {
+        male: ['Dr. Chen', 'Dr. Patel', 'Dr. Williams', 'Dr. Kim', 'Dr. Rodriguez', 'Dr. Okafor', 'Dr. Singh', 'Dr. Mueller', 'Dr. Novak', 'Dr. Rossi', 'Dr. Hassan', 'Dr. Tan'],
+        female: ['Dr. Meera Nair', 'Dr. Sofia Lopez', 'Dr. Aisha Khan', 'Dr. Emily Carter', 'Dr. Priya Sharma', 'Dr. Grace Chen', 'Dr. Hannah Weber', 'Dr. Laura Rossi', 'Dr. Fatima Noor', 'Dr. Yuki Tanaka'],
+      },
+      [NPC_ROLES.NURSE]: {
+        male: ['Nurse Thomas', 'Nurse Daniel', 'Nurse Arjun', 'Nurse Marco', 'Nurse Samuel', 'Nurse Ravi'],
+        female: ['Nurse Li', 'Nurse Garcia', 'Nurse Thompson', 'Nurse Nakamura', 'Nurse Kowalski', 'Nurse Silva', 'Nurse Andersen', 'Nurse Okafor', 'Nurse Priya', 'Nurse Aisha'],
+      },
+      [NPC_ROLES.RECEPTIONIST]: {
+        male: ['Alex', 'Jordan', 'Taylor', 'Morgan', 'Casey', 'Riley'],
+        female: ['Alex', 'Jordan', 'Taylor', 'Morgan', 'Casey', 'Riley'],
+      },
+      [NPC_ROLES.VISITOR]: {
+        male: ['James', 'Ahmed', 'David', 'Carlos', 'Daniel', 'Rahul'],
+        female: ['Maria', 'Priya', 'Sofia', 'Yuki', 'Aisha', 'Elena'],
+      },
+      [NPC_ROLES.PATIENT]: {
+        male: ['Mr. Johnson', 'Mr. Davis', 'Mr. Martinez', 'Mr. Okafor', 'Mr. Thomas', 'Mr. Rao'],
+        female: ['Mrs. Lee', 'Ms. Brown', 'Mrs. Wilson', 'Mrs. Patel', 'Ms. Garcia', 'Mrs. Khan', 'Ms. Fernandes'],
+      },
+      [NPC_ROLES.DELIVERY]: {
+        male: ['Mike', 'Tony', 'Ravi'],
+        female: ['Sarah', 'Nisha', 'Elena'],
+      },
+      [NPC_ROLES.CHEF]: {
+        male: ['Chef Marco', 'Chef Arjun'],
+        female: ['Chef Ana', 'Chef Meera'],
+      },
+      [NPC_ROLES.SECURITY]: {
+        male: ['Officer Davis', 'Officer Reyes', 'Officer Khan'],
+        female: ['Officer Kim', 'Officer Meera', 'Officer Grace'],
+      },
+      [NPC_ROLES.JANITOR]: {
+        male: ['Carlos', 'Ravi Kumar'],
+        female: ['Maria', 'Lakshmi'],
+      },
     };
-
-    const names = firstNames[role] || firstNames[NPC_ROLES.VISITOR];
+    const perRole = namesByGender[role] || namesByGender[NPC_ROLES.VISITOR];
+    const names = perRole[g] || perRole.male;
     if (!this._nameCounters) this._nameCounters = {};
-    const idx = this._nameCounters[role] || 0;
-    this._nameCounters[role] = idx + 1;
+    const key = role + ':' + g;
+    const idx = this._nameCounters[key] || 0;
+    this._nameCounters[key] = idx + 1;
     return names[idx % names.length];
   }
 
@@ -1997,9 +2256,21 @@ export class EnhancedNPCSystem {
 
     this.playerPos.copy(playerPos);
 
-    // Update all NPCs
+    // View culling: in walk view, people further than 26 m are hidden to keep
+    // phone frame rates high. In full-hospital overview and on the start
+    // screen everybody stays visible.
+    const g = window.__game;
+    const started = !!(g && ((g.state && g.state.started) || g.started === true));
+    const showAll = !started || !!(g && g.overviewActive);
+    const maxDist2 = (g && g.state && g.state.mobile) ? 20 * 20 : 26 * 26;
     for (const npc of this.npcs) {
       npc.update(dt, playerPos, this.npcs);
+      const root = npc.character && npc.character.root;
+      if (root) {
+        const dx = npc.position.x - playerPos.x;
+        const dz = npc.position.z - playerPos.z;
+        root.visible = showAll || (dx * dx + dz * dz) < maxDist2;
+      }
     }
 
     // NPCs open room doors as they walk through them and let them swing shut

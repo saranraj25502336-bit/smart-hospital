@@ -6,7 +6,7 @@
   <title>MediCare AI · Hospital Explorer 3D</title>
   <link rel="icon" href="data:,">
   <link rel="preload" href="/hospital-model" as="fetch" crossorigin="anonymous">
-  <link rel="stylesheet" href="/static/viewer/hospital-game/styles.css?v=5">
+  <link rel="stylesheet" href="/static/viewer/hospital-game/styles.css?v=7">
   <script type="importmap">
   {
     "imports": {
@@ -29,13 +29,32 @@
       </div>
     </div>
     <div id="top-actions">
+      <button type="button" id="btn-depts" class="hud-btn" title="Choose a department" aria-label="Choose a department">Depts</button>
       <button type="button" id="btn-overview" class="hud-btn" title="Cinematic overview (O)" aria-label="Toggle cinematic overview">Overview</button>
       <button type="button" id="btn-sound" class="hud-btn" title="Toggle sound" aria-label="Toggle sound">Sound on</button>
       <button type="button" id="btn-pause" class="hud-btn" title="Pause and settings (ESC)" aria-label="Pause and settings">Menu</button>
     </div>
+
+    <!-- Navigate to a department -->
+    <div id="nav-hud" class="hidden" role="status" aria-live="polite">
+      <span class="nav-compass" aria-hidden="true"><span id="nav-arrow">➤</span></span>
+      <div class="nav-copy">
+        <small>Navigate to</small>
+        <strong id="nav-name"></strong>
+        <span id="nav-dist"></span>
+      </div>
+      <button type="button" id="nav-clear" title="Stop navigation" aria-label="Stop navigation">×</button>
+    </div>
+
+    <!-- Spoken NPC caption -->
+    <div id="npc-caption" class="hidden" role="status" aria-live="polite">
+      <strong id="npc-caption-name"></strong>
+      <span id="npc-caption-text"></span>
+    </div>
     <div id="cam-badge" class="hud-pill small"><small>Camera</small><strong id="cam-mode-name">Standard</strong></div>
     <div id="overview-bar" class="hidden" role="toolbar" aria-label="Overview camera controls">
       <div class="ov-group">
+        <button type="button" id="ov-walk" class="ov-btn walk">Walk View</button>
         <button type="button" id="ov-cinematic" class="ov-btn">Cinematic</button>
         <button type="button" id="ov-top" class="ov-btn">Top view</button>
         <button type="button" id="ov-auto" class="ov-btn">Auto orbit: on</button>
@@ -46,7 +65,7 @@
         <button type="button" id="ov-reset" class="ov-btn">Reset</button>
         <button type="button" id="ov-exit" class="ov-btn exit">Exit</button>
       </div>
-      <div id="overview-hint">Drag to orbit · WASD / joystick to pan · Wheel or +/− to zoom · T top view · O / Esc exit</div>
+      <div id="overview-hint">Drag to orbit · WASD / joystick to pan · Wheel or +/− to zoom · T top view · Walk View button to walk on foot</div>
     </div>
     <div id="prompt" class="hidden"><span class="keycap" id="prompt-key">E</span><span id="prompt-text">Interact</span></div>
     <div id="toast" class="hidden"></div>
@@ -64,7 +83,7 @@
       <button type="button" id="btn-sprint" class="m-btn sprint">Sprint</button>
       <button type="button" id="btn-camera" class="m-btn small-btn">Cam</button>
       <button type="button" id="btn-jump" class="m-btn small-btn">Jump</button>
-      <button type="button" id="btn-interact" class="m-btn interact">E</button>
+      <button type="button" id="btn-interact" class="m-btn interact">Talk</button>
     </div>
   </div>
 
@@ -94,10 +113,22 @@
         <div><b>Overview</b><span>Cinematic / top view</span></div>
         <div><b>Jump</b><span>Jump on the spot</span></div>
       </div>
-      <button type="button" id="btn-enter" class="primary">Enter Hospital</button>
-      <p class="tiny">Click the scene to lock the mouse. Press ESC to release it.</p>
+      <button type="button" id="btn-enter" class="primary">Open Full Hospital View</button>
+      <p class="tiny">Opens the full top view of the hospital first. Press <b>Walk View</b> inside to walk on foot.</p>
     </div>
   </div>
+
+  <!-- Department quick-jump panel + floating department names -->
+  <div id="dept-panel" class="hidden" role="dialog" aria-label="Departments">
+    <div class="dept-panel-head">
+      <strong>Departments</strong>
+      <button type="button" id="dept-close" aria-label="Close departments">×</button>
+    </div>
+    <p class="dept-panel-hint">Tap a department to show the path and arrow.</p>
+    <ul id="dept-list"></ul>
+  </div>
+  <div id="dept-labels" aria-label="Department markers"></div>
+  <div id="npc-bubble" class="hidden" aria-hidden="true"></div>
 
   <!-- Info panel -->
   <div id="info-panel" class="overlay hidden">
@@ -158,6 +189,6 @@
     <p id="loading-text">Loading hospital model…</p>
   </div>
 
-  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=5"></script>
+  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=13"></script>
 </body>
 </html>

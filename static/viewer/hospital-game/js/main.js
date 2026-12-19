@@ -4,12 +4,12 @@ import { Environment, meshoptReady } from './environment.js?v=5';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
 import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=5';
-import { InteractionSystem } from './interactions.js?v=5';
-import { EnhancedNPCSystem } from './npcs-enhanced.js?v=5';
-import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=5';
+import { InteractionSystem } from './interactions.js?v=7';
+import { EnhancedNPCSystem } from './npcs-enhanced.js?v=9';
+import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=6';
 import { AmbientAudio } from './audio.js?v=5';
 import { InputController } from './input.js?v=5';
-import { HospitalProps } from './props.js?v=5';
+import { HospitalProps } from './props.js?v=7';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
@@ -122,6 +122,10 @@ let lastLocName = '';
 let drawCalls = 0;
 let renderedTris = 0;
 let frameCount = 0;
+let npcCaption = null;
+const nav = { dept: null, goal: null, path: [], pathIndex: 0, arrow: null, line: null, deptLabels: [], els: {} };
+const _navProj = new THREE.Vector3();
+const _navCamDir = new THREE.Vector3();
 
 // --- UI helpers ---------------------------------------------------------------
 function setPrompt(text, show) {
@@ -266,11 +270,13 @@ function setOverviewPreset(name) {
 
 function applyQuality(q) {
   state.quality = q;
-  let pr = Math.min(window.devicePixelRatio || 1, 1.5);
-  let sm = 2048;
-  if (q === 'balanced') { pr = Math.min(window.devicePixelRatio || 1, 1.0); sm = 1024; }
+  // Auto keeps the frame rate fast on laptops and phones: lower pixel ratio
+  // and a smaller shadow map. High restores full sharpness.
+  let pr = Math.min(window.devicePixelRatio || 1, 1.25);
+  let sm = 1024;
+  if (q === 'balanced') { pr = Math.min(window.devicePixelRatio || 1, 0.9); sm = 512; }
   else if (q === 'high') { pr = Math.min(window.devicePixelRatio || 1, 2.0); sm = 2048; }
-  else if (input && input.mobile) { pr = Math.min(window.devicePixelRatio || 1, 1.25); sm = 1024; }
+  else if (input && input.mobile) { pr = Math.min(window.devicePixelRatio || 1, 1.0); sm = 512; }
   renderer.setPixelRatio(pr);
   if (keyLight.shadow.map) { keyLight.shadow.map.dispose(); keyLight.shadow.map = null; }
   keyLight.shadow.mapSize.set(sm, sm);
@@ -315,6 +321,348 @@ function updateLocation() {
   }
 }
 
+// --- department navigation, labels and NPC speech ---------------------------
+function buildNpcLine(npc) {
+  const dept = data && data.departments ? data.departments.find(d => d.code === npc.department) : null;
+  const deptName = dept ? dept.name : '';
+  const shortName = String(npc.name || 'Staff').replace(/^(Dr\.?|Doctor)\s+/i, '');
+  const place = deptName ? ' in ' + deptName : '';
+  const linesByRole = {
+    doctor: [
+      'Hello! I am {name}. Welcome to {dept}. How can I help you today?',
+      'I am {name}. Please tell me your symptoms and I will guide you.',
+      'Welcome to {dept}. Please take a seat. I will see you soon.',
+    ],
+    nurse: [
+      'Hello, I am {name}. I am here to help you{place}.',
+      'Please wait here. I will call you when the doctor is ready.',
+      'Do you need help finding a department? Open Depts and follow the arrow.',
+    ],
+    receptionist: [
+      'Hello! Welcome to the reception. I am {name}. How can I help you?',
+      'Please tell me your name and I will check your appointment.',
+      'Tap Depts to find any room in the hospital. The arrow will guide you.',
+    ],
+    security: [
+      'Welcome to the hospital. I am {name}. Please go to reception for help.',
+      'Good day! I am {name}. Follow the signs to find your department.',
+    ],
+    delivery: [
+      'Hello, I am {name}. I am delivering medical supplies.',
+      'Excuse me, I need to reach the pharmacy with this box.',
+    ],
+    chef: [
+      'Hello! I am {name}. I am preparing healthy food for the patients.',
+      'Welcome! Fresh food is ready in the cafeteria.',
+    ],
+    janitor: [
+      'Hello, I am {name}. I am keeping this area clean for everyone.',
+      'Hi! Please use the bins and help keep the hospital clean.',
+    ],
+    patient: [
+      'Hello. I am {name}. I am waiting for my turn.',
+      'I am a little nervous, but I am okay. Thank you for asking.',
+    ],
+    visitor: [
+      'Hi! I am {name}. I am here to visit my family.',
+      'Hello! This hospital is easy to find your way around.',
+    ],
+  };
+  const list = linesByRole[npc.role] || linesByRole.visitor;
+  const tpl = list[Math.floor(Math.random() * list.length)];
+  let base = tpl
+    .replace(/\{name\}/g, npc.name || 'Staff')
+    .replace(/\{short\}/g, shortName)
+    .replace(/\{dept\}/g, deptName || 'the hospital')
+    .replace(/\{place\}/g, place);
+
+  // Every person has their own speaking style (persona), picked from their
+  // character seed. The same role speaks differently from person to person.
+  const persona = npc.persona || 'warm';
+  const openers = {
+    warm: ['', 'Hello! ', 'Hi, '],
+    formal: ['Good day. ', 'Excuse me. ', 'Pardon me. '],
+    cheerful: ['Oh, hello! ', 'Hi there! ', 'Hey! '],
+    calm: ['Hello. ', 'Take your time. ', 'No hurry. '],
+    shy: ['Um, hello. ', 'Excuse me... ', 'Hi... '],
+    busy: ['Sorry, I am in a hurry. ', 'Quickly: ', 'Listen, '],
+  };
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const body = base.replace(/^(hello|hi|good day)[!,.]?\s*/i, '');
+  let line = pick(openers[persona] || openers.warm) + body;
+  line = line.charAt(0).toUpperCase() + line.slice(1);
+
+  // Add this person's current private thought, so each talk feels personal.
+  if (npc.thought) line += ' ' + npc.thought;
+
+  const closes = {
+    warm: ['', ' Take care.'],
+    formal: [' Thank you.'],
+    cheerful: [' Have a nice day!'],
+    calm: [' No rush.'],
+    shy: [' Sorry, I talk a bit much.'],
+    busy: [' I must go now.'],
+  };
+  if (Math.random() < 0.65) line += pick(closes[persona] || closes.warm);
+  return line;
+}
+
+const FEMALE_VOICE_RE = /female|woman|zira|aria|jenny|heera|samantha|victoria|sonia|libby|susan|hazel|karen|moira|tessa|veena|swara|kalpana/i;
+const MALE_VOICE_RE = /(^|[\s_-])(male|man|david|mark|ryan|george|ravi|prabhat|guy|daniel|alex|fred|james|sean|hemant|madhur)\b/i;
+let cachedVoices = [];
+function loadVoices() {
+  if (!('speechSynthesis' in window)) return cachedVoices;
+  const list = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+  if (list && list.length) cachedVoices = list;
+  return cachedVoices;
+}
+function speakNpcLine(text, gender) {
+  if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    const isFemale = gender === 'female';
+    utter.lang = 'en-IN';
+    utter.rate = 0.96;
+    utter.pitch = isFemale ? 1.16 : 0.82;
+    const voices = loadVoices();
+    const en = voices.filter(v => /^en(-|_)?/i.test(v.lang || ''));
+    const pool = en.length ? en : voices;
+    const pick = (gender === 'female'
+      ? pool.find(v => FEMALE_VOICE_RE.test(v.name) && !/male/i.test(v.name.replace(/female/ig, '')))
+      : pool.find(v => !FEMALE_VOICE_RE.test(v.name) && MALE_VOICE_RE.test(v.name)))
+      || pool.find(v => /en(-|_)?IN/i.test(v.lang || ''))
+      || pool.find(v => /^en/i.test(v.lang || ''))
+      || pool[0];
+    if (pick) { utter.voice = pick; utter.lang = pick.lang || utter.lang; }
+    window.speechSynthesis.speak(utter);
+  } catch (err) { /* speech is optional */ }
+}
+
+function talkToNpc(npc) {
+  if (!npc) return;
+  const text = buildNpcLine(npc);
+  const nameEl = $('npc-caption-name');
+  const textEl = $('npc-caption-text');
+  if (nameEl) nameEl.textContent = npc.name || 'Staff';
+  if (textEl) textEl.textContent = text;
+  const cap = $('npc-caption');
+  if (cap) cap.classList.remove('hidden');
+  const bubble = $('npc-bubble');
+  if (bubble) { bubble.textContent = text; bubble.classList.remove('hidden'); }
+  npcCaption = { npc, until: performance.now() + Math.min(9000, Math.max(4200, text.length * 65)) };
+  if (npc.react) npc.react('greet');
+  speakNpcLine(text, npc.gender);
+}
+
+function updateNpcOverlay() {
+  if (!npcCaption) return;
+  if (performance.now() > npcCaption.until) {
+    npcCaption = null;
+    $('npc-caption')?.classList.add('hidden');
+    $('npc-bubble')?.classList.add('hidden');
+    if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (err) { /* ignore */ } }
+    return;
+  }
+  const npc = npcCaption.npc;
+  if (!npc || !npc.position) return;
+  _navProj.set(npc.position.x, 2.02, npc.position.z);
+  camera.getWorldDirection(_navCamDir);
+  const tx = _navProj.x - camera.position.x;
+  const ty = _navProj.y - camera.position.y;
+  const tz = _navProj.z - camera.position.z;
+  const facing = (tx * _navCamDir.x + ty * _navCamDir.y + tz * _navCamDir.z) > 0.4;
+  const bubble = $('npc-bubble');
+  if (!bubble) return;
+  if (!facing || Math.hypot(tx, ty, tz) > 28) { bubble.classList.add('hidden'); return; }
+  _navProj.project(camera);
+  if (_navProj.z > 1) { bubble.classList.add('hidden'); return; }
+  bubble.classList.remove('hidden');
+  bubble.style.left = ((_navProj.x * 0.5 + 0.5) * window.innerWidth).toFixed(1) + 'px';
+  bubble.style.top = ((-_navProj.y * 0.5 + 0.5) * window.innerHeight - 8).toFixed(1) + 'px';
+}
+
+function setupDepartments() {
+  if (!data || !data.departments) return;
+  const list = $('dept-list');
+  const labelsEl = $('dept-labels');
+  if (!list || !labelsEl) return;
+  list.innerHTML = '';
+  labelsEl.innerHTML = '';
+  nav.deptLabels = [];
+  nav.els.items = {};
+  data.departments.forEach((d) => {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dept-item';
+    btn.setAttribute('data-dept', d.code);
+    const dot = document.createElement('span');
+    dot.className = 'dept-dot';
+    dot.style.background = d.accent || '#0f766e';
+    const nm = document.createElement('span');
+    nm.textContent = d.name;
+    btn.appendChild(dot);
+    btn.appendChild(nm);
+    btn.addEventListener('click', () => {
+      setNavTarget(d.code);
+      $('dept-panel')?.classList.add('hidden');
+    });
+    li.appendChild(btn);
+    list.appendChild(li);
+    nav.els.items[d.code] = btn;
+
+    const lbl = document.createElement('button');
+    lbl.type = 'button';
+    lbl.className = 'dept-label';
+    lbl.setAttribute('data-dept', d.code);
+    lbl.textContent = d.name;
+    lbl.style.setProperty('--dept-color', d.accent || '#0f766e');
+    lbl.addEventListener('click', (e) => { e.stopPropagation(); setNavTarget(d.code); });
+    labelsEl.appendChild(lbl);
+    const side = d.doorZ >= d.cz ? 1 : -1;
+    nav.deptLabels.push({ dept: d, el: lbl, x: d.cx, y: 3.05, z: d.doorZ + side * 0.45 });
+  });
+  $('btn-depts')?.addEventListener('click', () => $('dept-panel')?.classList.toggle('hidden'));
+  $('dept-close')?.addEventListener('click', () => $('dept-panel')?.classList.add('hidden'));
+  $('nav-clear')?.addEventListener('click', clearNavigation);
+}
+
+function updateDeptLabels() {
+  if (!nav.deptLabels || !nav.deptLabels.length || !player) return;
+  camera.getWorldDirection(_navCamDir);
+  const w = window.innerWidth, h = window.innerHeight;
+  for (const item of nav.deptLabels) {
+    _navProj.set(item.x, item.y, item.z);
+    const dx = _navProj.x - camera.position.x;
+    const dy = _navProj.y - camera.position.y;
+    const dz = _navProj.z - camera.position.z;
+    const dist = Math.hypot(dx, dy, dz);
+    const facing = (dx * _navCamDir.x + dy * _navCamDir.y + dz * _navCamDir.z) > 0.35;
+    const ovActive = !!(overview && overview.active);
+    const maxDist = ovActive ? 170 : 52;
+    _navProj.project(camera);
+    if (!facing || _navProj.z > 1 || dist > maxDist) { item.el.style.display = 'none'; continue; }
+    const x = (_navProj.x * 0.5 + 0.5) * w;
+    const y = (-_navProj.y * 0.5 + 0.5) * h;
+    item.el.style.display = 'block';
+    item.el.style.left = x.toFixed(1) + 'px';
+    item.el.style.top = y.toFixed(1) + 'px';
+    item.el.style.opacity = (ovActive ? 0.95 : Math.max(0.35, Math.min(1, 1 - (dist - 18) / 40))).toFixed(2);
+    item.el.classList.toggle('is-target', !!(nav.dept && nav.dept.code === item.dept.code));
+  }
+}
+
+function ensureNavArrow() {
+  if (nav.arrow) return nav.arrow;
+  const group = new THREE.Group();
+  group.name = 'NAV_ARROW';
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.95, depthTest: false });
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.55, 12), mat);
+  cone.rotation.x = Math.PI / 2;
+  cone.position.z = 0.32;
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.06, 0.55), mat);
+  tail.position.z = -0.08;
+  group.add(cone, tail);
+  group.traverse((o) => { if (o.isMesh) { o.renderOrder = 22; o.frustumCulled = false; } });
+  group.visible = false;
+  scene.add(group);
+  nav.arrow = group;
+  return group;
+}
+
+function setNavTarget(code, silent) {
+  if (!data || !player) return null;
+  const dept = (data.departments || []).find(d => d.code === code);
+  if (!dept) return null;
+  if (overview && overview.active) exitOverview({ requestPointer: false, silent: true });
+  nav.dept = dept;
+  const side = dept.doorZ >= dept.cz ? 1 : -1;
+  nav.goal = { x: dept.cx, z: dept.doorZ + side * 1.05 };
+  let path = null;
+  if (enhancedNpcs && enhancedNpcs.navGraph) {
+    try { path = enhancedNpcs.navGraph.findPath(player.pos.x, player.pos.z, nav.goal.x, nav.goal.z); } catch (err) { path = null; }
+  }
+  if (!path || !path.length) path = [{ x: nav.goal.x, z: nav.goal.z }];
+  nav.path = path;
+  nav.pathIndex = 0;
+  if (nav.line) {
+    scene.remove(nav.line);
+    nav.line.geometry.dispose();
+    nav.line.material.dispose();
+    nav.line = null;
+  }
+  const pts = path.map(p => new THREE.Vector3(p.x, 0.08, p.z));
+  pts.push(new THREE.Vector3(nav.goal.x, 0.08, nav.goal.z));
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({
+    color: new THREE.Color(dept.accent || '#ffd166'), transparent: true, opacity: 0.95, depthTest: false,
+  }));
+  line.renderOrder = 18;
+  line.frustumCulled = false;
+  scene.add(line);
+  nav.line = line;
+  ensureNavArrow().visible = true;
+  $('nav-hud')?.classList.remove('hidden');
+  const nameEl = $('nav-name');
+  if (nameEl) nameEl.textContent = dept.name;
+  const distEl = $('nav-dist');
+  if (distEl) distEl.textContent = Math.round(Math.hypot(dept.cx - player.pos.x, nav.goal.z - player.pos.z)) + ' m · follow arrow';
+  Object.entries(nav.els.items || {}).forEach(([k, el]) => el.classList.toggle('is-target', k === code));
+  if (!silent) toast('Follow the arrow to ' + dept.name);
+  return dept.code;
+}
+
+function clearNavigation() {
+  nav.dept = null;
+  nav.goal = null;
+  nav.path = [];
+  nav.pathIndex = 0;
+  if (nav.arrow) nav.arrow.visible = false;
+  if (nav.line) {
+    scene.remove(nav.line);
+    nav.line.geometry.dispose();
+    nav.line.material.dispose();
+    nav.line = null;
+  }
+  $('nav-hud')?.classList.add('hidden');
+  if (nav.els.items) Object.values(nav.els.items).forEach(el => el.classList.remove('is-target'));
+  if (nav.deptLabels) nav.deptLabels.forEach(i => i.el.classList.remove('is-target'));
+}
+
+function updateNavigation() {
+  if (!nav.dept || !nav.goal || !player || !tpc) return;
+  const p = player.pos;
+  let wp = { x: nav.goal.x, z: nav.goal.z };
+  if (nav.path && nav.path.length) {
+    while (nav.pathIndex < nav.path.length - 1 && Math.hypot(p.x - nav.path[nav.pathIndex].x, p.z - nav.path[nav.pathIndex].z) < 0.85) nav.pathIndex++;
+    const node = nav.path[Math.min(nav.pathIndex, nav.path.length - 1)];
+    if (node) wp = node;
+  }
+  const dx = wp.x - p.x, dz = wp.z - p.z;
+  const dWp = Math.hypot(dx, dz);
+  const arrow = nav.arrow;
+  if (arrow) {
+    arrow.position.set(p.x, 0.16 + Math.sin(performance.now() * 0.004) * 0.03, p.z);
+    if (dWp > 0.05) arrow.rotation.y = Math.atan2(dx, dz);
+    arrow.scale.setScalar(1 + Math.sin(performance.now() * 0.006) * 0.08);
+  }
+  const dirX = dx / (dWp || 1), dirZ = dz / (dWp || 1);
+  const fx = -Math.sin(tpc.yaw), fz = -Math.cos(tpc.yaw);
+  const rx = Math.cos(tpc.yaw), rz = -Math.sin(tpc.yaw);
+  const rel = Math.atan2(dirX * rx + dirZ * rz, dirX * fx + dirZ * fz);
+  const arrowEl = $('nav-arrow');
+  if (arrowEl) arrowEl.style.transform = 'rotate(' + (rel * 180 / Math.PI - 90).toFixed(1) + 'deg)';
+  const goalDx = nav.goal.x - p.x, goalDz = nav.goal.z - p.z;
+  const goalDist = Math.hypot(goalDx, goalDz);
+  const distEl = $('nav-dist');
+  if (distEl) distEl.textContent = Math.round(goalDist) + ' m · follow arrow';
+  if (goalDist < 1.35) {
+    toast('You reached ' + nav.dept.name + '. Press E / Talk at the door.');
+    clearNavigation();
+  }
+}
+
 // --- start / pause ------------------------------------------------------------
 function startGame() {
   if (state.started || !state.ready) return;
@@ -323,7 +671,11 @@ function startGame() {
   document.body.classList.add('playing');
   input.setActive(true);
   audio.start();
-  input.requestPointer();
+  loadVoices();
+  // First show the whole hospital from above. The Walk View button (or O / T)
+  // switches to walking on foot. Add ?walk=1 to skip the overview.
+  if (params.get('walk') === '1') input.requestPointer();
+  else enterOverview('top');
 }
 
 function openPause() {
@@ -479,6 +831,9 @@ function frame() {
       tpc.update(dt, player.pos, env.getBoxes(), true);
       if (enhancedNpcs) enhancedNpcs.update(dt, player.pos);
     }
+    updateDeptLabels();
+    updateNpcOverlay();
+    if (state.started && !state.paused) updateNavigation();
     renderer.render(scene, camera);
     drawCalls = renderer.info.render.calls;
     renderedTris = renderer.info.render.triangles;
@@ -601,6 +956,9 @@ window.__game = {
   },
   // Enhanced NPC controls
   triggerNPCReaction(npcId, type) { if (enhancedNpcs) enhancedNpcs.triggerReaction(npcId, type); },
+  navigateTo(code) { return setNavTarget(code); },
+  clearNavigation,
+  get navTarget() { return nav.dept ? nav.dept.code : null; },
   getNearestNPC(position, maxDist) { return enhancedNpcs ? enhancedNpcs.getNearestNPC(position, maxDist) : null; },
   getNPCsInRadius(position, radius) { return enhancedNpcs ? enhancedNpcs.getNPCsInRadius(position, radius) : []; },
   input: null,
@@ -688,7 +1046,9 @@ async function boot() {
       setPrompt,
       toast,
       showInfo,
+      talkToNpc,
     };
+    setupDepartments();
     interactions = new InteractionSystem(scene, data, env, ui, audio, tpc, enhancedNpcs);
     window.__game.interactions = interactions;
     window.__game.npcsSystem = enhancedNpcs;
@@ -706,6 +1066,7 @@ async function boot() {
       $('btn-sound').classList.toggle('on', muted);
     });
     $('btn-overview').addEventListener('click', () => toggleOverview());
+    $('ov-walk')?.addEventListener('click', () => exitOverview());
     $('ov-cinematic').addEventListener('click', () => setOverviewPreset('cinematic'));
     $('ov-top').addEventListener('click', () => setOverviewPreset('top'));
     $('ov-auto').addEventListener('click', () => {

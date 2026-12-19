@@ -50,6 +50,24 @@ export class InteractionSystem {
       const score = dist / r - (it.type === 'door' ? 0.12 : 0);
       if (score < bestScore) { bestScore = score; best = it; }
     }
+    // Talk to a nearby staff member or visitor. The nearest person wins when
+    // no door, counter or piece of equipment is closer.
+    if (this.npcs && typeof this.npcs.getNearestNPC === 'function') {
+      const npc = this.npcs.getNearestNPC(playerPos, 2.7);
+      if (npc) {
+        const d = Math.hypot(px - npc.position.x, pz - npc.position.z);
+        const score = d / 2.8 - 0.16;
+        if (score < bestScore) {
+          bestScore = score;
+          best = {
+            id: 'npc_' + npc.id, type: 'npc', npc,
+            name: npc.name, x: npc.position.x, z: npc.position.z,
+            y: 1.78, radius: 2.8, color: '#e07a5f',
+            prompt: 'Talk to ' + npc.name,
+          };
+        }
+      }
+    }
     this.current = best;
     if (best) {
       let text;
@@ -86,6 +104,12 @@ export class InteractionSystem {
       this.env.toggleDoor(door);
       this.audio.door(true);
       return 'door_opened';
+    }
+    if (it.type === 'npc') {
+      this.audio.ui();
+      if (this.ui && typeof this.ui.talkToNpc === 'function') this.ui.talkToNpc(it.npc);
+      else if (it.npc && it.npc.react) it.npc.react('greet');
+      return 'npc_talk';
     }
     this.audio.chime();
     if (it.type === 'reception') {

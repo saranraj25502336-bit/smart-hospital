@@ -60,6 +60,8 @@ body.playing #scene { cursor: crosshair; }
 .ov-btn:hover { background: rgba(255,255,255,.22); }
 .ov-btn:disabled { opacity: .45; cursor: default; pointer-events: none; }
 .ov-btn.active { background: #ffd166; color: #1b2a2e; border-color: transparent; }
+.ov-btn.walk { background: #ffd166; color: #17262b; border-color: transparent; font-weight: 800; padding: 8px 14px; box-shadow: 0 0 0 2px rgba(255, 209, 102, .35); }
+.ov-btn.walk:hover { background: #ffe08a; }
 .ov-btn.exit { background: rgba(224, 122, 95, .92); border-color: transparent; }
 .ov-btn.exit:hover { background: #e07a5f; }
 .ov-btn.icon { width: 32px; padding: 7px 0; font-size: 15px; line-height: 1; }
@@ -165,8 +167,83 @@ body.mobile .mobile-only { display: grid; }
 .spinner { width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(15,118,110,.2); border-top-color: var(--teal); animation: spin .85s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* ---------- Department navigation, labels and NPC captions ---------- */
+#nav-hud {
+  position: absolute; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 10px;
+  background: rgba(19, 37, 42, 0.92); color: #fff; border: 1px solid rgba(255,255,255,.16);
+  border-radius: 14px; box-shadow: 0 10px 26px rgba(0,0,0,.28); pointer-events: auto; z-index: 15;
+  max-width: calc(100vw - 220px);
+}
+.nav-compass {
+  width: 38px; height: 38px; border-radius: 50%; background: #ffd166; color: #1b2a2e;
+  display: grid; place-items: center; flex: none;
+}
+#nav-arrow { display: block; font-size: 21px; line-height: 1; transform: rotate(-90deg); transition: transform .12s linear; }
+.nav-copy { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.nav-copy small { font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; opacity: .75; font-weight: 700; }
+.nav-copy strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+#nav-dist { font-size: 11px; color: #ffd166; font-weight: 600; }
+#nav-clear {
+  appearance: none; border: 0; background: rgba(255,255,255,.14); color: #fff; width: 28px; height: 28px;
+  border-radius: 50%; font-size: 18px; line-height: 1; cursor: pointer; flex: none;
+}
+
+#dept-labels { position: fixed; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+.dept-label {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -100%);
+  appearance: none; border: 1px solid rgba(255,255,255,.65); border-radius: 999px;
+  background: rgba(19, 37, 42, 0.82); color: #fff; font: inherit; font-size: 11.5px; font-weight: 700;
+  padding: 4px 9px; white-space: nowrap; cursor: pointer; pointer-events: auto;
+  box-shadow: 0 4px 12px rgba(0,0,0,.25); border-left: 5px solid var(--dept-color, #0f766e);
+  will-change: transform, opacity;
+}
+.dept-label:hover, .dept-label.is-target { background: #0f766e; }
+#npc-bubble {
+  position: fixed; left: 0; top: 0; z-index: 7; pointer-events: none; max-width: min(240px, 62vw);
+  background: #ffffff; color: #13252a; border-radius: 14px; padding: 8px 11px; font-size: 12.5px; font-weight: 600;
+  line-height: 1.35; box-shadow: 0 8px 22px rgba(0,0,0,.26); border: 1px solid var(--line);
+  transform: translate(-50%, -100%); will-change: left, top;
+}
+#npc-caption {
+  position: absolute; left: 50%; bottom: 162px; transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 2px; width: min(560px, calc(100vw - 32px));
+  background: rgba(19, 37, 42, 0.94); color: #fff; border: 1px solid rgba(255,255,255,.16);
+  border-radius: 14px; padding: 10px 14px; z-index: 14; pointer-events: none;
+  box-shadow: 0 10px 28px rgba(0,0,0,.3);
+}
+#npc-caption strong { color: #ffd166; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+#npc-caption span { font-size: 14px; line-height: 1.4; }
+body.mobile #npc-caption { bottom: 232px; font-size: 13px; }
+body.mobile #npc-caption span { font-size: 13.5px; }
+
+#dept-panel {
+  position: fixed; top: max(68px, calc(env(safe-area-inset-top) + 56px)); right: 16px; z-index: 16;
+  width: min(280px, calc(100vw - 24px)); max-height: min(66vh, 520px); overflow-y: auto;
+  background: rgba(255,255,255,.97); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: var(--shadow); padding: 12px;
+}
+.dept-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.dept-panel-head strong { font-size: 14px; }
+#dept-close { appearance: none; border: 0; background: #eef5f4; color: var(--ink); width: 28px; height: 28px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+.dept-panel-hint { margin: 0 0 8px; font-size: 11px; color: var(--muted); }
+#dept-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dept-item {
+  width: 100%; display: flex; align-items: center; gap: 9px; appearance: none; border: 1px solid var(--line);
+  background: #f7fbfa; color: var(--ink); font: inherit; font-size: 13px; font-weight: 650;
+  padding: 9px 10px; border-radius: 10px; cursor: pointer; text-align: left;
+}
+.dept-item:hover { background: #eaf4f2; }
+.dept-item.is-target { background: #0f766e; color: #fff; border-color: transparent; }
+.dept-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+
 /* ---------- Mobile controls ---------- */
-#mobile-ui { display: none; position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+#mobile-ui { display: none; position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+body.mobile #dept-panel { right: 10px; top: max(62px, calc(env(safe-area-inset-top) + 52px)); }
+body.mobile #top-actions { gap: 5px; }
+body.mobile #top-actions .hud-btn { padding: 8px 9px; font-size: 11.5px; }
+body.mobile #nav-hud { top: auto; bottom: 190px; max-width: calc(100vw - 20px); }
+body.mobile #npc-bubble { max-width: 58vw; font-size: 12px; }
 body.mobile #mobile-ui { display: block; }
 body.mobile #desktop-hint { display: none; }
 body.mobile #prompt { bottom: 148px; font-size: 13px; }

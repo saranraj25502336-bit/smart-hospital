@@ -18,6 +18,7 @@ python-dotenv==1.0.1
 flask-limiter==3.9.2
 bcrypt==4.3.0
 redis==5.0.1
+tzdata==2025.2
 
 # Smart check-in / QR
 qrcode[pil]==8.2
