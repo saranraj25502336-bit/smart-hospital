@@ -3,6 +3,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+// Resolves once the locally bundled meshopt decoder (WASM) is compiled and ready.
+// GLTFLoader.setMeshoptDecoder() is an *instance* method, so each loader created
+// below must be configured before loading compressed files.
+const meshoptReady = MeshoptDecoder.ready.then(() => MeshoptDecoder);
+
+export { meshoptReady };
 
 const DOOR_RE = /^([A-Z]+)_Room_Door_(Leaf|VisionFrame|VisionGlass|KickPlate|Lever_.*)$/;
 const ENTRANCE_RE = /^PUB_Door_Entrance_Leaf_(L|R)$/;
@@ -53,6 +61,7 @@ export class Environment {
 
   load(url, data, onProgress) {
     const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
     return new Promise((resolve, reject) => {
       loader.load(url, (gltf) => {
         try {

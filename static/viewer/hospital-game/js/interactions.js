@@ -89,7 +89,16 @@ export class InteractionSystem {
     }
     this.audio.chime();
     if (it.type === 'reception') {
-      if (this.npcs) this.npcs.triggerReceptionWave();
+      if (this.npcs && this.npcs.triggerReceptionWave) {
+        this.npcs.triggerReceptionWave();
+      } else if (this.npcs && this.npcs.npcs) {
+        // Enhanced NPC system - trigger wave on receptionists
+        for (const npc of this.npcs.npcs) {
+          if (npc.role === 'receptionist') {
+            npc.react('greet');
+          }
+        }
+      }
     }
     this.ui.showInfo({
       title: it.name,

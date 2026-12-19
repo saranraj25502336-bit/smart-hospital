@@ -81,6 +81,7 @@ def _map_is_not_rate_limited():
     path = request.path
     return (path == '/map' or path.startswith('/api/map')
             or path == '/simulation' or path.startswith('/api/simulation')
+            or path == '/hospital' or path.startswith('/static/')
             or path == '/healthz')
 
 if not Config.DEBUG:
@@ -1729,18 +1730,12 @@ def find_patient_scan():
 
 @app.route('/healthz')
 def healthz():
-    """Health check endpoint for load balancers / orchestration."""
-    try:
-        from database import Database
-        db = Database()
-        row = db.fetch_one('SELECT 1 AS ok')
-        db.close()
-        if not row or row.get('ok') != 1:
-            raise RuntimeError('database health check failed')
-        return jsonify({'status': 'healthy', 'database': 'connected'}), 200
-    except Exception as e:
-        logger.error('Health check failed: %s', e)
-        return jsonify({'status': 'unhealthy', 'error': str(e)}), 503
+    """Fast liveness check for Render.
+
+    Do not touch the database here: Render polls this endpoint constantly, and
+    a slow or sleeping database used to turn healthy deploys into 503/502s.
+    """
+    return jsonify({'status': 'ok'}), 200
 
 
 # ============================================================================

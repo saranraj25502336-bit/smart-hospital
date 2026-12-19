@@ -1,11 +1,11 @@
 // MediCare AI - Third-person hospital exploration game bootstrap.
 import * as THREE from 'three';
-import { Environment } from './environment.js';
+import { Environment, meshoptReady } from './environment.js';
 import { createHuman } from './character.js';
 import { Player } from './player.js';
 import { ThirdPersonCamera, CAMERA_MODES } from './camera.js';
 import { InteractionSystem } from './interactions.js';
-import { NPCSystem } from './npcs.js';
+import { EnhancedNPCSystem } from './npcs-enhanced.js';
 import { AmbientAudio } from './audio.js';
 import { InputController } from './input.js';
 
@@ -105,6 +105,7 @@ let data = null;
 let player = null;
 let tpc = null;
 let npcs = null;
+let enhancedNpcs = null;
 let interactions = null;
 let audio = null;
 let input = null;
@@ -289,7 +290,7 @@ function simulate(dt, overrideMove) {
   if (!env || !player || !tpc) return;
   if (state.infoOpen) {
     env.update(dt, player.pos);
-    npcs.update(dt, player.pos);
+    if (enhancedNpcs) enhancedNpcs.update(dt, player.pos);
     tpc.update(dt, player.pos, env.getBoxes());
     return;
   }
@@ -298,11 +299,12 @@ function simulate(dt, overrideMove) {
   if (!overrideMove) move.jump = jump;
   if (jump && player.grounded) audio.jump();
   const boxes = env.getBoxes();
-  const stepped = player.update(dt, move, tpc.yaw, boxes, npcs.getCircles());
+  const npcCircles = enhancedNpcs ? enhancedNpcs.getCircles() : [];
+  const stepped = player.update(dt, move, tpc.yaw, boxes, npcCircles);
   if (stepped) audio.footstep(player.sprinting);
   env.update(dt, player.pos);
   tpc.update(dt, player.pos, env.getBoxes());
-  npcs.update(dt, player.pos);
+  if (enhancedNpcs) enhancedNpcs.update(dt, player.pos);
   interactions.update(dt, player.pos, tpc);
   if (!overrideMove && input.consumePress('interact')) {
     interactions.interact(player.pos);
@@ -354,7 +356,7 @@ function frame() {
       tpc.pitch = 0.22;
       env.update(dt, player.pos);
       tpc.update(dt, player.pos, env.getBoxes(), true);
-      npcs.update(dt, player.pos);
+      if (enhancedNpcs) enhancedNpcs.update(dt, player.pos);
     }
     renderer.render(scene, camera);
     drawCalls = renderer.info.render.calls;
@@ -414,15 +416,15 @@ window.__game = {
       environment: env ? env.stats : null,
       drawCalls, renderedTriangles: renderedTris,
       fps: Math.round(fpsSmooth),
-      npcs: npcs ? npcs.list.length : 0,
-      pathIssues: npcs ? npcs.pathIssues : [],
+      npcs: enhancedNpcs ? enhancedNpcs.npcs.length : 0,
+      pathIssues: [],
       doorsOpen: env ? env.doors.filter((d) => d.open).length : 0,
       collisionBoxes: env ? env.boxes.length : 0,
       cameraCollided: tpc ? tpc.collided : false,
       frames: frameCount,
     };
   },
-  get npcs() { return npcs ? npcs.getState() : []; },
+  get npcs() { return enhancedNpcs ? enhancedNpcs.getState() : []; },
   get doors() { return env ? env.doors.map((d) => ({ code: d.code, open: d.open, progress: +d.progress.toFixed(2), angle: +d.angle.toFixed(3) })) : []; },
   start: startGame,
   pause: openPause,
@@ -448,6 +450,10 @@ window.__game = {
     // One simulation step using the live keyboard/mobile input state.
     simulate(dt || 1 / 60);
   },
+  // Enhanced NPC controls
+  triggerNPCReaction(npcId, type) { if (enhancedNpcs) enhancedNpcs.triggerReaction(npcId, type); },
+  getNearestNPC(position, maxDist) { return enhancedNpcs ? enhancedNpcs.getNearestNPC(position, maxDist) : null; },
+  getNPCsInRadius(position, radius) { return enhancedNpcs ? enhancedNpcs.getNPCsInRadius(position, radius) : []; },
   input: null,
   player: null,
   camera: null,
@@ -469,6 +475,10 @@ async function boot() {
     data = await resp.json();
     window.__game.data = data;
 
+    // Wait for meshopt decoder to be ready before loading compressed GLB files
+    loadingText.textContent = 'Initializing meshopt decoder…';
+    await meshoptReady;
+    
     scene.environment = buildEnvironment();
     env = new Environment(scene, renderer);
     window.__game.env = env;
@@ -492,16 +502,21 @@ async function boot() {
     audio = new AmbientAudio();
     window.__game.audio = audio;
 
-    npcs = new NPCSystem(scene, env, data);
-    window.__game.npcsSystem = npcs;
+    enhancedNpcs = new EnhancedNPCSystem(scene, env, data);
+    window.__game.npcsSystem = enhancedNpcs;
+    loadingText.textContent = 'Loading character models…';
+    console.log('Main: Starting EnhancedNPCSystem initialization...');
+    await enhancedNpcs.initialize();
+    console.log('Main: EnhancedNPCSystem initialized successfully');
 
     const ui = {
       setPrompt,
       toast,
       showInfo,
     };
-    interactions = new InteractionSystem(scene, data, env, ui, audio, tpc, npcs);
+    interactions = new InteractionSystem(scene, data, env, ui, audio, tpc, enhancedNpcs);
     window.__game.interactions = interactions;
+    window.__game.npcsSystem = enhancedNpcs;
 
     // UI wiring
     $('btn-enter').addEventListener('click', startGame);

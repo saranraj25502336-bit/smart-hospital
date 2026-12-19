@@ -11,9 +11,10 @@ services:
     branch: main
     buildCommand: pip install --upgrade pip && pip install -r requirements.txt
     # Render gives $PORT. One worker keeps memory low on the free plan.
-    # 4 threads handle concurrent requests; 120s timeout lets the Hugging Face
-    # Space wake up without Gunicorn killing the worker (502).
-    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile -
+    # 8 threads serve static models/pages concurrently without queueing;
+    # 120s timeout lets the Hugging Face Space wake up without Gunicorn
+    # killing the worker (502).
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 120 --access-logfile -
     healthCheckPath: /healthz
     autoDeploy: true
     envVars:
@@ -40,7 +41,7 @@ services:
         value: medicare_ai
       # One connection per Gunicorn thread; fewer causes pool exhaustion 502s.
       - key: DB_POOL_SIZE
-        value: "4"
+        value: "8"
       # Admin page login (plain values, compared as-is by app.py).
       - key: ADMIN_USERNAME
         sync: false
