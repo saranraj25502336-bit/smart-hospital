@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Environment, meshoptReady } from './environment.js?v=5';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
-import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=5';
+import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=7';
 import { InteractionSystem } from './interactions.js?v=7';
 import { EnhancedNPCSystem } from './npcs-enhanced.js?v=9';
 import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=6';
@@ -693,7 +693,7 @@ function startGame() {
   // First show the whole hospital from above. The Walk View button (or O / T)
   // switches to walking on foot. Add ?walk=1 to skip the overview.
   if (params.get('walk') === '1') input.requestPointer();
-  else enterOverview('top');
+  else enterOverview('cinematic');
 }
 
 function openPause() {
