@@ -363,9 +363,32 @@ export class Environment {
         d.group.rotation.y = d.angle;
       }
     }
-    // automatic sliding entrance doors
+    // Room doors open automatically when the cinematic camera approaches a
+    // department, then swing shut again once the camera has moved on.
+    const cine = this.cinematicFocus;
+    for (const d of this.doors) {
+      const near = cine && Math.abs(cine.x - d.x) < 2.6 && Math.abs(cine.z - d.z) < 3.4;
+      if (near) {
+        d.cineHold = 0.9;
+        if (!d.open) {
+          this.toggleDoor(d);
+          d.cineOpened = true;
+        }
+      } else if (d.cineHold > 0) {
+        d.cineHold -= dt;
+        if (d.cineHold <= 0 && d.open && d.cineOpened) {
+          if (this.closeDoor(d, playerPos)) d.cineOpened = false;
+          else d.cineHold = 0.35; // never shut a door on the player
+        }
+      } else if (!d.open) {
+        d.cineOpened = false;
+      }
+    }
+    // automatic sliding entrance doors (also open for the cinematic camera)
     const dist = Math.hypot(playerPos.x, playerPos.z - 20.9);
-    const wantOpen = dist < 4.4;
+    const focus = this.entranceFocus;
+    const focusDist = focus ? Math.hypot(focus.x, focus.z - 20.9) : Infinity;
+    const wantOpen = dist < 4.4 || focusDist < 4.4;
     for (const leaf of this.entranceLeaves) {
       leaf.progress = leaf.progress === undefined ? 0 : leaf.progress;
       const target = wantOpen ? 1 : 0;
