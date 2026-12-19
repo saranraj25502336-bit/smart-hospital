@@ -15,7 +15,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const CHARACTER_ROOT = '/static/models/characters/';
-const CHARACTER_VERSION = '4';
+const CHARACTER_VERSION = '5';
 
 // Resolves once the locally bundled meshopt decoder (WASM) is compiled and ready.
 // All character GLBs require EXT_meshopt_compression; the CharacterLoader attaches

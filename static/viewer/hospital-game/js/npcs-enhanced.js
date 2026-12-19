@@ -3,9 +3,9 @@
 // role-based animations, and GLB character integration.
 
 import * as THREE from 'three';
-import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=4';
-import { damp, dampAngle } from './collision.js?v=4';
-import { createHuman } from './character.js?v=4';
+import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=5';
+import { damp, dampAngle } from './collision.js?v=5';
+import { createHuman } from './character.js?v=5';
 
 // ============================================================================
 // BEHAVIOR TREES & STATE MACHINES
@@ -298,6 +298,36 @@ class NavGraph {
 
   _findSeats() {
     const seats = [];
+    const pushSeat = (x, z, yaw, seatTop = 0.53, label = 'seat') => {
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      // Place the character slightly forward of the seat centre so the back
+      // rests against (not inside) the backrest, feet towards the front edge.
+      const sx = x + fx * 0.08;
+      const sz = z + fz * 0.08;
+      const approach = this.findNearestNode(x + fx * 0.95, z + fz * 0.95);
+      if (!approach) return;
+      seats.push({
+        x: sx, z: sz, yaw,
+        seatY: seatTop,
+        label,
+        area: this._getAreaType(x, z),
+        approach: { x: approach.x, z: approach.z },
+        taken: null,
+      });
+    };
+
+    // Preferred: bench metadata extracted from the real hospital meshes.
+    for (const b of this.env.benches || []) {
+      const perpX = b.alongX ? 1 : 0;
+      const perpZ = b.alongX ? 0 : 1;
+      const offsets = b.length > 1.15 ? [-b.length * 0.225, b.length * 0.225] : [0];
+      for (const off of offsets) {
+        pushSeat(b.x + perpX * off, b.z + perpZ * off, b.yaw, b.seatTop, b.name);
+      }
+    }
+    if (seats.length) return seats;
+
+    // Fallback for older environments: derive from the public bench proxies.
     for (const box of this.env.boxes || []) {
       if (box.type !== 'furniture' || !/^PUB_Bench_(Lobby|Corridor|Imaging)/i.test(box.name || '')) continue;
       const cx = (box.minX + box.maxX) / 2;
@@ -305,22 +335,9 @@ class NavGraph {
       const alongX = (box.maxX - box.minX) >= (box.maxZ - box.minZ);
       const half = (alongX ? (box.maxX - box.minX) : (box.maxZ - box.minZ)) / 2;
       const offsets = half > 0.9 ? [-half * 0.45, half * 0.45] : [0];
-      // Lobby benches face the reception (-Z); corridor / imaging benches back
-      // onto the department wall and face the corridor (+Z).
-      const yaw = /Lobby/i.test(box.name) ? Math.PI : 0;
+      const yaw = 0; // all public benches back onto the -Z side, facing +Z
       for (const off of offsets) {
-        const x = alongX ? cx + off : cx;
-        const z = alongX ? cz : cz + off;
-        const sx = x + Math.sin(yaw) * 0.08;
-        const sz = z + Math.cos(yaw) * 0.08;
-        const approach = this.findNearestNode(x + Math.sin(yaw) * 0.9, z + Math.cos(yaw) * 0.9);
-        if (!approach) continue;
-        seats.push({
-          x: sx, z: sz, yaw,
-          area: this._getAreaType(x, z),
-          approach: { x: approach.x, z: approach.z },
-          taken: null,
-        });
+        pushSeat(alongX ? cx + off : cx, alongX ? cz : cz + off, yaw, 0.53, box.name);
       }
     }
     return seats;
