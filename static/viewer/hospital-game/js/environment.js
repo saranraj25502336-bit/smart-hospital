@@ -228,14 +228,33 @@ export class Environment {
     addWall(-1.25, 1.25, 20.85, 21.05, 'outer_entrance');
 
     // --- build room doors ------------------------------------------------
-    const doorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
+    const doorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.14, envMapIntensity: 1.05 });
     doorMat.name = 'door_leaf_vertexcolor';
+    const frameAlumMat = new THREE.MeshStandardMaterial({ color: 0xb7c4c2, roughness: 0.28, metalness: 0.72, envMapIntensity: 1.2 });
+    const thresholdMat = new THREE.MeshStandardMaterial({ color: 0x8d9b99, roughness: 0.32, metalness: 0.65 });
+    const frameGroup = new THREE.Group();
+    frameGroup.name = 'DOOR_FRAMES_GROUP';
+    const jambGeo = new THREE.BoxGeometry(0.11, 2.26, 0.26);
+    const lintelGeo = new THREE.BoxGeometry(1.62, 0.12, 0.28);
+    const threshGeo = new THREE.BoxGeometry(1.44, 0.018, 0.26);
     const allDoorCodes = new Set([...Object.keys(doorParts), ...depts.map((d) => d.code)]);
     for (const code of allDoorCodes) {
       const d = deptByCode[code];
       if (!d) continue;
       const zDoor = d.doorZ;
       const hingeX = d.cx - 0.67;
+
+      // Brushed-aluminum doorway casing + stainless threshold (non-colliding, lightweight)
+      const jL = new THREE.Mesh(jambGeo, frameAlumMat);
+      jL.position.set(d.cx - 0.73, 1.13, zDoor);
+      const jR = new THREE.Mesh(jambGeo, frameAlumMat);
+      jR.position.set(d.cx + 0.73, 1.13, zDoor);
+      const lintel = new THREE.Mesh(lintelGeo, frameAlumMat);
+      lintel.position.set(d.cx, 2.28, zDoor);
+      const thresh = new THREE.Mesh(threshGeo, thresholdMat);
+      thresh.position.set(d.cx, 0.009, zDoor);
+      frameGroup.add(jL, jR, lintel, thresh);
+
       const group = new THREE.Group();
       group.name = 'DOOR_' + code;
       group.position.set(hingeX, 0, zDoor);
@@ -243,7 +262,7 @@ export class Environment {
       if (parts.length) {
         const geos = [];
         for (const p of parts) {
-          const col = p.mat && p.mat.color ? p.mat.color.clone() : new THREE.Color(0xb88a5a);
+          const col = p.mat && p.mat.color ? p.mat.color.clone() : new THREE.Color(0x9a7550);
           const g = coloredGeo(p.geo, col, p.matrix);
           g.deleteAttribute('color');
           // re-add color as linear values from the material colour
@@ -258,7 +277,8 @@ export class Environment {
           merged.translate(-hingeX, 0, -zDoor);
           const mesh = new THREE.Mesh(merged, doorMat);
           mesh.name = 'DOOR_' + code + '_leaf';
-          mesh.castShadow = true;
+          mesh.castShadow = false;
+          mesh.receiveShadow = true;
           group.add(mesh);
         }
       }
@@ -266,13 +286,13 @@ export class Environment {
       const maxAngle = d.door === 'south' ? 1.42 : -1.42;
       const door = {
         code, name: d.name, x: d.cx, z: zDoor, group,
-        side: d.door === 'south' ? -1 : 1,
         open: false, progress: 0, angle: 0, maxAngle,
         box: { minX: d.cx - 0.7, maxX: d.cx + 0.7, minZ: zDoor - 0.12, maxZ: zDoor + 0.12, minY: 0, maxY: 2.2, type: 'door', name: 'door_' + code }
       };
       this.doors.push(door);
       this.doorsByCode[code] = door;
     }
+    this.root.add(frameGroup);
 
     // --- entrance sliding glass leaves -----------------------------------
     for (const side of ['L', 'R']) {
@@ -304,6 +324,12 @@ export class Environment {
       this.staticMeshes.push(mesh);
     });
 
+    // --- colorful realistic wall signage ("WAY TO → Dept Name") ------------
+    this.buildWallSignage(depts);
+
+    // --- sleek ceiling LED linear light strips (open-top friendly) ---------
+    this.buildCeilingLighting();
+
     // hide the source model (geometries are now cloned/merged)
     model.visible = false;
 
@@ -324,33 +350,254 @@ export class Environment {
     if (!m) return;
     const n = (m.name || '').toLowerCase();
     if (n.includes('glass')) {
-      m.envMapIntensity = 1.1;
       m.transparent = true;
       if (n === 'architectural_glass') {
-        m.opacity = 0.3;
+        m.opacity = 0.26;
         m.depthWrite = false;
-        m.roughness = 0.06;
-        m.metalness = 0.0;
+        m.roughness = 0.04;
+        m.metalness = 0.08;
+        m.envMapIntensity = 1.85;
+      } else if (n === 'display_glass') {
+        m.transparent = false;
+        m.roughness = 0.08;
+        m.metalness = 0.1;
+        m.emissiveIntensity = Math.max(m.emissiveIntensity || 0.6, 1.05);
+        m.envMapIntensity = 1.4;
+      } else {
+        m.envMapIntensity = 1.25;
       }
-      if (n === 'display_glass') m.emissiveIntensity = Math.max(m.emissiveIntensity || 0.6, 0.8);
     } else if (n === 'light_panel') {
-      m.emissiveIntensity = 1.2;
-      m.envMapIntensity = 0.6;
+      m.emissiveIntensity = 1.38;
+      m.envMapIntensity = 0.5;
+      m.roughness = 0.35;
+    } else if (n === 'stainless_steel') {
+      m.metalness = 0.88;
+      m.roughness = 0.22;
+      m.envMapIntensity = 1.65;
+    } else if (n === 'brushed_aluminium') {
+      m.metalness = 0.78;
+      m.roughness = 0.32;
+      m.envMapIntensity = 1.4;
+    } else if (n === 'ceramic_tile') {
+      m.roughness = 0.16;
+      m.metalness = 0.04;
+      m.envMapIntensity = 1.25;
+    } else if (n === 'lobby_floor') {
+      m.roughness = 0.18;
+      m.metalness = 0.05;
+      m.envMapIntensity = 1.32;
+    } else if (n === 'polished_concrete') {
+      m.roughness = 0.32;
+      m.metalness = 0.06;
+      m.envMapIntensity = 1.0;
+    } else if (n === 'wood_laminate') {
+      m.roughness = 0.42;
+      m.metalness = 0.02;
+      m.envMapIntensity = 0.85;
+    } else if (n === 'medical_plastic') {
+      m.roughness = 0.34;
+      m.metalness = 0.02;
+      m.envMapIntensity = 0.95;
+    } else if (n === 'medical_upholstery') {
+      m.roughness = 0.52;
+      m.metalness = 0.0;
+      m.envMapIntensity = 0.7;
+    } else if (n === 'painted_plaster') {
+      // Balanced neutral off-white wall tone
+      m.color.offsetHSL(0.01, 0.02, 0.01);
+      m.roughness = 0.82;
+      m.metalness = 0.0;
+      m.envMapIntensity = 0.55;
+    } else if (n === 'wall_accent_public') {
+      m.color.set('#55ab9e');
+      m.roughness = 0.66;
+      m.metalness = 0.02;
+      m.envMapIntensity = 0.72;
+    } else if (n === 'accent_public') {
+      m.color.set('#1f857b');
+      m.roughness = 0.58;
+      m.metalness = 0.03;
+      m.envMapIntensity = 0.78;
+    } else if (n.startsWith('wall_accent_')) {
+      // Mid-level saturation for clean, natural department walls
+      m.color.offsetHSL(0, 0.06, 0.0);
+      m.roughness = 0.66;
+      m.metalness = 0.01;
+      m.envMapIntensity = 0.68;
+    } else if (n.startsWith('accent_')) {
+      m.color.offsetHSL(0, 0.06, 0.0);
+      m.roughness = 0.58;
+      m.metalness = 0.03;
+      m.envMapIntensity = 0.75;
+    } else if (n === 'navy_sign') {
+      m.roughness = 0.45;
+      m.metalness = 0.12;
+      m.envMapIntensity = 0.9;
+    } else if (n === 'fabric') {
+      m.roughness = 0.94;
+      m.metalness = 0.0;
+      m.envMapIntensity = 0.32;
+    } else if (n === 'rubber') {
+      m.roughness = 0.95;
+      m.metalness = 0.0;
+      m.envMapIntensity = 0.25;
     } else if ('envMapIntensity' in m) {
-      m.envMapIntensity = 0.8;
+      m.envMapIntensity = 0.82;
     }
     m.needsUpdate = true;
   }
 
-  getBoxes() {
-    // static boxes plus closed door panels
-    const boxes = this.boxes;
-    if (this._doorBoxes === undefined) this._doorBoxes = [];
-    this._doorBoxes.length = 0;
-    for (const d of this.doors) {
-      if (d.progress < 0.45) this._doorBoxes.push(d.box);
+  _makeSignTexture(title, subtitle, accentHex, opts = {}) {
+    const w = opts.width || 512;
+    const h = opts.height || 160;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    // Crisp architectural white plaque with deep teal frame
+    ctx.fillStyle = '#0f2f29';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = '#f8faf9';
+    ctx.fillRect(6, 6, w - 12, h - 12);
+
+    // Vibrant department color bar on the left
+    const barW = 24;
+    ctx.fillStyle = accentHex || '#0f766e';
+    ctx.fillRect(6, 6, barW, h - 12);
+
+    // Subtle top accent stripe
+    ctx.fillStyle = accentHex || '#0f766e';
+    ctx.globalAlpha = 0.16;
+    ctx.fillRect(6 + barW, 6, w - 12 - barW, 42);
+    ctx.globalAlpha = 1.0;
+
+    // Subtitle / "WAY TO →"
+    ctx.fillStyle = '#0f766e';
+    ctx.font = 'bold ' + (opts.subSize || 24) + 'px "Segoe UI", Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText(subtitle || 'WAY TO', 44, 30);
+
+    // Main department name
+    ctx.fillStyle = '#0c231f';
+    let titleSize = opts.titleSize || 44;
+    ctx.font = 'bold ' + titleSize + 'px "Segoe UI", Arial, sans-serif';
+    const maxTextW = w - 66 - (opts.arrow ? 62 : 0);
+    while (ctx.measureText(title).width > maxTextW && titleSize > 22) {
+      titleSize -= 2;
+      ctx.font = 'bold ' + titleSize + 'px "Segoe UI", Arial, sans-serif';
     }
-    return boxes.concat(this._doorBoxes);
+    ctx.fillText(title, 44, h * 0.62);
+
+    // Optional directional arrow badge on the right
+    if (opts.arrow) {
+      const cx = w - 44;
+      const cy = h * 0.56;
+      ctx.fillStyle = accentHex || '#0f766e';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 30px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(opts.arrow, cx, cy + 2);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  buildWallSignage(depts) {
+    if (!depts || !depts.length) return;
+    const group = new THREE.Group();
+    group.name = 'WALL_SIGNAGE_GROUP';
+
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: 0x163832,
+      roughness: 0.38,
+      metalness: 0.45,
+    });
+    const addSign = (x, y, z, rotY, width, height, title, subtitle, accent, arrow) => {
+      const tex = this._makeSignTexture(title, subtitle, accent, { arrow });
+      // MeshBasicMaterial is unlit: crisp readability in corridors and zero PBR shader cost on integrated GPUs.
+      const mat = new THREE.MeshBasicMaterial({ map: tex });
+      const sign = new THREE.Group();
+      sign.position.set(x, y, z);
+      sign.rotation.y = rotY;
+      const backing = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, height + 0.08, 0.035), frameMat);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+      face.position.z = 0.022;
+      sign.add(backing, face);
+      group.add(sign);
+    };
+
+    for (const d of depts) {
+      const doorOnSouth = d.door === 'south';
+      const side = doorOnSouth ? 1 : -1;
+      const zWall = d.doorZ + side * 0.14;
+      const rotY = doorOnSouth ? 0 : Math.PI;
+      const accent = d.accent || '#0f766e';
+
+      // 1. Entrance header plaque above the department door
+      addSign(d.cx, 2.74, zWall, rotY, 2.05, 0.62, d.name, d.code + ' · SM SMART HOSPITAL', accent, '↓');
+
+      // 2. Flanking corridor "WAY TO →" wall signs on both sides of the door
+      const offX = 3.1;
+      const leftArrow = doorOnSouth ? '→' : '←';
+      const rightArrow = doorOnSouth ? '←' : '→';
+      addSign(d.cx - offX, 1.88, zWall, rotY, 1.75, 0.54, d.name, 'WAY TO', accent, leftArrow);
+      addSign(d.cx + offX, 1.88, zWall, rotY, 1.75, 0.54, d.name, 'WAY TO', accent, rightArrow);
+    }
+
+    // 3. Corridor junction directional boards (West & East wings) facing the main lobby approach
+    addSign(-5.6, 2.25, -1.14, Math.PI, 2.35, 0.72, 'Pharmacy & Lab', 'WAY TO · WEST WING', '#258419', '→');
+    addSign(5.6, 2.25, -1.14, Math.PI, 2.35, 0.72, 'Billing & Imaging', 'WAY TO · EAST WING', '#5335ba', '←');
+
+    // Also on the lobby-facing south side of Row 3 so visitors walking up from entrance see them immediately
+    addSign(-10.75, 2.22, 9.16, 0, 2.45, 0.74, 'West Wing Depts', 'WAY TO · GM / CARD / ORTH', '#2A9D8F', '↑');
+    addSign(10.75, 2.22, 9.16, 0, 2.45, 0.74, 'East Wing Depts', 'WAY TO · DERM / OPHT / ENT', '#5DA9E9', '↑');
+
+    this.root.add(group);
+  }
+
+  buildCeilingLighting() {
+    const group = new THREE.Group();
+    group.name = 'CEILING_LED_STRIPS';
+    const stripMat = new THREE.MeshBasicMaterial({ color: 0xfff8ea });
+    const housingMat = new THREE.MeshStandardMaterial({ color: 0xdbe6e3, roughness: 0.45, metalness: 0.3 });
+    const addStrip = (x, z, w, d) => {
+      const hMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), housingMat);
+      hMesh.position.set(x, 3.68, z);
+      const lMesh = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.025, d - 0.08), stripMat);
+      lMesh.position.set(x, 3.65, z);
+      group.add(hMesh, lMesh);
+    };
+    // Warm recessed LED linear bars along Corridor A, Corridor B & central spine
+    for (const z of [-15.5, -2.5]) {
+      for (const x of [-26, -15, 0, 15, 26]) addStrip(x, z, 4.2, 0.24);
+    }
+    // Reception & main lobby accent light bars
+    for (const x of [-12, 0, 12]) addStrip(x, 12.2, 4.6, 0.26);
+    for (const x of [-10, 10]) addStrip(x, 16.8, 3.8, 0.24);
+    this.root.add(group);
+  }
+
+  getBoxes() {
+    // Reuse a single pre-allocated array to avoid per-frame GC spikes.
+    if (this._allBoxes === undefined) this._allBoxes = [];
+    const out = this._allBoxes;
+    out.length = 0;
+    const boxes = this.boxes;
+    for (let i = 0; i < boxes.length; i++) out.push(boxes[i]);
+    const doors = this.doors;
+    for (let i = 0; i < doors.length; i++) {
+      if (doors[i].progress < 0.45) out.push(doors[i].box);
+    }
+    return out;
   }
 
   update(dt, playerPos) {
@@ -364,38 +611,9 @@ export class Environment {
         d.group.rotation.y = d.angle;
       }
     }
-    // Room doors open automatically when the cinematic camera approaches a
-    // department, stay open while the camera sweeps around the room, then
-    // swing shut again once the camera has moved on.
-    const cine = this.cinematicFocus;
-    for (const d of this.doors) {
-      const side = d.side || 1;
-      const dz = ((cine ? cine.z : 0) - d.z) * side;
-      const near = !!(cine
-        && Math.abs(cine.x - d.x) < 2.9
-        && dz > -1.25
-        && dz < 4.9);
-      if (near) {
-        d.cineHold = 0.9;
-        if (!d.open) {
-          this.toggleDoor(d);
-          d.cineOpened = true;
-        }
-      } else if (d.cineHold > 0) {
-        d.cineHold -= dt;
-        if (d.cineHold <= 0 && d.open && d.cineOpened) {
-          if (this.closeDoor(d, playerPos)) d.cineOpened = false;
-          else d.cineHold = 0.35; // never shut a door on the player
-        }
-      } else if (!d.open) {
-        d.cineOpened = false;
-      }
-    }
-    // automatic sliding entrance doors (also open for the cinematic camera)
+    // automatic sliding entrance doors
     const dist = Math.hypot(playerPos.x, playerPos.z - 20.9);
-    const focus = this.entranceFocus;
-    const focusDist = focus ? Math.hypot(focus.x, focus.z - 20.9) : Infinity;
-    const wantOpen = dist < 4.4 || focusDist < 4.4;
+    const wantOpen = dist < 4.4;
     for (const leaf of this.entranceLeaves) {
       leaf.progress = leaf.progress === undefined ? 0 : leaf.progress;
       const target = wantOpen ? 1 : 0;
