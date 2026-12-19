@@ -1,7 +1,7 @@
 // Animated hospital NPCs: receptionists and walking staff/visitors on clear paths.
 import * as THREE from 'three';
-import { createHuman } from './character.js';
-import { damp, dampAngle, circleHitsBoxes } from './collision.js';
+import { createHuman } from './character.js?v=2';
+import { damp, dampAngle, circleHitsBoxes } from './collision.js?v=2';
 
 export class NPCSystem {
   constructor(scene, env, data) {

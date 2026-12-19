@@ -3,7 +3,7 @@
 from functools import wraps
 from flask import (
     Blueprint, current_app, render_template, request, jsonify,
-    session, redirect, url_for
+    session, redirect, url_for, send_from_directory
 )
 
 from database import (
@@ -624,6 +624,23 @@ def hospital_map_page():
 def hospital_3d_page():
     """Third-person hospital exploration game (12 departments, corridors and lobby)."""
     return current_app.send_static_file('viewer/hospital-game/index.html')
+
+
+@smart_bp.route('/hospital-model')
+def hospital_3d_model():
+    """Serve the pre-compressed hospital GLB (8.2 MB -> 1.6 MB on the wire)."""
+    response = send_from_directory(
+        current_app.static_folder,
+        'models/sculta/hospital/hospital.glb.gz',
+        mimetype='model/gltf-binary',
+        download_name='hospital.glb',
+        conditional=True,
+        max_age=604800,
+    )
+    response.headers['Content-Encoding'] = 'gzip'
+    response.headers['Vary'] = 'Accept-Encoding'
+    response.headers['Cache-Control'] = 'public, max-age=604800'
+    return response
 
 
 @smart_bp.route('/simulation')

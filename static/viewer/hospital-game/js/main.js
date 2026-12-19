@@ -1,15 +1,16 @@
 // MediCare AI - Third-person hospital exploration game bootstrap.
 import * as THREE from 'three';
-import { Environment, meshoptReady } from './environment.js';
-import { createHuman } from './character.js';
-import { Player } from './player.js';
-import { ThirdPersonCamera, CAMERA_MODES } from './camera.js';
-import { InteractionSystem } from './interactions.js';
-import { EnhancedNPCSystem } from './npcs-enhanced.js';
-import { AmbientAudio } from './audio.js';
-import { InputController } from './input.js';
+import { Environment, meshoptReady } from './environment.js?v=2';
+import { createHuman } from './character.js?v=2';
+import { Player } from './player.js?v=2';
+import { ThirdPersonCamera, CAMERA_MODES } from './camera.js?v=2';
+import { InteractionSystem } from './interactions.js?v=2';
+import { EnhancedNPCSystem } from './npcs-enhanced.js?v=2';
+import { characterLoader } from './gltf-characters.js?v=2';
+import { AmbientAudio } from './audio.js?v=2';
+import { InputController } from './input.js?v=2';
 
-const MODEL_URL = '/static/models/sculta/hospital/hospital.glb';
+const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
 
 const params = new URLSearchParams(window.location.search);
@@ -483,6 +484,8 @@ async function boot() {
     env = new Environment(scene, renderer);
     window.__game.env = env;
     loadingText.textContent = 'Loading hospital model…';
+    // Warm the character cache in parallel with the hospital shell download.
+    characterLoader.preloadAll().catch(() => {});
     await env.load(MODEL_URL, data, (p) => {
       loadingText.textContent = 'Loading hospital model… ' + Math.round(p * 100) + '%';
     });

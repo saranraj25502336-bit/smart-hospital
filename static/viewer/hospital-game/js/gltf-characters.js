@@ -15,6 +15,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const CHARACTER_ROOT = '/static/models/characters/';
+const CHARACTER_VERSION = '2';
 
 // Resolves once the locally bundled meshopt decoder (WASM) is compiled and ready.
 // All character GLBs require EXT_meshopt_compression; the CharacterLoader attaches
@@ -895,7 +896,7 @@ class CharacterLoader {
     const cached = this.gltfCache.get(modelName);
     if (cached) return cached;
     if (this.loadingPromises.has(modelName)) return this.loadingPromises.get(modelName);
-    const promise = this._loadGLTF(CHARACTER_ROOT + encodeURIComponent(modelName));
+    const promise = this._loadGLTF(CHARACTER_ROOT + encodeURIComponent(modelName) + '?v=' + CHARACTER_VERSION);
     this.loadingPromises.set(modelName, promise);
     try {
       const gltf = await promise;
@@ -960,6 +961,21 @@ class CharacterLoader {
     // Create a pseudo-gltf object with the processed scene
     const processedGltf = { scene: root, animations };
     return new GLTFCharacter(processedGltf, { scale: 1, ...options });
+  }
+
+  preloadAll() {
+    // Kick off every distinct character model at once (used while the
+    // hospital shell is still downloading) so their downloads overlap.
+    const names = new Set();
+    for (const role of Object.keys(CHARACTER_MANIFEST)) {
+      for (const modelName of CHARACTER_MANIFEST[role]) names.add(modelName);
+    }
+    return Promise.all([...names].map((modelName) =>
+      this._loadModel(modelName).catch(err => {
+        console.warn(`Failed to preload character model ${modelName}:`, err);
+        return null;
+      })
+    ));
   }
 
   preloadRole(role) {
