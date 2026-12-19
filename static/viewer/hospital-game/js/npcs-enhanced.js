@@ -3,9 +3,9 @@
 // role-based animations, and GLB character integration.
 
 import * as THREE from 'three';
-import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=2';
-import { damp, dampAngle } from './collision.js?v=2';
-import { createHuman } from './character.js?v=2';
+import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=4';
+import { damp, dampAngle } from './collision.js?v=4';
+import { createHuman } from './character.js?v=4';
 
 // ============================================================================
 // BEHAVIOR TREES & STATE MACHINES
@@ -315,7 +315,12 @@ class NavGraph {
         const sz = z + Math.cos(yaw) * 0.08;
         const approach = this.findNearestNode(x + Math.sin(yaw) * 0.9, z + Math.cos(yaw) * 0.9);
         if (!approach) continue;
-        seats.push({ x: sx, z: sz, yaw, approach: { x: approach.x, z: approach.z }, taken: null });
+        seats.push({
+          x: sx, z: sz, yaw,
+          area: this._getAreaType(x, z),
+          approach: { x: approach.x, z: approach.z },
+          taken: null,
+        });
       }
     }
     return seats;
@@ -350,12 +355,24 @@ class NavGraph {
   }
 
   _getAreaType(x, z) {
-    // Determine area type for role preferences (z bands of the hospital)
-    if (z > 14) return 'lobby';
-    if (z > 4) return 'waiting';
-    if (z > -8) return 'reception';
-    if (z > -18) return 'corridor';
-    return 'department';
+    // Department rooms take priority so every room has its own zone id
+    // ("dept_GM", "dept_CARD", ...) and can be populated independently.
+    if (this.data && this.data.departments) {
+      for (const d of this.data.departments) {
+        if (Math.abs(x - d.cx) <= 7.7 && Math.abs(z - d.cz) <= 4.9) {
+          return 'dept_' + d.code;
+        }
+      }
+    }
+    // Public zones: entrance, lobby benches, reception counters, central
+    // spine and the two cross corridors between department rows.
+    const onCentral = Math.abs(x) < 3.2;
+    if (z > -17.1 && z <= -13.9) return 'corridorA';
+    if (z > -4.1 && z <= -0.9) return 'corridorB';
+    if (z >= 19.0) return onCentral ? 'entrance' : 'lobby';
+    if (z >= 13.8) return onCentral ? 'spine' : 'lobby';
+    if (z >= 9.2) return onCentral ? 'spine' : 'reception';
+    return onCentral ? 'spine' : 'lobby';
   }
 
   findNearestNode(x, z, areaFilter = null) {
@@ -469,7 +486,8 @@ class NavGraph {
   }
 
   getRandomNodeInArea(area, component = -1) {
-    let areaNodes = this.nodes.filter(n => n.area === area);
+    const areas = Array.isArray(area) ? area : [area];
+    let areaNodes = this.nodes.filter(n => areas.includes(n.area));
     if (component >= 0 && this.components) {
       const inComp = areaNodes.filter(n => this.components[n.index] === component);
       if (inComp.length > 0) areaNodes = inComp;
@@ -477,6 +495,11 @@ class NavGraph {
     }
     if (areaNodes.length === 0) return null;
     return areaNodes[Math.floor(Math.random() * areaNodes.length)];
+  }
+
+  getNodesInArea(area) {
+    const areas = Array.isArray(area) ? area : [area];
+    return this.nodes.filter(n => areas.includes(n.area));
   }
 }
 
@@ -519,7 +542,21 @@ class EnhancedNPC {
     this.profile = BEHAVIOR_PROFILES[this.role] || BEHAVIOR_PROFILES[NPC_ROLES.VISITOR];
     this.isStationary = !!(this.profile.stationary || config.stationary);
     this.homeArea = config.area || 'lobby';
+    this.department = config.department || null;
+    this.workArea = config.workArea || (this.department ? 'dept_' + this.department : null);
     this.stationPosition = this.isStationary ? new THREE.Vector3(config.x || 0, 0, config.z || 0) : null;
+
+    // Per-NPC behaviour sequence: each member cycles through its own ordered
+    // pool so no two people repeat the same action at the same time.
+    this.behaviorPool = (Array.isArray(config.behaviors) && config.behaviors.length)
+      ? config.behaviors.slice()
+      : (this.profile.idleBehaviors || ['look_around']);
+    this.sitBehaviorPool = (Array.isArray(config.sitBehaviors) && config.sitBehaviors.length)
+      ? config.sitBehaviors.slice()
+      : ['sit_wait', 'sit_phone', 'sit_read'];
+    this.behaviorIndex = config.behaviorOffset || 0;
+    this.behaviorMin = config.behaviorMin || 3.8;
+    this.behaviorMax = config.behaviorMax || 6.8;
 
     // State
     this.state = NPC_STATES.IDLE;
@@ -527,7 +564,7 @@ class EnhancedNPC {
     this.stateTimer = 0;
     this.stateData = {};
     // Dwell timers: how long to stay idle before wandering off, how long to rest
-    this.wanderCooldown = 2 + Math.random() * 6;
+    this.wanderCooldown = config.initialDwell != null ? config.initialDwell : 2 + Math.random() * 6;
     this.lookChance = 0;
 
     // Position & Movement
@@ -567,16 +604,35 @@ class EnhancedNPC {
     this.perceptionRadius = 8;
     this.lastPlayerInteraction = 0;
 
+    // Initial seated state for NPCs that spawn on a bench
+    if (config.seat) {
+      this.targetSeat = config.seat;
+      this.sitting = true;
+      this.position.set(config.seat.x, 0, config.seat.z);
+      this.yaw = config.seat.yaw;
+      this.targetYaw = config.seat.yaw;
+      this.state = NPC_STATES.SITTING;
+      this.sitDuration = 25 + Math.random() * 30;
+      this.behaviorTimer = 0;
+      this.wanderCooldown = Infinity;
+    } else if (this.isStationary) {
+      // Stationary NPCs (receptionists, entrance guard)
+      this.state = NPC_STATES.WORKING;
+      this.wanderCooldown = Infinity;
+      this.behaviorTimer = 0;
+    }
+
     // Initialize character
     this.character.root.position.copy(this.position);
     this.character.root.rotation.y = this.yaw;
     this.characterRootOffset = 0.05;
+  }
 
-    // Stationary NPCs (receptionists, etc.)
-    if (this.isStationary) {
-      this.state = NPC_STATES.WORKING;
-      this.wanderCooldown = Infinity;
-    }
+  _nextBehavior(pool) {
+    if (!pool || !pool.length) return 'look_around';
+    const behavior = pool[this.behaviorIndex % pool.length];
+    this.behaviorIndex = (this.behaviorIndex + 1) % pool.length;
+    return behavior;
   }
 
   update(dt, playerPos, allNPCs) {
@@ -683,12 +739,12 @@ class EnhancedNPC {
 
     // Pick a new idle behaviour every few seconds (look around, check phone, ...)
     if (this.behaviorTimer <= 0) {
-      this.behaviorTimer = 2.5 + Math.random() * 5;
-      // Walking/standing NPCs use their generic idle behaviours; drop sit_* here
-      const all = this.profile.idleBehaviors || ['look_around'];
+      this.behaviorTimer = this.behaviorMin + Math.random() * (this.behaviorMax - this.behaviorMin);
+      // Walking/standing NPCs use their ordered idle pool; drop sit_* here
+      const all = (this.behaviorPool && this.behaviorPool.length) ? this.behaviorPool : (this.profile.idleBehaviors || ['look_around']);
       const standBehaviors = all.filter(b => !b.startsWith('sit_'));
       const behaviors = standBehaviors.length ? standBehaviors : all;
-      this.currentBehavior = behaviors[Math.floor(Math.random() * behaviors.length)];
+      this.currentBehavior = this._nextBehavior(behaviors);
       this._playBehaviorAnimation(this.currentBehavior);
     }
 
@@ -823,11 +879,17 @@ class EnhancedNPC {
 
   _updateSitting(dt) {
     this.desiredSpeed = 0;
+    // Seated people vary their activity: reading, phone, watching the room...
+    if (this.behaviorTimer <= 0) {
+      this.behaviorTimer = this.behaviorMin + 0.5 + Math.random() * (this.behaviorMax - this.behaviorMin);
+      const pool = (this.sitBehaviorPool && this.sitBehaviorPool.length) ? this.sitBehaviorPool : ['sit_wait', 'sit_phone', 'sit_read'];
+      this.currentBehavior = this._nextBehavior(pool);
+      this._playBehaviorAnimation(this.currentBehavior);
+    }
     // Seated people watch the room, glance at neighbours or look at the player
     if (this.distanceToPlayer < 5) {
       this.character.lookAt(this.playerPosRef, 0.4);
-    } else if (this.behaviorTimer <= 0) {
-      this.behaviorTimer = 4 + Math.random() * 6;
+    } else if (Math.random() < 0.008) {
       if (this.nearbyNPCs.length > 0 && Math.random() < 0.5) {
         this.character.lookAt(this.nearbyNPCs[0].npc.position, 2.5);
       }
@@ -840,15 +902,15 @@ class EnhancedNPC {
 
   _updateWorking(dt) {
     this.desiredSpeed = 0;
-    // Role-specific work behaviours
+    // Role-specific work behaviours, cycled in each member's own order
     if (this.behaviorTimer <= 0) {
-      const workBehaviors = this.profile.idleBehaviors || ['look_around'];
-      this.currentBehavior = workBehaviors[Math.floor(Math.random() * workBehaviors.length)];
-      this.behaviorTimer = 3.5 + Math.random() * 5;
+      const workBehaviors = (this.behaviorPool && this.behaviorPool.length) ? this.behaviorPool : (this.profile.idleBehaviors || ['look_around']);
+      this.currentBehavior = this._nextBehavior(workBehaviors);
+      this.behaviorTimer = this.behaviorMin + Math.random() * (this.behaviorMax - this.behaviorMin);
       this._playBehaviorAnimation(this.currentBehavior);
     }
 
-    // Receptionists acknowledge the player when they approach the desk
+    // Staff acknowledge the player when they approach the desk / post
     if (this.distanceToPlayer < 6) {
       this.character.lookAt(this.playerPosRef, 0.5);
     } else if (this.nearbyNPCs.length > 0 && Math.random() < 0.01) {
@@ -936,27 +998,47 @@ class EnhancedNPC {
 
   // Choose a plausible place to wander to based on role and current location
   _pickWanderDestination() {
-    const ROLE_AREAS = {
-      [NPC_ROLES.DOCTOR]: ['corridor', 'reception', 'department', 'waiting'],
-      [NPC_ROLES.NURSE]: ['corridor', 'reception', 'department', 'waiting'],
-      [NPC_ROLES.VISITOR]: ['lobby', 'waiting', 'reception'],
-      [NPC_ROLES.PATIENT]: ['waiting', 'lobby', 'corridor', 'reception'],
-      [NPC_ROLES.DELIVERY]: ['corridor', 'reception', 'lobby'],
-      [NPC_ROLES.CHEF]: ['corridor', 'lobby', 'reception'],
-      [NPC_ROLES.SECURITY]: ['lobby', 'reception', 'corridor'],
-      [NPC_ROLES.JANITOR]: ['corridor', 'lobby', 'waiting', 'reception'],
-    };
-    const areas = ROLE_AREAS[this.role] || [this.homeArea, 'lobby', 'corridor'];
     const here = this.navGraph.findNearestNode(this.position.x, this.position.z);
     const comp = here && this.navGraph.components ? this.navGraph.components[here.index] : -1;
+
+    // Department staff stay inside their own room, moving between the desk,
+    // beds, equipment and sinks instead of leaving the department empty.
+    if (this.workArea) {
+      for (let attempt = 0; attempt < 18; attempt++) {
+        const candidate = this.navGraph.getRandomNodeInArea(this.workArea, comp);
+        if (!candidate) continue;
+        const d = Math.hypot(candidate.x - this.position.x, candidate.z - this.position.z);
+        if (d > 1.6 && d < 11) {
+          this.targetPosition = new THREE.Vector3(candidate.x, 0, candidate.z);
+          this._requestPath();
+          return this.state === NPC_STATES.WALKING_TO_TARGET;
+        }
+      }
+      return false;
+    }
+
+    const ROLE_AREAS = {
+      [NPC_ROLES.DOCTOR]: ['corridorA', 'corridorB', 'spine', 'reception', 'lobby'],
+      [NPC_ROLES.NURSE]: ['corridorA', 'corridorB', 'spine', 'reception'],
+      [NPC_ROLES.VISITOR]: ['lobby', 'reception', 'spine', 'entrance'],
+      [NPC_ROLES.PATIENT]: ['lobby', 'reception', 'corridorA', 'corridorB', 'spine'],
+      [NPC_ROLES.DELIVERY]: ['entrance', 'corridorA', 'corridorB', 'spine', 'reception'],
+      [NPC_ROLES.CHEF]: ['lobby', 'spine', 'reception'],
+      [NPC_ROLES.SECURITY]: ['entrance', 'lobby', 'reception', 'spine', 'corridorA', 'corridorB'],
+      [NPC_ROLES.JANITOR]: ['corridorA', 'corridorB', 'lobby', 'spine', 'reception'],
+    };
+    const preferred = ROLE_AREAS[this.role] || ['lobby', 'spine'];
+    const areas = [this.homeArea, ...preferred.filter(a => a !== this.homeArea)];
     let node = null;
-    for (let attempt = 0; attempt < 16 && !node; attempt++) {
-      // Bias towards the role's favourite area first, occasionally roam further
-      const area = attempt < 10 || Math.random() < 0.7 ? areas[0] : areas[1 + Math.floor(Math.random() * (areas.length - 1))];
+    for (let attempt = 0; attempt < 18 && !node; attempt++) {
+      // Spend most of the time around the assigned home area, sometimes roam
+      const area = (Math.random() < 0.6 || areas.length === 1)
+        ? areas[0]
+        : areas[1 + Math.floor(Math.random() * (areas.length - 1))];
       const candidate = this.navGraph.getRandomNodeInArea(area, comp);
       if (!candidate) continue;
       const d = Math.hypot(candidate.x - this.position.x, candidate.z - this.position.z);
-      if (d > 2.5 && d < 28) node = candidate;
+      if (d > 2.2 && d < 26) node = candidate;
     }
     if (!node) return false;
 
@@ -1076,7 +1158,7 @@ class EnhancedNPC {
     } else if (this.state === NPC_STATES.INTERACTING) {
       targetAnim = 'talk';
     } else if (this.state === NPC_STATES.SITTING) {
-      targetAnim = 'sit';
+      targetAnim = this.currentBehavior ? this._behaviorToAnimation(this.currentBehavior) : 'sit_wait';
     } else if (this.currentBehavior) {
       targetAnim = this._behaviorToAnimation(this.currentBehavior);
     }
@@ -1103,34 +1185,71 @@ class EnhancedNPC {
 
   _behaviorToAnimation(behavior) {
     const map = {
-      'check_clipboard': 'phone',
-      'check_watch': 'phone',
-      'look_around': 'idle',
-      'stethoscope_check': 'idle',
-      'adjust_uniform': 'idle',
-      'sanitize_hands': 'idle',
-      'type': 'phone',
+      // Reception / paperwork
+      'type': 'type',
       'phone': 'phone',
-      'look_at_visitor': 'idle',
-      'organize_papers': 'phone',
-      'wait_check_watch': 'phone',
-      'sit_phone': 'phone',
-      'sit_read': 'read',
-      'sit_wait': 'idle',
-      'sit_talk': 'talk',
-      'sit_hold_arm': 'idle',
-      'cough': 'idle',
+      'look_at_visitor': 'look_around',
+      'organize_papers': 'write',
+      'greet': 'wave',
+      'check_in': 'type',
+      // Clinical / general staff
+      'check_clipboard': 'read',
+      'check_watch': 'check_watch',
+      'look_around': 'look_around',
+      'stethoscope_check': 'examine',
+      'adjust_uniform': 'adjust',
+      'sanitize_hands': 'sanitize',
+      'examine': 'examine',
+      'write_notes': 'write',
+      'write': 'write',
+      'assist': 'examine',
+      'push_cart': 'carry',
+      'talk': 'talk',
+      'machine': 'machine',
+      'eye_exam': 'eye_exam',
+      'skin_exam': 'skin_exam',
+      'reflex': 'reflex',
+      'microscope': 'microscope',
+      'lab_check': 'lab_check',
+      'dispense': 'dispense',
+      'weigh': 'weigh',
+      'think': 'think',
+      'point': 'point',
+      'drink': 'drink',
+      'stretch': 'stretch',
+      // Patients / visitors
+      'wait_check_watch': 'check_watch',
       'check_phone': 'phone',
-      'look_worried': 'idle',
-      'taste_spoon': 'idle',
-      'wipe_hands': 'idle',
+      'read': 'read',
+      'cough': 'cough',
+      'look_worried': 'worry',
+      'sit_hold_arm': 'sit_wait',
+      'sit_phone': 'sit_phone',
+      'sit_read': 'sit_read',
+      'sit_wait': 'sit_wait',
+      'sit_talk': 'sit_talk',
+      // Delivery / chef / security / janitor
+      'carry_box': 'carry',
+      'deliver': 'dispense',
+      'get_signature': 'write',
+      'adjust_box': 'carry',
+      'taste_spoon': 'taste',
+      'wipe_hands': 'sanitize',
       'check_recipe': 'read',
-      'cross_arms': 'idle',
-      'scan_area': 'idle',
-      'adjust_belt': 'idle',
-      'radio_check': 'phone',
-      'lean_mop': 'idle',
-      'wipe_brow': 'idle',
+      'cook': 'cook',
+      'plate_food': 'dispense',
+      'cross_arms': 'fold_arms',
+      'scan_area': 'look_around',
+      'adjust_belt': 'adjust',
+      'radio_check': 'radio',
+      'direct': 'point',
+      'check_badge': 'look_around',
+      'escort': 'point',
+      'lean_mop': 'mop',
+      'wipe_brow': 'think',
+      'clean': 'mop',
+      'empty_trash': 'carry',
+      'mop': 'mop',
     };
     return map[behavior] || 'idle';
   }
@@ -1302,6 +1421,10 @@ class EnhancedNPC {
       name: this.name,
       role: this.role,
       state: this.state,
+      area: this.homeArea,
+      department: this.department,
+      workArea: this.workArea,
+      behavior: this.currentBehavior,
       position: this.position.clone(),
       yaw: this.yaw,
       speed: this.speed,
@@ -1372,76 +1495,354 @@ export class EnhancedNPCSystem {
   }
 
   _createSpawnConfig() {
-    // Define spawn points for different NPC types
-    // Based on the hospital layout from environment.js
-    return [
-      // Receptionists (stationary at reception desk)
-      { role: NPC_ROLES.RECEPTIONIST, count: 2, area: 'reception', stationary: true,
-        positions: [
-          { x: -2.5, z: 10.5, yaw: 0.2 },
-          { x: 2.5, z: 10.5, yaw: -0.2 },
-        ]
-      },
-      // Doctors (patrolling corridors and departments)
-      { role: NPC_ROLES.DOCTOR, count: 5, area: 'corridor', patrol: true },
-      // Nurses (nurse stations and corridors)
-      { role: NPC_ROLES.NURSE, count: 5, area: 'corridor', patrol: true },
-      // Visitors (lobby and waiting areas)
-      { role: NPC_ROLES.VISITOR, count: 8, area: 'lobby', patrol: false },
-      // Patients (waiting areas and corridors), including children
-      { role: NPC_ROLES.PATIENT, count: 6, area: 'waiting', patrol: false },
-      // Delivery (corridors and reception)
-      { role: NPC_ROLES.DELIVERY, count: 2, area: 'corridor', patrol: true },
-      // Security (entrance and lobby)
-      { role: NPC_ROLES.SECURITY, count: 2, area: 'lobby', patrol: true },
-      // Janitor (corridors and lobby)
-      { role: NPC_ROLES.JANITOR, count: 2, area: 'corridor', patrol: true },
-      // Chef (cafeteria / lobby)
-      { role: NPC_ROLES.CHEF, count: 1, area: 'lobby', patrol: false },
+    // Every public zone (entrance, lobby, reception, spine, corridor A/B) gets
+    // residents, and all 12 departments get their own doctor + clinical staff.
+    // Each entry/member has a distinct ordered behavior pool so the whole
+    // hospital feels alive and nobody repeats the same action at once.
+    const configs = [];
+
+    // ---- Receptionists behind the real west/east counters -----------------
+    configs.push({
+      role: NPC_ROLES.RECEPTIONIST, count: 2, area: 'reception',
+      stationary: true, behaviorMin: 2.6, behaviorMax: 4.2,
+      positions: [
+        {
+          x: -7.0, z: 10.4, yaw: 0,
+          name: 'Alex',
+          behaviorOffset: 0,
+          behaviors: ['type', 'phone', 'organize_papers', 'look_at_visitor', 'check_in', 'greet'],
+          sitBehaviors: ['sit_phone', 'sit_wait', 'sit_read', 'sit_talk'],
+        },
+        {
+          x: 7.0, z: 10.4, yaw: 0,
+          name: 'Jordan',
+          behaviorOffset: 1,
+          behaviors: ['phone', 'organize_papers', 'check_in', 'type', 'look_at_visitor', 'greet'],
+          sitBehaviors: ['sit_read', 'sit_talk', 'sit_phone', 'sit_wait'],
+        },
+      ],
+    });
+
+    // ---- One doctor for every department ----------------------------------
+    const doctors = [
+      { code: 'GM',    label: 'General Medicine',        near: [-26.25, -22.0], variant: 0,
+        behaviors: ['examine', 'stethoscope_check', 'write_notes', 'check_clipboard', 'sanitize_hands', 'look_around'] },
+      { code: 'CARD',  label: 'Cardiology',              near: [-8.35, -23.0],  variant: 1,
+        behaviors: ['machine', 'examine', 'stethoscope_check', 'read', 'write_notes', 'sanitize_hands'] },
+      { code: 'DERM',  label: 'Dermatology',             near: [13.15, -23.0],  variant: 2,
+        behaviors: ['skin_exam', 'examine', 'read', 'write_notes', 'look_around', 'sanitize_hands'] },
+      { code: 'OPHT',  label: 'Ophthalmology',           near: [28.65, -23.0],  variant: 3,
+        behaviors: ['eye_exam', 'examine', 'read', 'dispense', 'write_notes', 'sanitize_hands'] },
+      { code: 'ORTH',  label: 'Orthopaedics',            near: [-28.65, -8.0],  variant: 4,
+        behaviors: ['reflex', 'examine', 'read', 'point', 'write_notes', 'sanitize_hands'] },
+      { code: 'PAED',  label: 'Paediatrics',             near: [-13.15, -8.0],  variant: 5,
+        behaviors: ['weigh', 'examine', 'check_clipboard', 'look_around', 'write_notes', 'sanitize_hands'] },
+      { code: 'NEURO', label: 'Neurology',               near: [8.35, -8.0],    variant: 0,
+        behaviors: ['reflex', 'machine', 'examine', 'think', 'write_notes', 'sanitize_hands'] },
+      { code: 'ENT',   label: 'ENT',                     near: [23.85, -8.0],   variant: 1,
+        behaviors: ['microscope', 'eye_exam', 'examine', 'read', 'write_notes', 'sanitize_hands'] },
+      { code: 'PHAR',  label: 'Pharmacy',                near: [-27.5, 5.0],    variant: 2,
+        behaviors: ['dispense', 'read', 'check_clipboard', 'type', 'look_around', 'sanitize_hands'] },
+      { code: 'PATH',  label: 'Pathology Laboratory',    near: [-9.35, 5.5],    variant: 3,
+        behaviors: ['microscope', 'lab_check', 'machine', 'write_notes', 'sanitize_hands', 'check_watch'] },
+      { code: 'BILL',  label: 'Billing',                 near: [14.75, 5.0],    variant: 4,
+        behaviors: ['type', 'phone', 'write', 'organize_papers', 'look_at_visitor', 'look_around'] },
+      { code: 'IMAG',  label: 'Imaging',                 near: [20.35, 4.5],    variant: 5,
+        behaviors: ['machine', 'examine', 'point', 'write_notes', 'look_around', 'think'] },
     ];
+    for (const d of doctors) {
+      configs.push({
+        role: NPC_ROLES.DOCTOR, count: 1, area: 'dept_' + d.code,
+        department: d.code, deptLabel: d.label, near: d.near, variant: d.variant,
+        behaviorMin: 3.2, behaviorMax: 5.2,
+        behaviors: d.behaviors,
+        sitBehaviors: ['sit_wait', 'sit_read', 'sit_phone', 'sit_talk'],
+      });
+    }
+
+    // ---- Extra clinical staff inside departments --------------------------
+    configs.push(
+      {
+        role: NPC_ROLES.NURSE, count: 1, area: 'dept_CARD', department: 'CARD',
+        near: [-15.0, -24.2], variant: 2, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['assist', 'machine', 'sanitize_hands', 'check_clipboard', 'adjust_uniform', 'look_around'],
+      },
+      {
+        role: NPC_ROLES.NURSE, count: 1, area: 'dept_ORTH', department: 'ORTH',
+        near: [-20.5, -7.2], variant: 3, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['assist', 'examine', 'point', 'check_clipboard', 'stretch', 'sanitize_hands'],
+      },
+      {
+        role: NPC_ROLES.NURSE, count: 1, area: 'dept_PAED', department: 'PAED',
+        near: [-6.5, -5.5], variant: 4, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['weigh', 'assist', 'look_around', 'check_clipboard', 'sanitize_hands', 'adjust_uniform'],
+      },
+      {
+        role: NPC_ROLES.NURSE, count: 1, area: 'dept_IMAG', department: 'IMAG',
+        near: [28.85, 4.2], variant: 0, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['assist', 'machine', 'point', 'check_clipboard', 'sanitize_hands', 'adjust_uniform'],
+      },
+      {
+        role: NPC_ROLES.PATIENT, count: 1, area: 'dept_PHAR', department: 'PHAR',
+        near: [-20.6, 3.0], variant: 0, behaviorMin: 3.4, behaviorMax: 5.4,
+        behaviors: ['check_phone', 'look_around', 'check_watch', 'cough', 'look_worried', 'read'],
+        sitBehaviors: ['sit_wait', 'sit_phone', 'sit_read', 'sit_talk'],
+      },
+    );
+
+    // ---- Reception queue / directory --------------------------------------
+    configs.push(
+      {
+        role: NPC_ROLES.VISITOR, count: 1, area: 'reception', near: [-7.0, 13.3], yaw: Math.PI,
+        variant: 0, behaviorOffset: 0, behaviorMin: 3.4, behaviorMax: 5.6,
+        behaviors: ['check_phone', 'look_around', 'wait_check_watch', 'phone', 'read'],
+        sitBehaviors: ['sit_phone', 'sit_wait', 'sit_read', 'sit_talk'],
+      },
+      {
+        role: NPC_ROLES.VISITOR, count: 1, area: 'reception', near: [7.0, 13.3], yaw: Math.PI,
+        variant: 1, behaviorOffset: 2, behaviorMin: 3.2, behaviorMax: 5.2,
+        behaviors: ['read', 'check_watch', 'phone', 'look_around', 'stretch'],
+        sitBehaviors: ['sit_read', 'sit_phone', 'sit_wait', 'sit_talk'],
+      },
+    );
+
+    // ---- Central spine -----------------------------------------------------
+    configs.push(
+      {
+        role: NPC_ROLES.NURSE, count: 1, area: 'spine', near: [0.0, 9.5],
+        variant: 1, behaviorOffset: 2, behaviorMin: 2.8, behaviorMax: 4.6,
+        behaviors: ['push_cart', 'check_clipboard', 'sanitize_hands', 'adjust_uniform', 'look_around', 'talk'],
+      },
+      {
+        role: NPC_ROLES.DELIVERY, count: 1, area: 'spine', near: [0.0, 5.5],
+        variant: 0, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['carry_box', 'deliver', 'get_signature', 'check_clipboard', 'phone', 'adjust_box'],
+      },
+    );
+
+    // ---- Entrance ----------------------------------------------------------
+    configs.push(
+      {
+        role: NPC_ROLES.SECURITY, count: 1, area: 'entrance', stationary: true,
+        near: [1.4, 19.4], yaw: 0, variant: 0, behaviorMin: 2.8, behaviorMax: 4.6,
+        behaviors: ['cross_arms', 'scan_area', 'radio_check', 'adjust_belt', 'direct', 'check_badge'],
+        sitBehaviors: ['sit_wait', 'sit_talk', 'sit_phone', 'sit_read'],
+      },
+      {
+        role: NPC_ROLES.SECURITY, count: 1, area: 'entrance', near: [-2.0, 19.2],
+        variant: 1, behaviorOffset: 2, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['scan_area', 'adjust_belt', 'radio_check', 'cross_arms', 'point', 'look_around'],
+        sitBehaviors: ['sit_talk', 'sit_wait', 'sit_phone', 'sit_read'],
+      },
+      {
+        role: NPC_ROLES.VISITOR, count: 1, area: 'entrance', near: [2.6, 19.4],
+        variant: 2, behaviorMin: 3.2, behaviorMax: 5.3,
+        behaviors: ['look_around', 'phone', 'adjust_uniform', 'check_watch', 'stretch'],
+        sitBehaviors: ['sit_wait', 'sit_phone', 'sit_read', 'sit_talk'],
+      },
+      {
+        role: NPC_ROLES.VISITOR, count: 1, area: 'entrance', near: [-3.4, 19.6],
+        variant: 3, behaviorOffset: 3, behaviorMin: 3.4, behaviorMax: 5.5,
+        behaviors: ['read', 'phone', 'stretch', 'look_around', 'check_watch'],
+        sitBehaviors: ['sit_read', 'sit_talk', 'sit_wait', 'sit_phone'],
+      },
+    );
+
+    // ---- Lobby: seated patients, visitors, chef and janitor ---------------
+    configs.push(
+      {
+        role: NPC_ROLES.PATIENT, count: 1, area: 'lobby', seat: true, seatArea: ['lobby'],
+        variant: 0, behaviorOffset: 0, behaviorMin: 3.4, behaviorMax: 5.6,
+        behaviors: ['check_phone', 'look_worried', 'cough', 'look_around', 'read'],
+        sitBehaviors: ['sit_wait', 'sit_phone', 'sit_read', 'sit_talk'],
+      },
+      {
+        role: NPC_ROLES.PATIENT, count: 1, area: 'lobby', seat: true, seatArea: ['lobby'],
+        variant: 1, behaviorOffset: 2, behaviorMin: 3.4, behaviorMax: 5.6,
+        behaviors: ['check_watch', 'look_around', 'cough', 'phone', 'read'],
+        sitBehaviors: ['sit_read', 'sit_wait', 'sit_talk', 'sit_phone'],
+      },
+      {
+        role: NPC_ROLES.VISITOR, count: 1, area: 'lobby', seat: true, seatArea: ['lobby'],
+        variant: 0, behaviorOffset: 1, behaviorMin: 3.4, behaviorMax: 5.4,
+        behaviors: ['phone', 'look_around', 'check_watch', 'read', 'stretch'],
+        sitBehaviors: ['sit_phone', 'sit_wait', 'sit_read', 'sit_talk'],
+      },
+      {
+        role: NPC_ROLES.VISITOR, count: 1, area: 'lobby', near: [-14.0, 15.2], yaw: 0,
+        variant: 1, behaviorOffset: 3, behaviorMin: 3.2, behaviorMax: 5.2,
+        behaviors: ['phone', 'look_around', 'wait_check_watch', 'stretch', 'read'],
+        sitBehaviors: ['sit_wait', 'sit_phone', 'sit_read', 'sit_talk'],
+      },
+      {
+        role: NPC_ROLES.PATIENT, count: 1, area: 'lobby', near: [4.0, 15.2],
+        variant: 4, behaviorOffset: 1, behaviorMin: 3.2, behaviorMax: 5.0,
+        behaviors: ['look_worried', 'cough', 'check_phone', 'look_around', 'read'],
+        sitBehaviors: ['sit_talk', 'sit_wait', 'sit_phone', 'sit_read'],
+      },
+      {
+        role: NPC_ROLES.CHEF, count: 1, area: 'lobby', near: [14.5, 14.6],
+        variant: 0, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['taste_spoon', 'wipe_hands', 'check_recipe', 'cook', 'plate_food', 'look_around'],
+        sitBehaviors: ['sit_wait', 'sit_talk', 'sit_phone', 'sit_read'],
+      },
+      {
+        role: NPC_ROLES.JANITOR, count: 1, area: 'lobby', near: [-14.8, 14.6],
+        variant: 0, behaviorMin: 3.2, behaviorMax: 5.0,
+        behaviors: ['lean_mop', 'wipe_brow', 'scan_area', 'check_watch', 'stretch', 'drink'],
+        sitBehaviors: ['sit_wait', 'sit_read', 'sit_phone', 'sit_talk'],
+      },
+    );
+
+    // ---- Corridor A (between south department row & corridor) -------------
+    configs.push(
+      {
+        role: NPC_ROLES.NURSE, count: 1, area: 'corridorA', near: [-10.0, -15.5],
+        variant: 1, behaviorOffset: 1, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['push_cart', 'assist', 'sanitize_hands', 'adjust_uniform', 'look_around', 'check_clipboard'],
+      },
+      {
+        role: NPC_ROLES.PATIENT, count: 1, area: 'corridorA', seat: true, seatArea: ['corridorA'],
+        variant: 2, behaviorOffset: 1, behaviorMin: 3.4, behaviorMax: 5.5,
+        behaviors: ['look_worried', 'check_phone', 'cough', 'read', 'look_around'],
+        sitBehaviors: ['sit_wait', 'sit_read', 'sit_phone', 'sit_talk'],
+      },
+    );
+
+    // ---- Corridor B (between north department row & lobby) ----------------
+    configs.push(
+      {
+        role: NPC_ROLES.NURSE, count: 1, area: 'corridorB', near: [10.0, -2.5],
+        variant: 4, behaviorOffset: 2, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['push_cart', 'machine', 'check_clipboard', 'sanitize_hands', 'look_around', 'adjust_uniform'],
+      },
+      {
+        role: NPC_ROLES.DELIVERY, count: 1, area: 'corridorB', near: [-10.0, -2.5],
+        variant: 0, behaviorOffset: 2, behaviorMin: 3.0, behaviorMax: 4.8,
+        behaviors: ['carry_box', 'deliver', 'get_signature', 'check_phone', 'adjust_box', 'look_around'],
+      },
+      {
+        role: NPC_ROLES.VISITOR, count: 1, area: 'corridorB', seat: true, seatArea: ['corridorB'],
+        variant: 4, behaviorOffset: 2, behaviorMin: 3.4, behaviorMax: 5.5,
+        behaviors: ['phone', 'look_around', 'check_watch', 'read', 'talk'],
+        sitBehaviors: ['sit_talk', 'sit_phone', 'sit_wait', 'sit_read'],
+      },
+      {
+        role: NPC_ROLES.PATIENT, count: 1, area: 'corridorB', seat: true, seatArea: ['corridorB'],
+        variant: 3, behaviorOffset: 1, behaviorMin: 3.4, behaviorMax: 5.5,
+        behaviors: ['check_watch', 'look_worried', 'cough', 'phone', 'look_around'],
+        sitBehaviors: ['sit_read', 'sit_wait', 'sit_phone', 'sit_talk'],
+      },
+    );
+
+    return configs;
   }
 
   async _spawnNPCs() {
     let npcIndex = 0;
     let successCount = 0;
     let fallbackCount = 0;
+    const placed = [];
+    const roleCounts = {};
+
+    const isClear = (x, z, minDist = 1.2) => {
+      // Keep a small gap from already placed NPCs and the player's spawn (0, 16)
+      if (Math.hypot(x - 0, z - 16) < 2.0) return false;
+      for (const p of placed) {
+        if (Math.hypot(p.x - x, p.z - z) < minDist) return false;
+      }
+      return true;
+    };
+
+    const pickNode = (area, near, minDist = 1.2) => {
+      const nodes = this.navGraph.getNodesInArea(area);
+      if (!nodes.length) return null;
+      if (near) {
+        const sorted = nodes
+          .map(n => ({ n, d: Math.hypot(n.x - near[0], n.z - near[1]) }))
+          .sort((a, b) => a.d - b.d)
+          .slice(0, Math.min(14, nodes.length));
+        for (const { n } of sorted) {
+          if (isClear(n.x, n.z, minDist)) return n;
+        }
+      }
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const n = nodes[Math.floor(Math.random() * nodes.length)];
+        if (isClear(n.x, n.z, minDist)) return n;
+      }
+      return nodes[Math.floor(Math.random() * nodes.length)];
+    };
+
+    const takeSeat = (areas) => {
+      const areaList = Array.isArray(areas) ? areas : [areas];
+      const free = (this.navGraph.seats || []).filter(s => !s.taken && areaList.includes(s.area));
+      if (!free.length) return null;
+      return free[Math.floor(Math.random() * free.length)];
+    };
 
     for (const config of this.spawnConfig) {
-      console.log(`EnhancedNPCSystem: Spawning ${config.count} ${config.role}(s)...`);
+      const role = config.role;
+      const count = config.count || 1;
+      const configArea = config.area || (config.department ? 'dept_' + config.department : 'lobby');
+      console.log(`EnhancedNPCSystem: Spawning ${count} ${role}(s) in ${configArea}...`);
 
-      for (let i = 0; i < config.count; i++) {
-        let position, yaw;
+      for (let i = 0; i < count; i++) {
+        const spec = config.positions && config.positions[i] ? config.positions[i] : null;
+        let x, z, yaw = 0, seat = null;
 
-        if (config.positions && config.positions[i]) {
-          position = new THREE.Vector3(config.positions[i].x, 0, config.positions[i].z);
-          yaw = config.positions[i].yaw;
-        } else {
-          // Random free spot in the role's preferred area, avoiding other NPCs
-          let node = null;
-          for (let attempt = 0; attempt < 12; attempt++) {
-            const candidate = this.navGraph.getRandomNodeInArea(config.area);
-            if (!candidate) break;
-            const crowded = this.npcs.some(n => Math.hypot(n.position.x - candidate.x, n.position.z - candidate.z) < 1.3);
-            const clearOfPlayer = Math.hypot(candidate.x - 0, candidate.z - 16) > 2.0;
-            node = candidate;
-            if (!crowded && clearOfPlayer) break;
+        if (spec) {
+          x = spec.x;
+          z = spec.z;
+          yaw = spec.yaw || 0;
+          if (!this.navGraph._isWalkable(x, z)) {
+            const snapped = pickNode(configArea, [x, z], 0.8);
+            if (snapped) {
+              x = snapped.x;
+              z = snapped.z;
+            }
           }
-          if (!node) {
-            console.warn(`EnhancedNPCSystem: No valid node found for ${config.role} in area ${config.area}, skipping`);
+        } else if (config.seat) {
+          seat = takeSeat(config.seatArea || configArea);
+          if (seat) {
+            x = seat.x;
+            z = seat.z;
+            yaw = seat.yaw;
+          } else {
+            // No free seat left: stand nearby instead of skipping the member
+            const n = pickNode(configArea, config.near);
+            if (!n) continue;
+            x = n.x;
+            z = n.z;
+            yaw = Math.random() * Math.PI * 2;
+          }
+        } else {
+          const n = pickNode(configArea, config.near);
+          if (!n) {
+            console.warn(`EnhancedNPCSystem: No valid node found for ${role} in area ${configArea}, skipping`);
             continue;
           }
-          position = new THREE.Vector3(node.x, 0, node.z);
-          yaw = Math.random() * Math.PI * 2;
+          x = n.x;
+          z = n.z;
+          yaw = config.yaw != null ? config.yaw : Math.random() * Math.PI * 2;
         }
 
-        // Cycle through the role's model variants so every character model appears
-        const variant = successCount + fallbackCount;
+        // Cycle through the role's model variants so every character model appears;
+        // spec/config can pin a particular variant for a specific member.
+        const explicitVariant = spec && spec.variant != null ? spec.variant : config.variant;
+        let variant;
+        if (explicitVariant != null) {
+          variant = explicitVariant + (spec ? 0 : i);
+        } else {
+          variant = roleCounts[role] || 0;
+          roleCounts[role] = variant + 1;
+        }
+
         let character;
         try {
-          character = await createNPCCharacter(config.role, { variant });
+          character = await createNPCCharacter(role, { variant });
           successCount++;
         } catch (err) {
-          console.warn(`Failed to load GLB character for ${config.role} (variant ${variant}), using procedural fallback:`, err);
+          console.warn(`Failed to load GLB character for ${role} (variant ${variant}), using procedural fallback:`, err);
           fallbackCount++;
           // Fallback to procedural character
           try {
@@ -1456,10 +1857,10 @@ export class EnhancedNPCSystem {
               [NPC_ROLES.SECURITY]: 'visitorBlue',
               [NPC_ROLES.JANITOR]: 'visitorAmber',
             };
-            const preset = presetMap[config.role] || 'visitorCoral';
+            const preset = presetMap[role] || 'visitorCoral';
             const human = createHuman({ preset });
             // Wrap procedural human in a compatible interface
-            character = this._wrapProceduralHuman(human, config.role);
+            character = this._wrapProceduralHuman(human, role);
           } catch (fallbackErr) {
             console.error('Failed to create procedural fallback:', fallbackErr);
             // Last resort: create minimal character
@@ -1481,15 +1882,35 @@ export class EnhancedNPCSystem {
           }
         }
 
+        const behaviors = (spec && spec.behaviors) || config.behaviors || undefined;
+        const sitBehaviors = (spec && spec.sitBehaviors) || config.sitBehaviors || undefined;
+        const behaviorOffset = spec && spec.behaviorOffset != null
+          ? spec.behaviorOffset
+          : (config.behaviorOffset || 0);
+        const behaviorMin = spec && spec.behaviorMin != null
+          ? spec.behaviorMin
+          : config.behaviorMin;
+        const behaviorMax = spec && spec.behaviorMax != null
+          ? spec.behaviorMax
+          : config.behaviorMax;
+
         const npcConfig = {
           id: `npc_${npcIndex++}`,
-          name: this._generateName(config.role),
-          role: config.role,
-          area: config.area,
-          stationary: !!config.stationary,
-          patrol: !!config.patrol,
-          x: position.x,
-          z: position.z,
+          name: (spec && spec.name) || config.name || this._generateName(role),
+          role,
+          area: configArea,
+          department: config.department || null,
+          workArea: config.workArea || (config.department ? 'dept_' + config.department : null),
+          stationary: spec && spec.stationary != null ? !!spec.stationary : !!config.stationary,
+          behaviors,
+          sitBehaviors,
+          behaviorOffset,
+          behaviorMin,
+          behaviorMax,
+          initialDwell: config.initialDwell,
+          seat,
+          x,
+          z,
           yaw,
         };
 
@@ -1500,11 +1921,13 @@ export class EnhancedNPCSystem {
         }
 
         const npc = new EnhancedNPC(npcConfig, character, this.navGraph, this.env);
+        if (seat) seat.taken = npc;
+        placed.push({ x: npc.position.x, z: npc.position.z });
         this.npcs.push(npc);
         this.group.add(character.root);
       }
     }
-    
+
     console.log(`EnhancedNPCSystem: Spawn complete - ${successCount} GLB, ${fallbackCount} procedural fallbacks`);
   }
 
@@ -1534,19 +1957,22 @@ export class EnhancedNPCSystem {
 
   _generateName(role) {
     const firstNames = {
-      [NPC_ROLES.DOCTOR]: ['Dr. Chen', 'Dr. Patel', 'Dr. Williams', 'Dr. Kim', 'Dr. Rodriguez', 'Dr. Okafor', 'Dr. Singh', 'Dr. Mueller'],
+      [NPC_ROLES.DOCTOR]: ['Dr. Chen', 'Dr. Patel', 'Dr. Williams', 'Dr. Kim', 'Dr. Rodriguez', 'Dr. Okafor', 'Dr. Singh', 'Dr. Mueller', 'Dr. Novak', 'Dr. Rossi', 'Dr. Hassan', 'Dr. Tan'],
       [NPC_ROLES.NURSE]: ['Nurse Li', 'Nurse Garcia', 'Nurse Thompson', 'Nurse Nakamura', 'Nurse Kowalski', 'Nurse Silva', 'Nurse Andersen', 'Nurse Okafor'],
       [NPC_ROLES.RECEPTIONIST]: ['Alex', 'Jordan', 'Taylor', 'Morgan', 'Casey', 'Riley'],
       [NPC_ROLES.VISITOR]: ['Maria', 'James', 'Priya', 'Ahmed', 'Sofia', 'David', 'Yuki', 'Carlos'],
-      [NPC_ROLES.PATIENT]: ['Mr. Johnson', 'Mrs. Lee', 'Ms. Brown', 'Mr. Davis', 'Mrs. Wilson', 'Mr. Martinez'],
+      [NPC_ROLES.PATIENT]: ['Mr. Johnson', 'Mrs. Lee', 'Ms. Brown', 'Mr. Davis', 'Mrs. Wilson', 'Mr. Martinez', 'Mrs. Patel', 'Mr. Okafor'],
       [NPC_ROLES.DELIVERY]: ['Mike', 'Sarah', 'Tony'],
       [NPC_ROLES.CHEF]: ['Chef Marco', 'Chef Ana'],
-      [NPC_ROLES.SECURITY]: ['Officer Davis', 'Officer Kim'],
+      [NPC_ROLES.SECURITY]: ['Officer Davis', 'Officer Kim', 'Officer Reyes'],
       [NPC_ROLES.JANITOR]: ['Carlos', 'Maria'],
     };
 
     const names = firstNames[role] || firstNames[NPC_ROLES.VISITOR];
-    return names[Math.floor(Math.random() * names.length)];
+    if (!this._nameCounters) this._nameCounters = {};
+    const idx = this._nameCounters[role] || 0;
+    this._nameCounters[role] = idx + 1;
+    return names[idx % names.length];
   }
 
   update(dt, playerPos) {

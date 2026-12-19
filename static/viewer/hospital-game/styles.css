@@ -17,7 +17,7 @@ body { touch-action: none; user-select: none; -webkit-user-select: none; }
 body.playing #scene { cursor: crosshair; }
 .hidden { display: none !important; }
 
-.no-ui #hud, .no-ui #mobile-ui, .no-ui #start-screen, .no-ui #info-panel, .no-ui #pause-menu { display: none !important; }
+.no-ui #hud, .no-ui #mobile-ui, .no-ui #start-screen, .no-ui #info-panel, .no-ui #pause-menu, .no-ui #overview-bar { display: none !important; }
 
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
@@ -41,6 +41,32 @@ body.playing #scene { cursor: crosshair; }
 .hud-btn.on { background: var(--teal); color: #fff; border-color: transparent; }
 #cam-badge { top: max(66px, calc(env(safe-area-inset-top) + 50px)); right: 16px; padding: 7px 12px; pointer-events: none; text-align: right; }
 #cam-badge strong { font-size: 12px; display: block; }
+
+/* ---------- Cinematic overview bar ---------- */
+#overview-bar {
+  position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
+  width: max-content; max-width: min(780px, calc(100vw - 24px)); padding: 10px 12px;
+  background: rgba(19, 37, 42, 0.88); color: #fff; border: 1px solid rgba(255,255,255,.14);
+  border-radius: 16px; box-shadow: 0 12px 34px rgba(0,0,0,.34);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; z-index: 6;
+}
+.ov-group { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+.ov-btn {
+  appearance: none; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.1);
+  color: #fff; font: inherit; font-size: 12px; font-weight: 600; padding: 7px 11px;
+  border-radius: 9px; cursor: pointer; transition: background .15s ease, color .15s ease;
+}
+.ov-btn:hover { background: rgba(255,255,255,.22); }
+.ov-btn:disabled { opacity: .45; cursor: default; pointer-events: none; }
+.ov-btn.active { background: #ffd166; color: #1b2a2e; border-color: transparent; }
+.ov-btn.exit { background: rgba(224, 122, 95, .92); border-color: transparent; }
+.ov-btn.exit:hover { background: #e07a5f; }
+.ov-btn.icon { width: 32px; padding: 7px 0; font-size: 15px; line-height: 1; }
+#overview-hint { flex-basis: 100%; text-align: center; font-size: 11px; line-height: 1.3; color: rgba(255,255,255,.78); }
+body.overview-active #prompt, body.overview-active #desktop-hint { display: none !important; }
+body.overview-active #scene { cursor: grab; }
+body.overview-active #scene:active { cursor: grabbing; }
 
 #prompt {
   position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%);
@@ -189,6 +215,10 @@ body.mobile #location { top: max(12px, env(safe-area-inset-top)); left: 12px; }
   #cam-badge { display: none; }
   #desktop-hint { display: none; }
   #prompt { bottom: 100px; }
+  #overview-bar { top: max(76px, calc(env(safe-area-inset-top) + 62px)); bottom: auto; width: calc(100vw - 20px); padding: 8px; gap: 6px; }
+  .ov-btn { font-size: 11px; padding: 7px 9px; }
+  #overview-hint { font-size: 10px; }
 }
+body.mobile #overview-bar { top: max(76px, calc(env(safe-area-inset-top) + 62px)); bottom: auto; }
 body.mobile #start-screen .tiny { display: none; }
 body.mobile #start-screen .primary { width: 100%; padding: 16px; font-size: 17px; }

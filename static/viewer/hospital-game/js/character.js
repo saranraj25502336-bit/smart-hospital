@@ -286,49 +286,69 @@ export class Humanoid {
     this.moveBlend += (moving - this.moveBlend) * Math.min(1, dt * 10);
     this.airBlend += ((grounded ? 0 : 1) - this.airBlend) * Math.min(1, dt * 12);
     const mb = this.moveBlend;
+    const idle = 1 - mb;
     const run = THREE.MathUtils.clamp((speed - 1.6) / (runSpeed - 1.6), 0, 1) * mb;
     const air = this.airBlend;
     if (speed > 0.05) this.phase += dt * (5.2 + speed * 2.5);
     const ph = this.phase;
     const sinP = Math.sin(ph);
-    const cosP = Math.cos(ph);
-    const breath = Math.sin(this.time * 1.7);
+    const t = this.time;
+    // Layered idle motion so a standing character never freezes like a statue:
+    // breathing, weight shifts, a slow look around the room and small hand fidgets.
+    const breath = Math.sin(t * 1.7);
+    const breath2 = Math.sin(t * 0.83 + 0.4);
+    const shift = Math.sin(t * 0.52);
+    const shift2 = Math.sin(t * 0.34 + 1.2);
+    const fidget = Math.sin(t * 1.13 + 0.7);
+    const lookYaw = (Math.sin(t * 0.31) + 0.45 * Math.sin(t * 0.73 + 1.1)) * idle;
+    const lookNod = 0.5 + 0.5 * Math.sin(t * 0.27 + 0.5);
 
-    // hip bob and sway
-    j.hips.position.y = j.hipY + Math.abs(sinP) * (0.018 + 0.028 * run) * mb - 0.02 * air + breath * 0.002;
-    j.hips.rotation.z = sinP * 0.025 * mb;
-    j.hips.rotation.y = sinP * 0.05 * mb;
+    // hip bob, weight shift and idle sway
+    j.hips.position.x = shift * 0.016 * idle + sinP * 0.012 * mb;
+    j.hips.position.y = j.hipY + Math.abs(sinP) * (0.018 + 0.028 * run) * mb - 0.02 * air
+      + breath * 0.0035 * idle - Math.abs(shift) * 0.004 * idle;
+    j.hips.rotation.z = sinP * 0.025 * mb + shift * 0.045 * idle;
+    j.hips.rotation.y = sinP * 0.05 * mb + shift2 * 0.035 * idle;
 
-    // torso lean and counter twist
-    j.torso.rotation.x = 0.015 + run * 0.16 + air * 0.08 + breath * 0.006;
-    j.torso.rotation.y = -sinP * 0.09 * mb;
-    j.torso.position.y = 0.045 + breath * 0.003;
+    // torso lean, counter twist and breathing
+    j.torso.rotation.x = 0.015 + run * 0.16 + air * 0.08 + breath * 0.012 * idle + breath2 * 0.004;
+    j.torso.rotation.y = -sinP * 0.09 * mb + shift2 * 0.07 * idle;
+    j.torso.rotation.z = -shift * 0.035 * idle;
+    j.torso.position.y = 0.045 + breath * 0.004 * idle;
 
-    // head subtle idle/run
-    j.head.rotation.x = -run * 0.07 - breath * 0.006;
-    j.head.rotation.y = Math.sin(this.time * 0.45) * 0.10 * (1 - mb) + Math.sin(this.time * 0.23) * 0.03;
+    // head: subtle idle/run motion plus a slow, natural look around
+    j.head.rotation.x = -run * 0.07 - breath * 0.008 * idle + lookNod * 0.022 * idle;
+    j.head.rotation.y = Math.sin(t * 0.45) * 0.10 * idle + Math.sin(t * 0.23) * 0.03
+      + lookYaw * 0.42;
+    j.head.rotation.z = shift * 0.025 * idle + Math.sin(t * 0.41) * 0.018 * idle;
 
-    // legs
+    // legs: stride when moving, subtle knee/ankle life when standing
     const thighAmp = (0.36 + 0.38 * run) * mb;
     const kneeAmp = (0.55 + 0.65 * run) * mb;
-    j.legL.rotation.x = -sinP * thighAmp - 0.38 * air;
-    j.legR.rotation.x = sinP * thighAmp - 0.38 * air;
-    j.shinL.rotation.x = Math.max(0, Math.sin(ph - 0.55)) * kneeAmp + 0.78 * air;
-    j.shinR.rotation.x = Math.max(0, Math.sin(ph + Math.PI - 0.55)) * kneeAmp + 0.78 * air;
-    j.legL.rotation.z = 0.02;
-    j.legR.rotation.z = -0.02;
+    j.legL.rotation.x = -sinP * thighAmp - 0.38 * air + idle * (0.015 + 0.028 * shift);
+    j.legR.rotation.x = sinP * thighAmp - 0.38 * air + idle * (0.015 - 0.028 * shift);
+    j.shinL.rotation.x = Math.max(0, Math.sin(ph - 0.55)) * kneeAmp + 0.78 * air
+      + idle * (0.045 + 0.038 * shift);
+    j.shinR.rotation.x = Math.max(0, Math.sin(ph + Math.PI - 0.55)) * kneeAmp + 0.78 * air
+      + idle * (0.045 - 0.038 * shift);
+    j.legL.rotation.z = 0.02 + idle * 0.022 * shift;
+    j.legR.rotation.z = -0.02 + idle * 0.022 * shift;
 
-    // arms (opposite to legs)
+    // arms (opposite to legs while walking, relaxed with gentle fidgets while idle)
     const armAmp = (0.30 + 0.42 * run) * mb;
     const armSwingL = sinP * armAmp;
     const armSwingR = -sinP * armAmp;
-    const idleSway = Math.sin(this.time * 1.7) * 0.025 * (1 - mb);
-    let armUpL = armSwingL + idleSway;
-    let armUpR = armSwingR - idleSway;
-    let armOutL = -0.065;
-    let armOutR = 0.065;
-    let foreL = -(0.20 + 0.28 * mb) - Math.max(0, -sinP) * (0.28 + 0.38 * run);
-    let foreR = -(0.20 + 0.28 * mb) - Math.max(0, sinP) * (0.28 + 0.38 * run);
+    const idleSway = Math.sin(t * 0.9 + 0.3) * 0.032 * idle;
+    let armUpL = armSwingL + idleSway + idle * 0.025 * Math.sin(t * 0.61);
+    let armUpR = armSwingR - idleSway + idle * 0.02 * Math.sin(t * 0.58 + 1.4);
+    let armOutL = -0.065 - idle * 0.032 * (0.5 + 0.5 * shift);
+    let armOutR = 0.065 + idle * 0.032 * (0.5 + 0.5 * shift);
+    let foreL = -(0.20 + 0.28 * mb) - Math.max(0, -sinP) * (0.28 + 0.38 * run)
+      - idle * (0.10 + 0.055 * fidget);
+    let foreR = -(0.20 + 0.28 * mb) - Math.max(0, sinP) * (0.28 + 0.38 * run)
+      - idle * (0.10 + 0.055 * breath2);
+    let foreOutL = idle * (0.07 + 0.06 * fidget);
+    let foreOutR = -idle * (0.07 + 0.06 * Math.sin(t * 1.13 + 2.1));
     if (air > 0.02) {
       armUpL = armUpL * (1 - air) - 0.35 * air;
       armUpR = armUpR * (1 - air) - 0.35 * air;
@@ -338,10 +358,11 @@ export class Humanoid {
       foreR = foreR * (1 - air) - 0.55 * air;
     }
     if (wave > 0) {
-      const waveAngle = Math.sin(this.time * 9.0) * 0.28;
+      const waveAngle = Math.sin(t * 9.0) * 0.28;
       armOutR = THREE.MathUtils.lerp(armOutR, 2.15, wave);
       armUpR = THREE.MathUtils.lerp(armUpR, -0.25, wave);
       foreR = THREE.MathUtils.lerp(foreR, -0.35, wave);
+      foreOutR = THREE.MathUtils.lerp(foreOutR, 0, wave);
       j.armR.rotation.z = armOutR + waveAngle * wave;
       j.armL.rotation.z = armOutL;
     } else {
@@ -351,8 +372,8 @@ export class Humanoid {
     j.armL.rotation.x = armUpL;
     j.armR.rotation.x = armUpR;
     j.foreL.rotation.x = foreL;
-    j.foreR.rotation.x = wave > 0 ? foreR : foreR;
-    j.foreL.rotation.z = 0;
-    j.foreR.rotation.z = 0;
+    j.foreR.rotation.x = foreR;
+    j.foreL.rotation.z = foreOutL;
+    j.foreR.rotation.z = foreOutR;
   }
 }
