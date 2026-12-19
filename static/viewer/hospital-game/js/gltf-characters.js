@@ -214,6 +214,16 @@ class GLTFCharacter {
     };
 
     this._setupRig();
+    // Store standing hip height so sitting drops match seat height per model
+    // (adult or child). A fixed drop put child models through the chair.
+    this.standingHipHeight = 0.93;
+    this.seatTop = null;
+    if (this.rig && this.rig.pelvis) {
+      this.root.updateMatrixWorld(true);
+      const hipPos = new THREE.Vector3();
+      this.rig.pelvis.getWorldPosition(hipPos);
+      if (Number.isFinite(hipPos.y) && hipPos.y > 0.2) this.standingHipHeight = hipPos.y;
+    }
     this._setupLookAt();
     this._parseAnimations(gltf.animations || []);
     // Start in a settled idle pose immediately (no T/A-pose flash).
@@ -394,6 +404,10 @@ class GLTFCharacter {
     }
   }
 
+  setSeatTop(seatTop) {
+    this.seatTop = Number.isFinite(seatTop) ? seatTop : null;
+  }
+
   update(dt) {
     if (!Number.isFinite(dt) || dt <= 0) return;
     if (this._useClips) {
@@ -457,7 +471,13 @@ class GLTFCharacter {
       const scale = clamp(this.proc.speedScale, 0.55, 2.6);
       this.proc.cycle += dt * base * scale;
     }
-    if (typeof state === 'string' && state.startsWith('sit')) targetDrop = 0.42;
+    if (typeof state === 'string' && state.startsWith('sit')) {
+      // Put the hips just above the real seat top. Works for adults, children
+      // and every bench/chair height, so nobody floats or sinks into a seat.
+      const hip = Number.isFinite(this.standingHipHeight) ? this.standingHipHeight : 0.93;
+      const seatTop = Number.isFinite(this.seatTop) ? this.seatTop : 0.48;
+      targetDrop = clamp(hip - seatTop, 0.02, 0.62);
+    }
 
     this._computeTargets(dt, targetDrop);
 
