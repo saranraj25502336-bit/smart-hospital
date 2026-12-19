@@ -113,6 +113,15 @@ const LAYOUT = [
   // ---- Corridor A ---------------------------------------------------------
   { file: 'holiday-kit-bench.glb', places: [
     { x: 9.4, z: -16.56, ry: 0, scale: 1.0 },
+    { x: -9.4, z: -16.56, ry: 0, scale: 1.0 },
+    { x: 16.2, z: -16.56, ry: 0, scale: 1.0 },
+    { x: -16.2, z: -16.56, ry: 0, scale: 1.0 },
+  ] },
+  { file: 'crystal-crossroads-FlowerPot_Small_02.glb', places: [
+    { x: -20.4, z: -16.8, ry: 0.4, scale: 0.8 },
+    { x: 20.4, z: -16.8, ry: 1.4, scale: 0.8 },
+    { x: -3.4, z: -2.4, ry: 0.2, scale: 0.75 },
+    { x: 3.4, z: -2.4, ry: 1.0, scale: 0.75 },
   ] },
   { file: 'building-kit-barricade-doorway-b.glb', places: [
     { x: 12.2, z: -16.82, ry: HALF_PI, scale: 1.0 },
@@ -200,6 +209,8 @@ export class HospitalProps {
       }
     }
 
+    this._addProceduralFurniture();
+
     this.ready = true;
     return this;
   }
@@ -268,6 +279,115 @@ export class HospitalProps {
       }
     }
     this.placed.push({ file, x: place.x, z: place.z, collide });
+  }
+
+  // Waiting-chair rows, hand-sanitiser stands and parked wheelchairs built from
+  // simple meshes. The chairs are registered as seats so patients can sit on
+  // them, and small collision boxes stop the player walking through furniture.
+  _addProceduralFurniture() {
+    const env = this.env;
+    env.extraSeats = env.extraSeats || [];
+    const fabric = new THREE.MeshStandardMaterial({ color: 0x2f7f8f, roughness: 0.75, metalness: 0.05 });
+    const fabric2 = new THREE.MeshStandardMaterial({ color: 0x3b6ea5, roughness: 0.75, metalness: 0.05 });
+    const steel = new THREE.MeshStandardMaterial({ color: 0xc7ced3, roughness: 0.35, metalness: 0.75 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2b3238, roughness: 0.6, metalness: 0.25 });
+    const white = new THREE.MeshStandardMaterial({ color: 0xf2f5f6, roughness: 0.5, metalness: 0.05 });
+    const group = new THREE.Group();
+    group.name = 'PROP_waiting_chairs';
+
+    const addBox = (parent, w, h, d, x, y, z, mat, shadow = true) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.castShadow = shadow;
+      m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    };
+
+    const chairPositions = [
+      // West lobby row
+      [-18.9, 12.5, 0, 1], [-17.2, 12.5, 0, 0], [-15.5, 12.5, 0, 1],
+      // East lobby row
+      [15.5, 12.5, 0, 1], [17.2, 12.5, 0, 0], [18.9, 12.5, 0, 1],
+      // South lobby row near the entrance
+      [9.6, 16.9, Math.PI, 1], [11.3, 16.9, Math.PI, 0], [13.0, 16.9, Math.PI, 1],
+      // Corridor B row (against corridor wall)
+      [-14.6, -2.55, Math.PI / 2, 0], [-12.9, -2.55, Math.PI / 2, 1],
+    ];
+
+    for (const [cx, cz, yaw, alt] of chairPositions) {
+      const chair = new THREE.Group();
+      chair.name = 'PROP_WaitingChair';
+      chair.position.set(cx, 0, cz);
+      chair.rotation.y = yaw;
+      const mat = alt ? fabric2 : fabric;
+      addBox(chair, 0.5, 0.08, 0.48, 0, 0.45, 0, mat);
+      addBox(chair, 0.5, 0.48, 0.07, 0, 0.71, -0.215, mat);
+      addBox(chair, 0.06, 0.45, 0.42, -0.25, 0.22, 0.01, steel);
+      addBox(chair, 0.06, 0.45, 0.42, 0.25, 0.22, 0.01, steel);
+      group.add(chair);
+      env.extraSeats.push({ x: cx, z: cz, yaw, seatTop: 0.48, label: 'waiting_chair' });
+      env.boxes.push({
+        minX: cx - 0.3, maxX: cx + 0.3, minZ: cz - 0.3, maxZ: cz + 0.3,
+        minY: 0, maxY: 0.95, type: 'furniture', name: 'PROP_WaitingChair',
+      });
+    }
+    this.group.add(group);
+
+    // Hand-sanitiser stands at lobby and corridor pillars.
+    const sanitiserPositions = [[-21.0, 19.4], [21.0, 19.4], [-4.4, -16.72], [4.4, -16.72]];
+    const sanGroup = new THREE.Group();
+    sanGroup.name = 'PROP_sanitiser_stands';
+    for (const [sx, sz] of sanitiserPositions) {
+      const stand = new THREE.Group();
+      stand.position.set(sx, 0, sz);
+      addBox(stand, 0.34, 0.04, 0.34, 0, 0.02, 0, dark);
+      addBox(stand, 0.05, 1.05, 0.05, 0, 0.54, 0, steel);
+      addBox(stand, 0.2, 0.06, 0.16, 0, 1.09, 0, dark);
+      addBox(stand, 0.11, 0.2, 0.1, 0, 1.23, 0, white);
+      addBox(stand, 0.04, 0.05, 0.04, 0, 1.11, 0.07, white);
+      sanGroup.add(stand);
+      env.boxes.push({
+        minX: sx - 0.2, maxX: sx + 0.2, minZ: sz - 0.2, maxZ: sz + 0.2,
+        minY: 0, maxY: 1.35, type: 'furniture', name: 'PROP_SanitiserStand',
+      });
+    }
+    this.group.add(sanGroup);
+
+    // Parked wheelchairs near the entrance lobby.
+    const wheelPositions = [[-12.6, 18.6, 0.6], [12.6, 18.6, -0.6]];
+    const wheelGroup = new THREE.Group();
+    wheelGroup.name = 'PROP_wheelchairs';
+    const tyreMat = new THREE.MeshStandardMaterial({ color: 0x1c1f22, roughness: 0.9 });
+    for (const [wx, wz, yaw] of wheelPositions) {
+      const wc = new THREE.Group();
+      wc.position.set(wx, 0, wz);
+      wc.rotation.y = yaw;
+      addBox(wc, 0.48, 0.07, 0.46, 0, 0.48, 0, fabric2);
+      addBox(wc, 0.48, 0.48, 0.07, 0, 0.74, -0.21, fabric2);
+      addBox(wc, 0.04, 0.03, 0.42, -0.27, 0.74, -0.02, steel);
+      addBox(wc, 0.04, 0.03, 0.42, 0.27, 0.74, -0.02, steel);
+      addBox(wc, 0.04, 0.5, 0.04, -0.25, 0.5, 0.16, steel);
+      addBox(wc, 0.04, 0.5, 0.04, 0.25, 0.5, 0.16, steel);
+      addBox(wc, 0.46, 0.03, 0.3, 0, 0.28, 0.18, dark);
+      for (const side of [-1, 1]) {
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.035, 8, 20), tyreMat);
+        wheel.position.set(side * 0.3, 0.3, -0.06);
+        wheel.rotation.y = Math.PI / 2;
+        wheel.castShadow = true;
+        wc.add(wheel);
+        const caster = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 6, 12), tyreMat);
+        caster.position.set(side * 0.22, 0.1, 0.3);
+        caster.rotation.y = Math.PI / 2;
+        wc.add(caster);
+      }
+      wheelGroup.add(wc);
+      env.boxes.push({
+        minX: wx - 0.42, maxX: wx + 0.42, minZ: wz - 0.42, maxZ: wz + 0.42,
+        minY: 0, maxY: 1.0, type: 'furniture', name: 'PROP_Wheelchair',
+      });
+    }
+    this.group.add(wheelGroup);
   }
 
   update(dt) {

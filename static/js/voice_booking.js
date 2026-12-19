@@ -1011,7 +1011,11 @@
         paintIcons();
         loadVoiceConfig();
         try {
-            if (new URLSearchParams(window.location.search).get('voice') === '1') {
+            // Only open when the user clicked the "Voice Receptionist" link.
+            // The flag is used once, so a normal home page visit never auto-opens
+            // the assistant and a reload does not open it again.
+            if (window.sessionStorage && window.sessionStorage.getItem('openVoiceBooking') === '1') {
+                window.sessionStorage.removeItem('openVoiceBooking');
                 openPanel();
             }
         } catch (e) { /* ignore */ }

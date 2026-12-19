@@ -679,11 +679,33 @@ def doctor_photo_path(doc):
     """
     if not isinstance(doc, dict):
         return None
+    static_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
     image = str(doc.get('image') or '').strip().replace(chr(92), '/').lstrip('/')
     if image.startswith('static/'):
         image = image[len('static/'):]
+    # Bundle transparent doctor cut-outs (no background) for the first 8 doctors
+    # when no custom photo was uploaded for them.
+    try:
+        did = int(doc.get('doctor_id'))
+    except (TypeError, ValueError):
+        did = 0
+    default_photo = bool(not image) or image.endswith('doctor_%d.jpg' % did) or image.endswith('doctor_%d.webp' % did)
+    if 1 <= did <= 8 and default_photo:
+        rel = 'img/doctors/doctor_%d.webp' % did
+        if os.path.isfile(os.path.join(static_dir, rel)):
+            return rel
     if image:
-        return image if '/' in image else 'uploads/' + image
+        if image.startswith(('uploads/', 'img/', 'media/')):
+            candidates = [image]
+        elif '/' in image:
+            # Stored paths like 'doctors/doctor_1.jpg' are relative to static/uploads.
+            candidates = ['uploads/' + image, image]
+        else:
+            candidates = ['uploads/' + image, 'uploads/doctors/' + image, image]
+        for rel in candidates:
+            if os.path.isfile(os.path.join(static_dir, rel)):
+                return rel
+        return candidates[0]
     try:
         did = int(doc.get('doctor_id'))
     except (TypeError, ValueError):
