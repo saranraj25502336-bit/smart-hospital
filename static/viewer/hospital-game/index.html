@@ -56,7 +56,8 @@
     <div id="overview-bar" class="hidden" role="toolbar" aria-label="Overview camera controls">
       <div class="ov-group">
         <button type="button" id="ov-walk" class="ov-btn walk">Walk View</button>
-        <button type="button" id="ov-cinematic" class="ov-btn">3D view</button>
+        <button type="button" id="ov-full" class="ov-btn">3D view</button>
+        <button type="button" id="ov-cinematic" class="ov-btn">Cinematic</button>
         <button type="button" id="ov-top" class="ov-btn">Top view</button>
         <button type="button" id="ov-auto" class="ov-btn">Auto orbit: on</button>
       </div>
@@ -66,7 +67,7 @@
         <button type="button" id="ov-reset" class="ov-btn">Reset</button>
         <button type="button" id="ov-exit" class="ov-btn exit">Exit</button>
       </div>
-      <div id="overview-hint">Drag to rotate all sides (left/right + up/down) · WASD / joystick to pan · Wheel or +/− to zoom · T top view · Walk View button to walk on foot</div>
+      <div id="overview-hint">Drag to rotate all sides (left/right + up/down) · WASD / joystick to pan · Wheel or +/− to zoom · Cinematic for close-up tour · Walk View to walk</div>
     </div>
     <div id="prompt" class="hidden"><span class="keycap" id="prompt-key">E</span><span id="prompt-text">Interact</span></div>
     <div id="toast" class="hidden"></div>
@@ -115,7 +116,7 @@
         <div><b>Jump</b><span>Jump on the spot</span></div>
       </div>
       <button type="button" id="btn-enter" class="primary">Open Full Hospital View</button>
-      <p class="tiny">Opens the full 3D view of the hospital first; it turns around all sides. Drag to rotate left/right and up/down. Press <b>Walk View</b> inside to walk on foot.</p>
+      <p class="tiny">Opens the full 3D view of the hospital first; it turns around all sides. Inside, press <b>Cinematic</b> for a close-up camera tour with smooth speed, or <b>Walk View</b> to walk on foot.</p>
       <a class="back-home" href="/">← Back to home page</a>
     </div>
   </div>
@@ -158,6 +159,7 @@
           <option value="2">Wide third-person</option>
           <option value="3">Inspection camera</option>
           <option value="overview">3D full view (all sides)</option>
+          <option value="cinematic">Cinematic tour (close-up camera)</option>
           <option value="top">Top view (whole hospital)</option>
         </select>
       </div>
@@ -192,6 +194,6 @@
     <p id="loading-text">Loading hospital model…</p>
   </div>
 
-  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=20"></script>
+  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=22"></script>
 </body>
 </html>

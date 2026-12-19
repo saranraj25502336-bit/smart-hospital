@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { Environment, meshoptReady } from './environment.js?v=5';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
-import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=7';
+import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=8';
+import { WheelchairPair } from './wheelchair.js?v=2';
 import { InteractionSystem } from './interactions.js?v=7';
 import { EnhancedNPCSystem } from './npcs-enhanced.js?v=11';
 import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=8';
@@ -113,6 +114,7 @@ let interactions = null;
 let audio = null;
 let input = null;
 let hospitalProps = null;
+let wheelchair = null;
 let tpcClock = null;
 let fpsSmooth = 60;
 let toastTimer = 0;
@@ -186,12 +188,15 @@ function updateCamBadge() {
   const mode = tpc.mode;
   const el = $('cam-mode-name');
   if (el) {
-    if (ovActive) el.textContent = overview.presetName === 'top' ? 'Top view' : 'Cinematic overview';
+    if (ovActive) el.textContent = overview.presetName === 'top' ? 'Top view'
+      : overview.presetName === 'cinematic' ? 'Cinematic tour' : '3D full view';
     else el.textContent = mode.label.replace(' third-person', '').replace(' camera', '');
   }
   const sel = $('set-cam-mode');
   if (sel) {
-    sel.value = ovActive ? (overview.presetName === 'top' ? 'top' : 'overview') : String(tpc.modeIndex);
+    sel.value = ovActive
+      ? (overview.presetName === 'top' ? 'top' : overview.presetName === 'cinematic' ? 'cinematic' : 'overview')
+      : String(tpc.modeIndex);
   }
 }
 
@@ -207,23 +212,35 @@ function updateOverviewUI() {
   if (bar) bar.classList.toggle('hidden', !active);
   document.body.classList.toggle('overview-active', active);
   if (overview) {
+    const fBtn = $('ov-full');
     const cBtn = $('ov-cinematic');
     const tBtn = $('ov-top');
     const aBtn = $('ov-auto');
+    if (fBtn) fBtn.classList.toggle('active', active && overview.presetName === 'full');
     if (cBtn) cBtn.classList.toggle('active', active && overview.presetName === 'cinematic');
     if (tBtn) tBtn.classList.toggle('active', active && overview.presetName === 'top');
     if (aBtn) {
       const topMode = active && overview.presetName === 'top';
-      aBtn.classList.toggle('active', !!overview.autoOrbit && !topMode);
-      aBtn.textContent = overview.autoOrbit ? 'Auto orbit: on' : 'Auto orbit: off';
-      aBtn.disabled = topMode;
-      aBtn.title = topMode ? 'Auto orbit applies to the cinematic overview' : '';
+      const cineMode = active && overview.presetName === 'cinematic';
+      aBtn.classList.toggle('active', cineMode ? true : (!!overview.autoOrbit && !topMode));
+      aBtn.textContent = cineMode ? 'Tour: playing' : (overview.autoOrbit ? 'Auto orbit: on' : 'Auto orbit: off');
+      aBtn.disabled = topMode || cineMode;
+      aBtn.title = topMode ? 'Auto orbit applies to the 3D full view'
+        : cineMode ? 'The cinematic tour plays automatically' : '';
+    }
+    const hint = $('overview-hint');
+    if (hint && active) {
+      hint.textContent = overview.presetName === 'cinematic'
+        ? 'Close-up cinematic tour · moving smoothly with changing speed · drag to look around · pick 3D view, Top view or Walk View to take control'
+        : overview.presetName === 'top'
+          ? 'Drag to rotate map · WASD / joystick to pan · +/− to zoom · T top view · 3D view or Cinematic below'
+          : 'Drag to rotate all sides (left/right + up/down) · WASD / joystick to pan · Wheel or +/− to zoom · Cinematic for close-up tour · Walk View to walk';
     }
   }
   updateCamBadge();
 }
 
-function enterOverview(preset = 'cinematic') {
+function enterOverview(preset = 'full') {
   if (!overview || !player || !state.started) return;
   if (state.infoOpen) closeInfo();
   if (state.paused) {
@@ -236,7 +253,7 @@ function enterOverview(preset = 'cinematic') {
   setPrompt('', false);
   input.setPointerLockEnabled(false);
   const fromTarget = new THREE.Vector3(player.pos.x, 1.4, player.pos.z);
-  overview.enter(preset === 'top' ? 'top' : 'cinematic', camera.position.clone(), fromTarget);
+  overview.enter(preset || 'full', camera.position.clone(), fromTarget);
   updateOverviewUI();
   audio.ui();
 }
@@ -257,14 +274,14 @@ function toggleOverview(preset) {
     if (preset) setOverviewPreset(preset);
     else exitOverview();
   } else {
-    enterOverview(preset || 'cinematic');
+    enterOverview(preset || 'full');
   }
 }
 
 function setOverviewPreset(name) {
   if (!overview) return;
   if (!overview.active) { enterOverview(name); return; }
-  overview.setPreset(name === 'top' ? 'top' : 'cinematic');
+  overview.setPreset(name || 'full');
   updateOverviewUI();
   audio.ui();
 }
@@ -701,7 +718,7 @@ function startGame() {
   // First show the whole hospital from above. The Walk View button (or O / T)
   // switches to walking on foot. Add ?walk=1 to skip the overview.
   if (params.get('walk') === '1') input.requestPointer();
-  else enterOverview('cinematic');
+  else enterOverview('full');
 }
 
 function openPause() {
@@ -796,7 +813,7 @@ function frame() {
         if (input.consumePress('overview')) toggleOverview();
         if (input.consumePress('topView')) {
           if (overview && overview.active) {
-            setOverviewPreset(overview.presetName === 'top' ? 'cinematic' : 'top');
+            setOverviewPreset(overview.presetName === 'top' ? 'full' : 'top');
           } else {
             enterOverview('top');
           }
@@ -813,7 +830,7 @@ function frame() {
         const zoom = input.consumeZoom();
         if (zoom) overview.zoom(zoom);
         if (input.consumePress('camCycle')) {
-          setOverviewPreset(overview.presetName === 'top' ? 'cinematic' : 'top');
+          setOverviewPreset(overview.presetName === 'top' ? 'full' : 'top');
         }
         const move = input.getMove();
         overview.pan(move.forward, move.right, dt);
@@ -862,6 +879,10 @@ function frame() {
     updateNpcOverlay();
     if (state.started && !state.paused) updateAutoGreet();
     if (state.started && !state.paused) updateNavigation();
+    if (wheelchair) {
+      wheelchair.overviewActive = !!(overview && overview.active);
+      if (!state.paused) wheelchair.update(dt, state.started ? player.pos : null);
+    }
     renderer.render(scene, camera);
     drawCalls = renderer.info.render.calls;
     renderedTris = renderer.info.render.triangles;
@@ -1070,6 +1091,12 @@ async function boot() {
     await enhancedNpcs.initialize();
     console.log('Main: EnhancedNPCSystem initialized successfully');
 
+    // Patient in a wheelchair, pushed by a helper around the lobby.
+    loadingText.textContent = 'Setting up the lobby…';
+    wheelchair = new WheelchairPair(scene);
+    await wheelchair.init();
+    window.__game.wheelchair = wheelchair;
+
     const ui = {
       setPrompt,
       toast,
@@ -1095,6 +1122,7 @@ async function boot() {
     });
     $('btn-overview').addEventListener('click', () => toggleOverview());
     $('ov-walk')?.addEventListener('click', () => exitOverview());
+    $('ov-full').addEventListener('click', () => setOverviewPreset('full'));
     $('ov-cinematic').addEventListener('click', () => setOverviewPreset('cinematic'));
     $('ov-top').addEventListener('click', () => setOverviewPreset('top'));
     $('ov-auto').addEventListener('click', () => {
@@ -1116,8 +1144,8 @@ async function boot() {
     $('ov-exit').addEventListener('click', () => exitOverview());
     $('set-cam-mode').addEventListener('change', (e) => {
       const value = e.target.value;
-      if (value === 'overview' || value === 'top') {
-        enterOverview(value === 'top' ? 'top' : 'cinematic');
+      if (value === 'overview' || value === 'top' || value === 'cinematic') {
+        enterOverview(value === 'overview' ? 'full' : value);
         return;
       }
       if (overview && overview.active) exitOverview({ requestPointer: false, silent: true });
