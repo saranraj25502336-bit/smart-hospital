@@ -112,7 +112,13 @@ def inject_csrf():
 
     def doctor_photo_url(doc):
         path = doctor_photo_path(doc)
-        return url_for('static', filename=path) if path else ''
+        if not path:
+            return ''
+        url = url_for('static', filename=path)
+        # Cache-bust the transparent doctor cut-outs so old JPG photos are not reused.
+        if path.startswith('img/doctors/') and path.endswith('.webp'):
+            url += '?v=cutout2'
+        return url
 
     return {
         'csrf_token': generate_csrf_token(),

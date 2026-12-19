@@ -6,7 +6,7 @@
   <title>MediCare AI · Hospital Explorer 3D</title>
   <link rel="icon" href="data:,">
   <link rel="preload" href="/hospital-model" as="fetch" crossorigin="anonymous">
-  <link rel="stylesheet" href="/static/viewer/hospital-game/styles.css?v=7">
+  <link rel="stylesheet" href="/static/viewer/hospital-game/styles.css?v=9">
   <script type="importmap">
   {
     "imports": {
@@ -29,6 +29,7 @@
       </div>
     </div>
     <div id="top-actions">
+      <a id="btn-back" class="hud-btn" href="/" title="Back to home page" aria-label="Back to home page">← Back</a>
       <button type="button" id="btn-depts" class="hud-btn" title="Choose a department" aria-label="Choose a department">Depts</button>
       <button type="button" id="btn-overview" class="hud-btn" title="Cinematic overview (O)" aria-label="Toggle cinematic overview">Overview</button>
       <button type="button" id="btn-sound" class="hud-btn" title="Toggle sound" aria-label="Toggle sound">Sound on</button>
@@ -69,7 +70,7 @@
     </div>
     <div id="prompt" class="hidden"><span class="keycap" id="prompt-key">E</span><span id="prompt-text">Interact</span></div>
     <div id="toast" class="hidden"></div>
-    <div id="desktop-hint">W A S D move · Mouse look · Shift sprint · Space jump · E interact · V camera · O overview · T top view · Wheel zoom · ESC menu</div>
+    <div id="desktop-hint">W A S D move · Drag mouse to look · Shift sprint · Space jump · E talk · V camera · O overview · T top view · Wheel zoom · ESC menu</div>
     <div id="fps" class="hidden"></div>
   </div>
 
@@ -94,7 +95,7 @@
       <p class="lead">Step into the hospital as the on-call doctor. Walk through the main entrance, visit reception, explore all twelve departments and interact with doors, equipment and staff. Switch to the cinematic overview or top view at any time to watch the whole hospital in action.</p>
       <div class="controls-grid desktop-only">
         <div><b>W A S D</b><span>Walk and strafe</span></div>
-        <div><b>Mouse</b><span>Rotate camera 360°</span></div>
+        <div><b>Drag mouse</b><span>Rotate camera 360°</span></div>
         <div><b>Shift</b><span>Sprint</span></div>
         <div><b>Space</b><span>Jump</span></div>
         <div><b>E</b><span>Open doors and interact</span></div>
@@ -114,7 +115,8 @@
         <div><b>Jump</b><span>Jump on the spot</span></div>
       </div>
       <button type="button" id="btn-enter" class="primary">Open Full Hospital View</button>
-      <p class="tiny">Opens the full top view of the hospital first. Press <b>Walk View</b> inside to walk on foot.</p>
+      <p class="tiny">Opens the full top view of the hospital first. Press <b>Walk View</b> inside to walk on foot. Drag the mouse to look around; all buttons stay clickable.</p>
+      <a class="back-home" href="/">← Back to home page</a>
     </div>
   </div>
 
@@ -178,6 +180,7 @@
       <div class="row">
         <button type="button" id="btn-resume" class="primary">Resume</button>
         <button type="button" id="btn-restart" class="secondary">Respawn at entrance</button>
+        <a class="back-home" href="/">← Back to home</a>
       </div>
       <p class="tiny links">Other views: <a href="/hospital-viewer">3D floor-plan viewer</a> · <a href="/general-medicine">General Medicine room</a></p>
     </div>
@@ -189,6 +192,6 @@
     <p id="loading-text">Loading hospital model…</p>
   </div>
 
-  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=13"></script>
+  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=16"></script>
 </body>
 </html>
