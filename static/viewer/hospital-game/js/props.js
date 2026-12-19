@@ -36,6 +36,16 @@ export const PROP_FILES = [
   'q-medieval-megakit-Balcony_Cross_Corner.glb',
   'retro-booth-Computer_Structure.glb',
   'tomb-chaser-2-Column01_Art.glb',
+  '3d-palm-tree.glb',
+  '3d-tree-fruit.glb',
+  '3d-silver-sedan-car-with-black-wheels.glb',
+  '3d-red-perodua-bezza-sedan-car.glb',
+  'transit-bench-01.glb',
+  'wr_reception_chair.glb',
+  'wr_reception_phone.glb',
+  'wr_round_table.glb',
+  'wr_coffee_table.glb',
+  'wr_waiting_chair.glb',
 ];
 
 const PI = Math.PI;
@@ -148,22 +158,101 @@ const LAYOUT = [
     { x: -20.7, z: -24.0, ry: 0, scale: 1.0 },
   ] },
 
+  // ---- Extracted from Hospital+waiting+room_main_unbaked.obj --------------
+  // Reception desk chairs (behind west & east counters)
+  { file: 'wr_reception_chair.glb', places: [
+    { x: -6.8, z: 10.2, ry: 0, scale: 0.72, collide: false },
+    { x: 6.8, z: 10.2, ry: 0, scale: 0.72, collide: false },
+  ] },
+  // Reception desk phones (on counter top y = 1.02)
+  { file: 'wr_reception_phone.glb', places: [
+    { x: -5.4, z: 11.45, ry: PI, scale: 0.42, y: 1.02, collide: false },
+    { x: 5.4, z: 11.45, ry: PI, scale: 0.42, y: 1.02, collide: false },
+  ] },
+  // Waiting room chair clusters in west & east lobby wings
+  { file: 'wr_waiting_chair.glb', places: [
+    { x: -16.5, z: 15.8, ry: 0, scale: 0.54, collide: false },
+    { x: 16.5, z: 15.8, ry: PI, scale: 0.54, collide: false },
+  ] },
+  // Waiting room coffee tables & round side tables
+  { file: 'wr_coffee_table.glb', places: [
+    { x: -16.5, z: 13.6, ry: 0, scale: 0.42, collide: false },
+    { x: 16.5, z: 13.6, ry: 0, scale: 0.42, collide: false },
+  ] },
+  { file: 'wr_round_table.glb', places: [
+    { x: -19.8, z: 15.8, ry: 0, scale: 0.85, collide: false },
+    { x: 19.8, z: 15.8, ry: 0, scale: 0.85, collide: false },
+    { x: -12.6, z: -15.5, ry: 0, scale: 0.75, collide: false },
+    { x: 12.6, z: -15.5, ry: 0, scale: 0.75, collide: false },
+  ] },
+
   // ---- Exterior: ambulance parked on the drop-off apron -------------------
   { file: 'car-kit-ambulance.glb', places: [
-    { x: -8.5, z: 27.6, ry: HALF_PI, scale: 1.45 },
+    { x: -8.5, z: 27.6, ry: HALF_PI, scale: 1.45, collide: false },
+    { x: -21.0, z: 27.6, ry: HALF_PI, scale: 1.45, collide: false },
+  ] },
+
+  // ---- Exterior: realistic parked visitor & staff cars --------------------
+  { file: '3d-silver-sedan-car-with-black-wheels.glb', places: [
+    { x: 11.5, z: 29.0, ry: 0, scale: 2.3, collide: false },
+    { x: 18.5, z: 29.0, ry: 0, scale: 2.3, collide: false },
+    { x: -28.0, z: -33.2, ry: PI, scale: 2.3, collide: false },
+    { x: 12.0, z: -33.2, ry: PI, scale: 2.3, collide: false },
+  ] },
+  { file: '3d-red-perodua-bezza-sedan-car.glb', places: [
+    { x: 8.0, z: 29.0, ry: 0, scale: 2.25, collide: false },
+    { x: 15.0, z: 29.0, ry: 0, scale: 2.25, collide: false },
+    { x: 22.0, z: 29.0, ry: 0, scale: 2.25, collide: false },
+    { x: -22.0, z: -33.2, ry: PI, scale: 2.25, collide: false },
+    { x: 18.0, z: -33.2, ry: PI, scale: 2.25, collide: false },
+    { x: 2.0, z: 33.4, ry: -HALF_PI, scale: 2.25, collide: false },
+  ] },
+
+  // ---- Exterior: outdoor waiting benches on the front plaza ---------------
+  { file: 'transit-bench-01.glb', places: [
+    { x: -6.5, z: 23.0, ry: 0, scale: 1.05, collide: false },
+    { x: 6.5, z: 23.0, ry: 0, scale: 1.05, collide: false },
+    { x: -15.5, z: 23.0, ry: 0, scale: 1.05, collide: false },
+    { x: 15.5, z: 23.0, ry: 0, scale: 1.05, collide: false },
+  ] },
+
+  // ---- Exterior: realistic palm & fruit shade trees -----------------------
+  { file: '3d-palm-tree.glb', places: [
+    { x: -39.5, z: 23.5, ry: 0.4, scale: 7.8, collide: false },
+    { x: -39.5, z: -4.0, ry: 1.2, scale: 8.4, collide: false },
+    { x: -39.5, z: -26.0, ry: 2.1, scale: 7.4, collide: false },
+    { x: 39.5, z: 23.5, ry: 1.7, scale: 8.0, collide: false },
+    { x: 39.5, z: -4.0, ry: 2.6, scale: 8.2, collide: false },
+    { x: 39.5, z: -26.0, ry: 0.3, scale: 7.5, collide: false },
+    { x: -14.0, z: 42.5, ry: 1.9, scale: 7.6, collide: false },
+    { x: 14.0, z: 42.5, ry: 2.4, scale: 7.9, collide: false },
+    { x: -12.0, z: 22.3, ry: 0.4, scale: 5.8, collide: false },
+    { x: 12.0, z: 22.3, ry: 1.4, scale: 5.8, collide: false },
+  ] },
+  { file: '3d-tree-fruit.glb', places: [
+    { x: -39.5, z: 9.5, ry: 0.6, scale: 6.2, collide: false },
+    { x: -39.5, z: -15.5, ry: 1.8, scale: 5.9, collide: false },
+    { x: 39.5, z: 9.5, ry: 1.1, scale: 6.3, collide: false },
+    { x: 39.5, z: -15.5, ry: 2.5, scale: 5.8, collide: false },
+    { x: -30.0, z: 42.5, ry: 0.6, scale: 6.4, collide: false },
+    { x: 30.0, z: 42.5, ry: 0.2, scale: 6.2, collide: false },
+    { x: -32.0, z: -41.0, ry: 0.8, scale: 6.6, collide: false },
+    { x: -6.0, z: -41.0, ry: 2.0, scale: 6.0, collide: false },
+    { x: 6.0, z: -41.0, ry: 1.1, scale: 6.2, collide: false },
+    { x: 32.0, z: -41.0, ry: 2.7, scale: 6.5, collide: false },
   ] },
 ];
 
-function configureMesh(obj) {
+function configureMesh(obj, castShadows = true) {
   obj.traverse((o) => {
     if (!o.isMesh) return;
-    o.castShadow = true;
+    o.castShadow = castShadows;
     o.receiveShadow = true;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
       if (!m) continue;
       if ('envMapIntensity' in m) m.envMapIntensity = 0.75;
-      if (m.map && 'anisotropy' in m.map) m.map.anisotropy = 4;
+      if (m.map && 'anisotropy' in m.map) m.map.anisotropy = 2;
     }
   });
 }
@@ -215,25 +304,197 @@ export class HospitalProps {
     return this;
   }
 
-  _addExterior() {
-    // Drop-off apron and pavement outside the main entrance (south side).
-    const mat = new THREE.MeshStandardMaterial({ color: 0x3c4248, roughness: 0.94, metalness: 0.02 });
-    mat.name = 'exterior_asphalt';
-    const apron = new THREE.Mesh(new THREE.PlaneGeometry(54, 15.8), mat);
-    apron.name = 'PROP_exterior_apron';
-    apron.rotation.x = -HALF_PI;
-    apron.position.set(0, 0.003, 29.05);
-    apron.receiveShadow = true;
-    this.group.add(apron);
+  _makeCampusSignTexture(line1, line2, bgHex, accentHex) {
+    const c = document.createElement('canvas');
+    c.width = 768;
+    c.height = 192;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgHex || '#0b3d35';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = accentHex || '#14b8a6';
+    ctx.fillRect(0, 0, c.width, 14);
+    ctx.fillRect(0, c.height - 14, c.width, 14);
+    // Medical cross emblem on the left
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(92, 96, 52, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(79, 60, 26, 72);
+    ctx.fillRect(56, 83, 72, 26);
+    // Hospital title
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 58px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(line1, 168, 78);
+    ctx.fillStyle = '#99f6e4';
+    ctx.font = 'bold 28px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(line2, 168, 134);
+    const tex = new THREE.CanvasTexture(c);
+    if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
 
-    const walkMat = new THREE.MeshStandardMaterial({ color: 0x9ba4a8, roughness: 0.9, metalness: 0.02 });
-    walkMat.name = 'exterior_pavement';
-    const walk = new THREE.Mesh(new THREE.PlaneGeometry(28, 1.6), walkMat);
-    walk.name = 'PROP_exterior_pavement';
-    walk.rotation.x = -HALF_PI;
-    walk.position.set(0, 0.006, 21.95);
-    walk.receiveShadow = true;
-    this.group.add(walk);
+  _addExterior() {
+    const ext = new THREE.Group();
+    ext.name = 'HOSPITAL_EXTERIOR_CAMPUS';
+    this.group.add(ext);
+
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x5d8c52, roughness: 0.96, metalness: 0.0 });
+    const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x3b4249, roughness: 0.92, metalness: 0.02 });
+    const walkMat = new THREE.MeshStandardMaterial({ color: 0xc2cbc9, roughness: 0.86, metalness: 0.02 });
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f4 });
+    const redBayMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+    const tealMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.36, metalness: 0.25 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x9aa5ad, roughness: 0.28, metalness: 0.78 });
+    const canopyGlassMat = new THREE.MeshStandardMaterial({
+      color: 0x7dd3c8, transparent: true, opacity: 0.42, roughness: 0.08, metalness: 0.12, depthWrite: false,
+    });
+    const whiteTrimMat = new THREE.MeshStandardMaterial({ color: 0xeef4f2, roughness: 0.55, metalness: 0.08 });
+    const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff7dc });
+
+    // 1. Broad landscaped campus lawn (eliminates floating empty void)
+    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(180, 145), grassMat);
+    lawn.rotation.x = -HALF_PI;
+    lawn.position.set(0, -0.04, 2);
+    lawn.receiveShadow = true;
+    ext.add(lawn);
+
+    // 2. Concrete perimeter sidewalks & front plaza around the building
+    const perimeterPad = new THREE.Mesh(new THREE.PlaneGeometry(73.6, 54.4), walkMat);
+    perimeterPad.rotation.x = -HALF_PI;
+    perimeterPad.position.set(0, -0.015, -2.2);
+    perimeterPad.receiveShadow = true;
+    ext.add(perimeterPad);
+
+    // 3. Front drop-off driveway, parking apron & main boulevard road
+    const frontApron = new THREE.Mesh(new THREE.PlaneGeometry(76, 15.2), asphaltMat);
+    frontApron.rotation.x = -HALF_PI;
+    frontApron.position.set(0, 0.002, 31.8);
+    frontApron.receiveShadow = true;
+    ext.add(frontApron);
+
+    // Connecting side service roads (west & east)
+    for (const sx of [-42.5, 42.5]) {
+      const sideRoad = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 68), asphaltMat);
+      sideRoad.rotation.x = -HALF_PI;
+      sideRoad.position.set(sx, 0.001, -0.5);
+      sideRoad.receiveShadow = true;
+      ext.add(sideRoad);
+    }
+
+    // Rear staff parking lot
+    const rearLot = new THREE.Mesh(new THREE.PlaneGeometry(82, 11.2), asphaltMat);
+    rearLot.rotation.x = -HALF_PI;
+    rearLot.position.set(0, 0.002, -33.4);
+    rearLot.receiveShadow = true;
+    ext.add(rearLot);
+
+    // 4. Painted road markings: dashed centerline, zebra crosswalk, parking stalls & ambulance bay
+    for (let x = -36; x <= 36; x += 6) {
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.22), stripeMat);
+      dash.rotation.x = -HALF_PI;
+      dash.position.set(x, 0.012, 35.6);
+      ext.add(dash);
+    }
+    // Zebra crosswalk straight into Main Entrance
+    for (let i = -3; i <= 3; i++) {
+      const zebra = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 3.8), stripeMat);
+      zebra.rotation.x = -HALF_PI;
+      zebra.position.set(i * 1.15, 0.013, 35.6);
+      ext.add(zebra);
+    }
+    // East front visitor parking stalls
+    for (let x = 6.2; x <= 27.2; x += 3.5) {
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 5.2), stripeMat);
+      line.rotation.x = -HALF_PI;
+      line.position.set(x, 0.012, 29.0);
+      ext.add(line);
+    }
+    // Rear staff parking stalls
+    for (let x = -30; x <= 24; x += 6) {
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 5.0), stripeMat);
+      line.rotation.x = -HALF_PI;
+      line.position.set(x, 0.012, -33.2);
+      ext.add(line);
+    }
+    // Red ambulance emergency bay outline
+    const ambStrip = new THREE.Mesh(new THREE.PlaneGeometry(22, 0.24), redBayMat);
+    ambStrip.rotation.x = -HALF_PI;
+    ambStrip.position.set(-14.5, 0.013, 25.1);
+    ext.add(ambStrip);
+
+    // 5. Architectural Main Entrance Canopy / Porte-Cochère + Fascia Sign
+    const canopyRoof = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.34, 6.2), tealMat);
+    canopyRoof.position.set(0, 4.15, 24.0);
+    canopyRoof.castShadow = false;
+    canopyRoof.receiveShadow = true;
+    ext.add(canopyRoof);
+
+    const canopyGlass = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.08, 5.2), canopyGlassMat);
+    canopyGlass.position.set(0, 4.02, 24.0);
+    ext.add(canopyGlass);
+
+    for (const cx of [-4.6, 4.6]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.05, 16), steelMat);
+      col.position.set(cx, 2.025, 26.2);
+      col.castShadow = false;
+      ext.add(col);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.36, 0.82), whiteTrimMat);
+      base.position.set(cx, 0.18, 26.2);
+      ext.add(base);
+    }
+
+    const fasciaTex = this._makeCampusSignTexture('SM SMART HOSPITAL', '24/7 EMERGENCY · OUTPATIENT · DIAGNOSTICS', '#0b3d35', '#14b8a6');
+    const fasciaMat = new THREE.MeshStandardMaterial({
+      map: fasciaTex, emissive: new THREE.Color(0xffffff), emissiveMap: fasciaTex, emissiveIntensity: 0.28, roughness: 0.35,
+    });
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(11.4, 2.1, 0.28), [
+      tealMat, tealMat, tealMat, tealMat, fasciaMat, tealMat,
+    ]);
+    fascia.position.set(0, 5.25, 26.92);
+    fascia.castShadow = true;
+    ext.add(fascia);
+
+    // 6. Clean modern parapet roof trim around the 68 × 48 m hospital shell
+    const addParapet = (x, z, w, d) => {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 0.38, d), tealMat);
+      beam.position.set(x, 3.82, z);
+      ext.add(beam);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.12, d + 0.08), whiteTrimMat);
+      cap.position.set(x, 4.05, z);
+      ext.add(cap);
+    };
+    addParapet(0, -26.85, 68.2, 0.45);
+    addParapet(0, 20.85, 68.2, 0.45);
+    addParapet(-33.85, -3.0, 0.45, 48.1);
+    addParapet(33.85, -3.0, 0.45, 48.1);
+
+    // 7. Front boulevard monument sign
+    const monBase = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.65, 0.55), whiteTrimMat);
+    monBase.position.set(-10.5, 0.325, 40.6);
+    monBase.castShadow = true;
+    ext.add(monBase);
+    const monBoard = new THREE.Mesh(new THREE.BoxGeometry(4.1, 1.35, 0.26), [
+      tealMat, tealMat, tealMat, tealMat, fasciaMat, fasciaMat,
+    ]);
+    monBoard.position.set(-10.5, 1.32, 40.6);
+    monBoard.castShadow = true;
+    ext.add(monBoard);
+
+    // 8. Campus streetlamps along the front driveway & rear lot
+    const addLamp = (x, z) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.8, 10), steelMat);
+      pole.position.set(x, 2.4, z);
+      ext.add(pole);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.28), lampGlowMat);
+      head.position.set(x, 4.82, z);
+      ext.add(head);
+    };
+    for (const lx of [-28, -14, 14, 28]) addLamp(lx, 39.2);
+    for (const lx of [-24, 0, 24]) addLamp(lx, -39.0);
   }
 
   _place(file, gltf, place) {
@@ -243,7 +504,9 @@ export class HospitalProps {
     obj.position.set(0, 0, 0);
     obj.rotation.set(0, place.ry || 0, 0);
     obj.scale.setScalar(scale);
-    configureMesh(obj);
+    // High-poly exterior trees & cars skip shadow casting to keep FPS smooth on integrated GPUs.
+    const isHeavyExterior = /^3d-(palm-tree|tree-fruit|silver-sedan|red-perodua)|^car-kit-|^transit-bench|^wr_/i.test(file);
+    configureMesh(obj, !isHeavyExterior);
 
     // Measure at the origin so any authored pivot offset is compensated and
     // the prop rests exactly on the floor (or on a specified surface height).

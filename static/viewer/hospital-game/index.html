@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>MediCare AI · Hospital Explorer 3D</title>
-  <link rel="icon" href="data:,">
+  <title>SM Smart Hospital · 3D Explorer</title>
+  <link rel="icon" href="/static/img/logo-smart-hospital.png">
   <link rel="preload" href="/hospital-model" as="fetch" crossorigin="anonymous">
-  <link rel="stylesheet" href="/static/viewer/hospital-game/styles.css?v=9">
+  <link rel="stylesheet" href="/static/viewer/hospital-game/styles.css?v=12">
   <script type="importmap">
   {
     "imports": {
@@ -17,15 +17,21 @@
   </script>
 </head>
 <body>
-  <div id="stage"><canvas id="scene" aria-label="Third-person view of the MediCare AI smart hospital"></canvas></div>
+  <div id="stage"><canvas id="scene" aria-label="Third-person view of SM Smart Hospital"></canvas></div>
 
   <!-- HUD -->
   <div id="hud">
-    <div id="location" class="hud-pill">
-      <span id="loc-dot"></span>
-      <div>
-        <small>Location</small>
-        <strong id="loc-name">Main Lobby</strong>
+    <div id="hud-left">
+      <a id="brand-chip" class="hud-pill brand-chip" href="/" title="SM Smart Hospital home" aria-label="SM Smart Hospital">
+        <img src="/static/img/logo-smart-hospital.png" alt="SM Smart Hospital logo">
+        <span>SM Smart Hospital</span>
+      </a>
+      <div id="location" class="hud-pill">
+        <span id="loc-dot"></span>
+        <div>
+          <small>Location</small>
+          <strong id="loc-name">Main Lobby</strong>
+        </div>
       </div>
     </div>
     <div id="top-actions">
@@ -40,11 +46,17 @@
     <div id="nav-hud" class="hidden" role="status" aria-live="polite">
       <span class="nav-compass" aria-hidden="true"><span id="nav-arrow">➤</span></span>
       <div class="nav-copy">
-        <small>Navigate to</small>
+        <div class="nav-top-row">
+          <small id="nav-subtitle">Navigate to</small>
+          <span id="nav-dist"></span>
+        </div>
         <strong id="nav-name"></strong>
-        <span id="nav-dist"></span>
+        <span id="nav-instruction">Calculating walking route…</span>
       </div>
-      <button type="button" id="nav-clear" title="Stop navigation" aria-label="Stop navigation">×</button>
+      <div class="nav-actions">
+        <button type="button" id="nav-restart" title="Recalculate route" aria-label="Restart navigation">↻</button>
+        <button type="button" id="nav-clear" title="Cancel navigation" aria-label="Cancel navigation">×</button>
+      </div>
     </div>
 
     <!-- Spoken NPC caption -->
@@ -71,6 +83,17 @@
     </div>
     <div id="prompt" class="hidden"><span class="keycap" id="prompt-key">E</span><span id="prompt-text">Interact</span></div>
     <div id="toast" class="hidden"></div>
+
+    <!-- Bottom-left interactive floor minimap -->
+    <div id="minimap-panel" aria-label="Hospital floor minimap">
+      <div class="minimap-head">
+        <span>Floor Map</span>
+        <button type="button" id="minimap-toggle" title="Toggle minimap" aria-label="Toggle minimap">−</button>
+      </div>
+      <canvas id="minimap-canvas" width="240" height="172"></canvas>
+      <div class="minimap-foot">Tap any room to navigate</div>
+    </div>
+
     <div id="desktop-hint">W A S D move · Drag mouse to look · Shift sprint · Space jump · E talk · V camera · O overview · T top view · Wheel zoom · ESC menu</div>
     <div id="fps" class="hidden"></div>
   </div>
@@ -92,7 +115,15 @@
   <!-- Start screen -->
   <div id="start-screen" class="overlay">
     <div class="card start-card">
-      <div class="brand-row"><div class="mark">+</div><div><h1>MediCare AI <span>Hospital Explorer</span></h1><p>Third-person hospital simulation · 68 × 48 m · 12 departments</p></div></div>
+      <div class="brand-row">
+        <div class="brand-logo-wrap">
+          <img src="/static/img/logo-smart-hospital.png" alt="SM Smart Hospital logo">
+        </div>
+        <div>
+          <h1>SM <span>SMART HOSPITAL</span></h1>
+          <p>Interactive 3D Hospital Explorer · 68 × 48 m · 12 departments</p>
+        </div>
+      </div>
       <p class="lead">Step into the hospital as the on-call doctor. Walk through the main entrance, visit reception, explore all twelve departments and interact with doors, equipment and staff. Switch to the cinematic overview or top view at any time to watch the whole hospital in action.</p>
       <div class="controls-grid desktop-only">
         <div><b>W A S D</b><span>Walk and strafe</span></div>
@@ -116,19 +147,39 @@
         <div><b>Jump</b><span>Jump on the spot</span></div>
       </div>
       <button type="button" id="btn-enter" class="primary">Open Full Hospital View</button>
-      <p class="tiny">Opens the full 3D view of the hospital first; it turns around all sides. Inside, press <b>Cinematic</b> to tour the lobby materials and all 12 department interiors with a smooth slow/fast camera, or <b>Walk View</b> to walk on foot.</p>
+      <p class="tiny">Opens the full 3D view of the hospital first; it turns around all sides. Inside, press <b>Cinematic</b> for a close-up camera tour with smooth speed, or <b>Walk View</b> to walk on foot.</p>
       <a class="back-home" href="/">← Back to home page</a>
     </div>
   </div>
 
-  <!-- Department quick-jump panel + floating department names -->
-  <div id="dept-panel" class="hidden" role="dialog" aria-label="Departments">
+  <!-- Department quick-jump panel + corridor preview + floating department names -->
+  <div id="dept-panel" class="hidden" role="dialog" aria-label="Indoor Navigation">
     <div class="dept-panel-head">
-      <strong>Departments</strong>
-      <button type="button" id="dept-close" aria-label="Close departments">×</button>
+      <div class="dept-panel-brand">
+        <img src="/static/img/logo-smart-hospital.png" alt="SM Smart Hospital">
+        <div>
+          <strong>Indoor Navigation</strong>
+          <small>From: <span id="dept-from-name">Main Lobby</span></small>
+        </div>
+      </div>
+      <button type="button" id="dept-close" aria-label="Close navigation panel">×</button>
     </div>
-    <p class="dept-panel-hint">Tap a department to show the path and arrow.</p>
+    <div class="dept-search-wrap">
+      <input type="search" id="dept-search" placeholder="Search department, code or wing…" autocomplete="off" aria-label="Search departments">
+    </div>
+    <div id="corridor-preview" class="hidden">
+      <div class="preview-head">
+        <div>
+          <strong id="corridor-preview-title">Department</strong>
+          <small id="corridor-preview-meta">Corridor route preview</small>
+        </div>
+        <button type="button" id="corridor-preview-go">Go →</button>
+      </div>
+      <canvas id="corridor-preview-canvas" width="276" height="106"></canvas>
+    </div>
+    <p class="dept-panel-hint">Select a department for turn-by-turn corridor directions.</p>
     <ul id="dept-list"></ul>
+    <p id="dept-empty" class="dept-empty hidden">No matching departments found.</p>
   </div>
   <div id="dept-labels" aria-label="Department markers"></div>
   <div id="npc-bubble" class="hidden" aria-hidden="true"></div>
@@ -188,12 +239,29 @@
     </div>
   </div>
 
-  <!-- Loading -->
-  <div id="loading">
-    <div class="spinner"></div>
-    <p id="loading-text">Loading hospital model…</p>
+  <!-- Arrival notification banner -->
+  <div id="arrival-banner" class="hidden" role="alert" aria-live="assertive">
+    <div class="arrival-icon">✓</div>
+    <div class="arrival-copy">
+      <small>You have arrived</small>
+      <strong id="arrival-name">Department</strong>
+      <span id="arrival-detail">Press E / Talk at the door for information.</span>
+    </div>
+    <div class="arrival-actions">
+      <button type="button" id="arrival-restart" class="arrival-btn secondary">Re-route</button>
+      <button type="button" id="arrival-close" class="arrival-btn primary">Done</button>
+    </div>
   </div>
 
-  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=36"></script>
+  <!-- Loading -->
+  <div id="loading">
+    <div class="loading-logo-wrap">
+      <img src="/static/img/logo-smart-hospital.png" alt="SM Smart Hospital logo">
+    </div>
+    <div class="spinner"></div>
+    <p id="loading-text">Loading SM Smart Hospital model…</p>
+  </div>
+
+  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=30"></script>
 </body>
 </html>

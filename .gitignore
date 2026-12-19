@@ -29,3 +29,8 @@ task_progress.json
 sim-*.png
 map-3d-embed*.png
 _smoke_*.png
+
+# Local backups & unoptimized oversized raw models
+backup_hospital_game/
+static/models/new/Hospital+waiting+room_main_unbaked.obj
+static/models/new/door.glb

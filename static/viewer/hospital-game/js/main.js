@@ -1,17 +1,16 @@
-// MediCare AI - Third-person hospital exploration game bootstrap.
+// SM Smart Hospital - Third-person hospital exploration game bootstrap.
 import * as THREE from 'three';
 import { Environment, meshoptReady } from './environment.js?v=9';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
-import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=15';
-import { WheelchairPair } from './wheelchair.js?v=5';
-import { WaitingPeople } from './waiting-people.js?v=4';
+import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=8';
+import { WheelchairPair } from './wheelchair.js?v=2';
 import { InteractionSystem } from './interactions.js?v=7';
 import { EnhancedNPCSystem } from './npcs-enhanced.js?v=11';
-import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=11';
+import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=8';
 import { AmbientAudio } from './audio.js?v=5';
 import { InputController } from './input.js?v=6';
-import { HospitalProps } from './props.js?v=7';
+import { HospitalProps } from './props.js?v=11';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
@@ -30,7 +29,7 @@ const loadingText = $('loading-text');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setClearColor(0xdfeaee, 1);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.02;
+renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -38,9 +37,9 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xdce8ec);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.08, 240);
 
-const hemi = new THREE.HemisphereLight(0xf6faff, 0xa7a28f, 0.82);
+const hemi = new THREE.HemisphereLight(0xf5f9fa, 0x9ea8a5, 0.85);
 scene.add(hemi);
-const keyLight = new THREE.DirectionalLight(0xfff2dd, 1.85);
+const keyLight = new THREE.DirectionalLight(0xfff8ee, 1.82);
 keyLight.position.set(24, 36, 18);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);
@@ -73,7 +72,7 @@ function buildEnvironment() {
     env.add(m);
     disposables.push(geo, mat);
   };
-  addBox(120, 80, 120, [0.42, 0.45, 0.48], [0, 0, 0]);
+  addBox(120, 80, 120, [0.46, 0.50, 0.54], [0, 0, 0]);
   const addPanel = (w, h, rgb, pos, rot) => {
     const geo = new THREE.PlaneGeometry(w, h);
     const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(rgb[0], rgb[1], rgb[2]), side: THREE.DoubleSide });
@@ -83,11 +82,16 @@ function buildEnvironment() {
     env.add(m);
     disposables.push(geo, mat);
   };
-  addPanel(46, 46, [6.0, 5.9, 5.5], [0, 30, 0], [Math.PI / 2, 0, 0]);
-  addPanel(40, 24, [2.4, 3.4, 4.0], [-56, 10, 0], [0, Math.PI / 2, 0]);
-  addPanel(40, 24, [2.4, 3.4, 4.0], [56, 10, 0], [0, -Math.PI / 2, 0]);
-  addPanel(36, 22, [2.8, 2.4, 1.9], [0, 9, 58], [0, Math.PI, 0]);
-  addPanel(100, 100, [0.36, 0.37, 0.35], [0, -32, 0], [-Math.PI / 2, 0, 0]);
+  // Overhead hospital LED daylight banks
+  addPanel(54, 48, [6.6, 6.5, 6.2], [0, 30, 0], [Math.PI / 2, 0, 0]);
+  addPanel(20, 12, [4.8, 5.2, 5.6], [-22, 26, -12], [Math.PI / 2, 0, 0]);
+  addPanel(20, 12, [4.8, 5.2, 5.6], [22, 26, 8], [Math.PI / 2, 0, 0]);
+  // Cool sky fill windows
+  addPanel(44, 26, [2.6, 3.6, 4.3], [-56, 10, 0], [0, Math.PI / 2, 0]);
+  addPanel(44, 26, [2.6, 3.6, 4.3], [56, 10, 0], [0, -Math.PI / 2, 0]);
+  // Warm entrance daylight bounce
+  addPanel(40, 24, [3.2, 2.8, 2.2], [0, 9, 58], [0, Math.PI, 0]);
+  addPanel(100, 100, [0.40, 0.42, 0.41], [0, -32, 0], [-Math.PI / 2, 0, 0]);
   const rt = pmrem.fromScene(env, 0.04);
   pmrem.dispose();
   disposables.forEach((d) => d.dispose());
@@ -116,7 +120,6 @@ let audio = null;
 let input = null;
 let hospitalProps = null;
 let wheelchair = null;
-let waitingPeople = null;
 let tpcClock = null;
 let fpsSmooth = 60;
 let toastTimer = 0;
@@ -127,7 +130,35 @@ let drawCalls = 0;
 let renderedTris = 0;
 let frameCount = 0;
 let npcCaption = null;
-const nav = { dept: null, goal: null, path: [], pathIndex: 0, arrow: null, line: null, deptLabels: [], els: {} };
+// Verified mapping between 3D game_data.json codes and 2D hospital_map.py department IDs.
+// Used ONLY to enrich room/wing/doctor metadata from /api/map/<id> — coordinates are never mixed.
+const DEPT_BACKEND_ID = {
+  GM: 1,
+  CARD: 2,
+  ORTH: 3,
+  PAED: 4,
+  NEURO: 5,
+  DERM: 6,
+  ENT: 7,
+  OPHT: 8,
+};
+const nav = {
+  dept: null,
+  lastDeptCode: null,
+  goal: null,
+  path: [],
+  pathIndex: 0,
+  arrow: null,
+  line: null,
+  routeGroup: null,
+  routeChevrons: [],
+  destMarker: null,
+  deptLabels: [],
+  els: {},
+  metaCache: {},
+  recalcTimer: 0,
+  lastInstruction: '',
+};
 const _navProj = new THREE.Vector3();
 const _navCamDir = new THREE.Vector3();
 
@@ -233,7 +264,7 @@ function updateOverviewUI() {
     const hint = $('overview-hint');
     if (hint && active) {
       hint.textContent = overview.presetName === 'cinematic'
-        ? 'Cinematic tour: lobby materials first, then all 12 department interiors with the camera sweeping around the equipment in each room · smooth slow/fast camera · drag to look around · scroll or +/- to zoom · pick 3D view, Top view or Walk View to take control'
+        ? 'Close-up cinematic tour · moving smoothly with changing speed · drag to look around · pick 3D view, Top view or Walk View to take control'
         : overview.presetName === 'top'
           ? 'Drag to rotate map · WASD / joystick to pan · +/− to zoom · T top view · 3D view or Cinematic below'
           : 'Drag to rotate all sides (left/right + up/down) · WASD / joystick to pan · Wheel or +/− to zoom · Cinematic for close-up tour · Walk View to walk';
@@ -294,8 +325,8 @@ function applyQuality(q) {
   // and a smaller shadow map. High restores full sharpness.
   let pr = Math.min(window.devicePixelRatio || 1, 1.25);
   let sm = 1024;
-  if (q === 'balanced') { pr = Math.min(window.devicePixelRatio || 1, 0.9); sm = 512; }
-  else if (q === 'high') { pr = Math.min(window.devicePixelRatio || 1, 2.0); sm = 2048; }
+  if (q === 'balanced') { pr = Math.min(window.devicePixelRatio || 1, 1.0); sm = 512; }
+  else if (q === 'high') { pr = Math.min(window.devicePixelRatio || 1, 1.85); sm = 2048; }
   else if (input && input.mobile) { pr = Math.min(window.devicePixelRatio || 1, 1.0); sm = 512; }
   renderer.setPixelRatio(pr);
   if (keyLight.shadow.map) { keyLight.shadow.map.dispose(); keyLight.shadow.map = null; }
@@ -336,6 +367,8 @@ function updateLocation() {
   if (loc.name !== lastLocName) {
     lastLocName = loc.name;
     $('loc-name').textContent = loc.name;
+    const fromEl = $('dept-from-name');
+    if (fromEl) fromEl.textContent = loc.name;
     $('loc-dot').style.background = loc.color;
     $('loc-dot').style.boxShadow = '0 0 0 3px ' + loc.color + '33';
   }
@@ -527,15 +560,45 @@ function updateNpcOverlay() {
   bubble.style.top = ((-_navProj.y * 0.5 + 0.5) * window.innerHeight - 8).toFixed(1) + 'px';
 }
 
+function getDeptWingHint(d) {
+  const rowMap = { 1: 'North wing', 2: 'Mid wing', 3: 'South wing' };
+  const side = d.cx < 0 ? 'West' : 'East';
+  return side + ' · ' + (rowMap[d.row] || 'Ground floor');
+}
+
+function fetchDeptMetadata(code) {
+  const backendId = DEPT_BACKEND_ID[code];
+  if (!backendId) return Promise.resolve(null);
+  if (nav.metaCache[code]) return Promise.resolve(nav.metaCache[code]);
+  return fetch('/api/map/' + backendId + '?from=entrance')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((json) => {
+      if (json && json.success && json.destination) {
+        nav.metaCache[code] = {
+          room: json.destination.room || '',
+          wing: json.destination.wing || '',
+          doctor: json.destination.doctor || '',
+        };
+        return nav.metaCache[code];
+      }
+      return null;
+    })
+    .catch(() => null);
+}
+
 function setupDepartments() {
   if (!data || !data.departments) return;
   const list = $('dept-list');
   const labelsEl = $('dept-labels');
+  const searchEl = $('dept-search');
+  const emptyEl = $('dept-empty');
   if (!list || !labelsEl) return;
   list.innerHTML = '';
   labelsEl.innerHTML = '';
   nav.deptLabels = [];
   nav.els.items = {};
+  nav.els.rows = [];
+
   data.departments.forEach((d) => {
     const li = document.createElement('li');
     const btn = document.createElement('button');
@@ -545,17 +608,115 @@ function setupDepartments() {
     const dot = document.createElement('span');
     dot.className = 'dept-dot';
     dot.style.background = d.accent || '#0f766e';
+    const textWrap = document.createElement('span');
+    textWrap.className = 'dept-item-copy';
     const nm = document.createElement('span');
+    nm.className = 'dept-item-name';
     nm.textContent = d.name;
+    const sub = document.createElement('small');
+    sub.className = 'dept-item-sub';
+    sub.textContent = d.code + ' · ' + getDeptWingHint(d);
+    textWrap.appendChild(nm);
+    textWrap.appendChild(sub);
     btn.appendChild(dot);
-    btn.appendChild(nm);
+    btn.appendChild(textWrap);
+let previewDeptCode = null;
+function renderCorridorPreview(dept) {
+  const wrap = $('corridor-preview');
+  const canvasEl = $('corridor-preview-canvas');
+  const titleEl = $('corridor-preview-title');
+  const metaEl = $('corridor-preview-meta');
+  if (!wrap || !canvasEl || !dept || !player) return;
+  previewDeptCode = dept.code;
+  wrap.classList.remove('hidden');
+  if (titleEl) titleEl.textContent = dept.name;
+
+  const side = dept.doorZ >= dept.cz ? 1 : -1;
+  const goal = { x: dept.cx, z: dept.doorZ + side * 1.05 };
+  let path = null;
+  if (enhancedNpcs && enhancedNpcs.navGraph) {
+    try { path = enhancedNpcs.navGraph.findPath(player.pos.x, player.pos.z, goal.x, goal.z); } catch (e) { path = null; }
+  }
+  const simple = path && path.length ? simplifyNavPath(path) : null;
+  let distM = 0;
+  if (simple) {
+    let lx = player.pos.x, lz = player.pos.z;
+    for (const pt of simple) { distM += Math.hypot(pt.x - lx, pt.z - lz); lx = pt.x; lz = pt.z; }
+    distM += Math.hypot(goal.x - lx, goal.z - lz);
+  }
+  if (metaEl) {
+    metaEl.textContent = simple
+      ? Math.max(1, Math.round(distM)) + ' m · ' + getDeptWingHint(dept)
+      : 'Route unavailable from current spot';
+  }
+
+  const ctx = canvasEl.getContext('2d');
+  if (!ctx) return;
+  const w = canvasEl.width, h = canvasEl.height;
+  const minX = -34.2, maxX = 34.2, minZ = -27.2, maxZ = 21.2;
+  const pad = 6;
+  const sx = (w - pad * 2) / (maxX - minX);
+  const sy = (h - pad * 2) / (maxZ - minZ);
+  const tx = (wx) => pad + (wx - minX) * sx;
+  const ty = (wz) => pad + (wz - minZ) * sy;
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#0c2b26';
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle floorplan room boxes
+  for (const d of (data.departments || [])) {
+    const isSel = d.code === dept.code;
+    ctx.fillStyle = isSel ? (d.accent || '#14b8a6') : 'rgba(255,255,255,0.08)';
+    ctx.globalAlpha = isSel ? 0.78 : 1;
+    ctx.fillRect(tx(d.cx - 7.6), ty(d.cz - 4.9), 15.2 * sx, 9.8 * sy);
+    ctx.globalAlpha = 1;
+    if (isSel) {
+      ctx.strokeStyle = '#99f6e4';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(tx(d.cx - 7.6), ty(d.cz - 4.9), 15.2 * sx, 9.8 * sy);
+    }
+  }
+
+  // Corridor path line (no straight-line fallback through walls)
+  if (simple && simple.length) {
+    ctx.beginPath();
+    ctx.moveTo(tx(player.pos.x), ty(player.pos.z));
+    for (const pt of simple) ctx.lineTo(tx(pt.x), ty(pt.z));
+    ctx.lineTo(tx(goal.x), ty(goal.z));
+    ctx.strokeStyle = '#2dd4bf';
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+
+  // Start dot (player) & destination dot
+  ctx.beginPath();
+  ctx.arc(tx(player.pos.x), ty(player.pos.z), 3.6, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(tx(goal.x), ty(goal.z), 4.0, 0, Math.PI * 2);
+  ctx.fillStyle = '#2dd4bf';
+  ctx.fill();
+}
+
+    btn.addEventListener('mouseenter', () => renderCorridorPreview(d));
+    btn.addEventListener('focus', () => renderCorridorPreview(d));
     btn.addEventListener('click', () => {
+      renderCorridorPreview(d);
       setNavTarget(d.code);
       $('dept-panel')?.classList.add('hidden');
     });
     li.appendChild(btn);
     list.appendChild(li);
     nav.els.items[d.code] = btn;
+    nav.els.rows.push({
+      li,
+      dept: d,
+      searchText: (d.name + ' ' + d.code + ' ' + getDeptWingHint(d) + ' ' + (d.services || []).join(' ')).toLowerCase(),
+    });
 
     const lbl = document.createElement('button');
     lbl.type = 'button';
@@ -568,15 +729,56 @@ function setupDepartments() {
     const side = d.doorZ >= d.cz ? 1 : -1;
     nav.deptLabels.push({ dept: d, el: lbl, x: d.cx, y: 3.05, z: d.doorZ + side * 0.45 });
   });
-  $('btn-depts')?.addEventListener('click', () => $('dept-panel')?.classList.toggle('hidden'));
+
+  if (searchEl) {
+    searchEl.addEventListener('input', () => {
+      const q = searchEl.value.trim().toLowerCase();
+      let visible = 0;
+      for (const row of nav.els.rows) {
+        const match = !q || row.searchText.includes(q);
+        row.li.classList.toggle('hidden', !match);
+        if (match) visible++;
+      }
+      if (emptyEl) emptyEl.classList.toggle('hidden', visible > 0);
+    });
+  }
+
+  $('btn-depts')?.addEventListener('click', () => {
+    const panel = $('dept-panel');
+    if (!panel) return;
+    const willOpen = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden');
+    if (willOpen) {
+      const targetDept = (nav.dept || (data.departments && data.departments[0]));
+      if (targetDept) renderCorridorPreview(targetDept);
+      if (searchEl) setTimeout(() => searchEl.focus(), 60);
+    }
+  });
+  $('corridor-preview-go')?.addEventListener('click', () => {
+    if (previewDeptCode) {
+      setNavTarget(previewDeptCode);
+      $('dept-panel')?.classList.add('hidden');
+    }
+  });
   $('dept-close')?.addEventListener('click', () => $('dept-panel')?.classList.add('hidden'));
   $('nav-clear')?.addEventListener('click', clearNavigation);
+  $('nav-restart')?.addEventListener('click', () => {
+    if (nav.dept) setNavTarget(nav.dept.code, false);
+    else if (nav.lastDeptCode) setNavTarget(nav.lastDeptCode, false);
+  });
+  $('arrival-close')?.addEventListener('click', () => $('arrival-banner')?.classList.add('hidden'));
+  $('arrival-restart')?.addEventListener('click', () => {
+    $('arrival-banner')?.classList.add('hidden');
+    if (nav.lastDeptCode) setNavTarget(nav.lastDeptCode, false);
+  });
 }
 
 function updateDeptLabels() {
   if (!nav.deptLabels || !nav.deptLabels.length || !player) return;
   camera.getWorldDirection(_navCamDir);
   const w = window.innerWidth, h = window.innerHeight;
+  const ovActive = !!(overview && overview.active);
+  const maxDist = ovActive ? 170 : 52;
   for (const item of nav.deptLabels) {
     _navProj.set(item.x, item.y, item.z);
     const dx = _navProj.x - camera.position.x;
@@ -584,17 +786,20 @@ function updateDeptLabels() {
     const dz = _navProj.z - camera.position.z;
     const dist = Math.hypot(dx, dy, dz);
     const facing = (dx * _navCamDir.x + dy * _navCamDir.y + dz * _navCamDir.z) > 0.35;
-    const ovActive = !!(overview && overview.active);
-    const maxDist = ovActive ? 170 : 52;
     _navProj.project(camera);
-    if (!facing || _navProj.z > 1 || dist > maxDist) { item.el.style.display = 'none'; continue; }
+    if (!facing || _navProj.z > 1 || dist > maxDist) {
+      if (item._vis !== false) { item.el.style.display = 'none'; item._vis = false; }
+      continue;
+    }
     const x = (_navProj.x * 0.5 + 0.5) * w;
     const y = (-_navProj.y * 0.5 + 0.5) * h;
-    item.el.style.display = 'block';
-    item.el.style.left = x.toFixed(1) + 'px';
-    item.el.style.top = y.toFixed(1) + 'px';
-    item.el.style.opacity = (ovActive ? 0.95 : Math.max(0.35, Math.min(1, 1 - (dist - 18) / 40))).toFixed(2);
-    item.el.classList.toggle('is-target', !!(nav.dept && nav.dept.code === item.dept.code));
+    const op = ovActive ? 0.95 : Math.max(0.35, Math.min(1, 1 - (dist - 18) / 40));
+    if (item._vis !== true) { item.el.style.display = 'block'; item._vis = true; }
+    if (item._lx === undefined || Math.abs(x - item._lx) > 0.6) { item.el.style.left = x.toFixed(1) + 'px'; item._lx = x; }
+    if (item._ly === undefined || Math.abs(y - item._ly) > 0.6) { item.el.style.top = y.toFixed(1) + 'px'; item._ly = y; }
+    if (item._lo === undefined || Math.abs(op - item._lo) > 0.025) { item.el.style.opacity = op.toFixed(2); item._lo = op; }
+    const isTgt = !!(nav.dept && nav.dept.code === item.dept.code);
+    if (item._tgt !== isTgt) { item.el.classList.toggle('is-target', isTgt); item._tgt = isTgt; }
   }
 }
 
@@ -602,12 +807,12 @@ function ensureNavArrow() {
   if (nav.arrow) return nav.arrow;
   const group = new THREE.Group();
   group.name = 'NAV_ARROW';
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.95, depthTest: false });
+  const mat = new THREE.MeshBasicMaterial({ color: 0x0d9488, transparent: true, opacity: 0.95, depthTest: false });
   const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.55, 12), mat);
   cone.rotation.x = Math.PI / 2;
   cone.position.z = 0.32;
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.06, 0.55), mat);
-  tail.position.z = -0.08;
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.50), mat);
+  tail.position.z = -0.06;
   group.add(cone, tail);
   group.traverse((o) => { if (o.isMesh) { o.renderOrder = 22; o.frustumCulled = false; } });
   group.visible = false;
@@ -616,45 +821,248 @@ function ensureNavArrow() {
   return group;
 }
 
-function setNavTarget(code, silent) {
-  if (!data || !player) return null;
-  const dept = (data.departments || []).find(d => d.code === code);
-  if (!dept) return null;
-  if (overview && overview.active) exitOverview({ requestPointer: false, silent: true });
-  nav.dept = dept;
-  const side = dept.doorZ >= dept.cz ? 1 : -1;
-  nav.goal = { x: dept.cx, z: dept.doorZ + side * 1.05 };
-  let path = null;
-  if (enhancedNpcs && enhancedNpcs.navGraph) {
-    try { path = enhancedNpcs.navGraph.findPath(player.pos.x, player.pos.z, nav.goal.x, nav.goal.z); } catch (err) { path = null; }
-  }
-  if (!path || !path.length) path = [{ x: nav.goal.x, z: nav.goal.z }];
-  nav.path = path;
-  nav.pathIndex = 0;
+function disposeNavRoute() {
   if (nav.line) {
     scene.remove(nav.line);
     nav.line.geometry.dispose();
     nav.line.material.dispose();
     nav.line = null;
   }
-  const pts = path.map(p => new THREE.Vector3(p.x, 0.08, p.z));
-  pts.push(new THREE.Vector3(nav.goal.x, 0.08, nav.goal.z));
-  const geo = new THREE.BufferGeometry().setFromPoints(pts);
-  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({
-    color: new THREE.Color(dept.accent || '#ffd166'), transparent: true, opacity: 0.95, depthTest: false,
-  }));
-  line.renderOrder = 18;
+  if (nav.routeGroup) {
+    nav.routeGroup.traverse((o) => {
+      if (o.isMesh) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      }
+    });
+    scene.remove(nav.routeGroup);
+    nav.routeGroup = null;
+  }
+  nav.routeChevrons = [];
+  if (nav.destMarker) {
+    nav.destMarker.traverse((o) => {
+      if (o.isMesh) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      }
+    });
+    scene.remove(nav.destMarker);
+    nav.destMarker = null;
+  }
+}
+
+function simplifyNavPath(rawPts) {
+  if (!rawPts || rawPts.length <= 2) return rawPts ? rawPts.slice() : [];
+  const out = [rawPts[0]];
+  for (let i = 1; i < rawPts.length - 1; i++) {
+    const a = out[out.length - 1];
+    const b = rawPts[i];
+    const c = rawPts[i + 1];
+    const v1x = b.x - a.x, v1z = b.z - a.z;
+    const v2x = c.x - b.x, v2z = c.z - b.z;
+    const l1 = Math.hypot(v1x, v1z), l2 = Math.hypot(v2x, v2z);
+    if (l1 < 0.05) continue;
+    const dot = (v1x * v2x + v1z * v2z) / ((l1 * l2) || 1);
+    if (dot < 0.992 || Math.hypot(b.x - a.x, b.z - a.z) > 6.5) out.push(b);
+  }
+  out.push(rawPts[rawPts.length - 1]);
+  return out;
+}
+
+function buildRouteVisuals(pathPts, accentHex) {
+  disposeNavRoute();
+  if (!pathPts || pathPts.length < 2) return;
+  const routeColor = new THREE.Color('#14b8a6');
+  const group = new THREE.Group();
+  group.name = 'NAV_ROUTE_GROUP';
+
+  // Continuous visible floor ribbon (triangle strip) — crisp on integrated GPUs
+  const halfW = 0.24;
+  const positions = [];
+  const indices = [];
+  const yFloor = 0.065;
+  for (let i = 0; i < pathPts.length; i++) {
+    const cur = pathPts[i];
+    const prev = pathPts[Math.max(0, i - 1)];
+    const next = pathPts[Math.min(pathPts.length - 1, i + 1)];
+    let tx = next.x - prev.x;
+    let tz = next.z - prev.z;
+    const len = Math.hypot(tx, tz) || 1;
+    tx /= len;
+    tz /= len;
+    const nx = -tz;
+    const nz = tx;
+    positions.push(cur.x + nx * halfW, yFloor, cur.z + nz * halfW);
+    positions.push(cur.x - nx * halfW, yFloor, cur.z - nz * halfW);
+    if (i < pathPts.length - 1) {
+      const base = i * 2;
+      indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    }
+  }
+  const ribbonGeo = new THREE.BufferGeometry();
+  ribbonGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  ribbonGeo.setIndex(indices);
+  ribbonGeo.computeVertexNormals();
+  const ribbonMat = new THREE.MeshBasicMaterial({
+    color: routeColor,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const ribbon = new THREE.Mesh(ribbonGeo, ribbonMat);
+  ribbon.renderOrder = 16;
+  ribbon.frustumCulled = false;
+  group.add(ribbon);
+
+  // Subtle bright center guide line
+  const linePts = pathPts.map((p) => new THREE.Vector3(p.x, 0.085, p.z));
+  const lineGeo = new THREE.BufferGeometry().setFromPoints(linePts);
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false });
+  const line = new THREE.Line(lineGeo, lineMat);
+  line.renderOrder = 17;
   line.frustumCulled = false;
   scene.add(line);
   nav.line = line;
+
+  // Directional chevrons spaced along the floor route
+  const chevShape = new THREE.Shape();
+  chevShape.moveTo(0, 0.24);
+  chevShape.lineTo(0.24, -0.10);
+  chevShape.lineTo(0.14, -0.18);
+  chevShape.lineTo(0, 0.04);
+  chevShape.lineTo(-0.14, -0.18);
+  chevShape.lineTo(-0.24, -0.10);
+  chevShape.closePath();
+  const chevGeo = new THREE.ShapeGeometry(chevShape);
+  chevGeo.rotateX(-Math.PI / 2);
+
+  const chevrons = [];
+  let accum = 0.8;
+  for (let i = 0; i < pathPts.length - 1; i++) {
+    const a = pathPts[i];
+    const b = pathPts[i + 1];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const segLen = Math.hypot(dx, dz);
+    if (segLen < 0.05) continue;
+    const yaw = Math.atan2(dx, dz);
+    let dist = accum;
+    while (dist <= segLen - 0.6) {
+      const t = dist / segLen;
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const m = new THREE.Mesh(chevGeo, mat);
+      m.position.set(a.x + dx * t, 0.09, a.z + dz * t);
+      m.rotation.y = yaw;
+      m.renderOrder = 18;
+      m.frustumCulled = false;
+      group.add(m);
+      chevrons.push({ mesh: m, phase: chevrons.length * 0.45 });
+      dist += 2.1;
+    }
+    accum = Math.max(0.6, dist - segLen);
+  }
+  scene.add(group);
+  nav.routeGroup = group;
+  nav.routeChevrons = chevrons;
+
+  // Floating destination marker at target entrance
+  const end = pathPts[pathPts.length - 1];
+  const dest = new THREE.Group();
+  dest.name = 'NAV_DEST_MARKER';
+  dest.position.set(end.x, 0, end.z);
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: routeColor,
+    transparent: true,
+    opacity: 0.88,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.62, 28), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.09;
+  ring.renderOrder = 19;
+  const pinMat = new THREE.MeshBasicMaterial({ color: routeColor, transparent: true, opacity: 0.95 });
+  const pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), pinMat);
+  pin.position.y = 1.65;
+  pin.renderOrder = 21;
+  dest.add(ring, pin);
+  dest.userData = { ring, pin };
+  scene.add(dest);
+  nav.destMarker = dest;
+}
+
+function setNavTarget(code, silent) {
+  if (!data || !player) return null;
+  const dept = (data.departments || []).find(d => d.code === code);
+  if (!dept) return null;
+  $('arrival-banner')?.classList.add('hidden');
+  if (overview && overview.active) exitOverview({ requestPointer: false, silent: true });
+
+  const side = dept.doorZ >= dept.cz ? 1 : -1;
+  const goal = { x: dept.cx, z: dept.doorZ + side * 1.05 };
+
+  // Strictly use the 3D navigation graph — NO straight-line fallback through walls.
+  let rawPath = null;
+  if (enhancedNpcs && enhancedNpcs.navGraph) {
+    try {
+      rawPath = enhancedNpcs.navGraph.findPath(player.pos.x, player.pos.z, goal.x, goal.z);
+    } catch (err) {
+      rawPath = null;
+    }
+  }
+  if (!rawPath || !rawPath.length) {
+    clearNavigation();
+    if (!silent) toast('Route unavailable from your current position to ' + dept.name + '.');
+    return null;
+  }
+
+  const path = simplifyNavPath(rawPath);
+  nav.dept = dept;
+  nav.lastDeptCode = dept.code;
+  nav.goal = goal;
+  nav.path = path;
+  nav.pathIndex = 0;
+  nav.recalcTimer = 0;
+  nav.lastInstruction = '';
+
+  const visualPts = [{ x: player.pos.x, z: player.pos.z }, ...path];
+  const lastPt = visualPts[visualPts.length - 1];
+  if (Math.hypot(lastPt.x - goal.x, lastPt.z - goal.z) > 0.35) {
+    visualPts.push(goal);
+  }
+  buildRouteVisuals(visualPts, dept.accent || '#0f766e');
   ensureNavArrow().visible = true;
+
   $('nav-hud')?.classList.remove('hidden');
   const nameEl = $('nav-name');
   if (nameEl) nameEl.textContent = dept.name;
-  const distEl = $('nav-dist');
-  if (distEl) distEl.textContent = Math.round(Math.hypot(dept.cx - player.pos.x, nav.goal.z - player.pos.z)) + ' m · follow arrow';
+  const subEl = $('nav-subtitle');
+  if (subEl) subEl.textContent = getDeptWingHint(dept);
+  const instEl = $('nav-instruction');
+  if (instEl) instEl.textContent = 'Follow the floor route ahead';
+
+  // Enrich subtitle with verified room/wing metadata from /api/map/<id> (no coord mixing)
+  fetchDeptMetadata(dept.code).then((meta) => {
+    if (!meta || !nav.dept || nav.dept.code !== dept.code) return;
+    const sEl = $('nav-subtitle');
+    if (sEl) {
+      const parts = [];
+      if (meta.room) parts.push('Room ' + meta.room);
+      if (meta.wing) parts.push(meta.wing);
+      if (parts.length) sEl.textContent = parts.join(' · ');
+    }
+  });
+
   Object.entries(nav.els.items || {}).forEach(([k, el]) => el.classList.toggle('is-target', k === code));
-  if (!silent) toast('Follow the arrow to ' + dept.name);
+  if (!silent) toast('Navigating to ' + dept.name + ' — follow the floor arrows.');
+  updateNavigation();
   return dept.code;
 }
 
@@ -663,49 +1071,329 @@ function clearNavigation() {
   nav.goal = null;
   nav.path = [];
   nav.pathIndex = 0;
+  nav.lastInstruction = '';
+  nav.recalcTimer = 0;
   if (nav.arrow) nav.arrow.visible = false;
-  if (nav.line) {
-    scene.remove(nav.line);
-    nav.line.geometry.dispose();
-    nav.line.material.dispose();
-    nav.line = null;
-  }
+  disposeNavRoute();
   $('nav-hud')?.classList.add('hidden');
   if (nav.els.items) Object.values(nav.els.items).forEach(el => el.classList.remove('is-target'));
   if (nav.deptLabels) nav.deptLabels.forEach(i => i.el.classList.remove('is-target'));
 }
 
+function computeRemainingDistance(px, pz) {
+  if (!nav.path || !nav.path.length) return nav.goal ? Math.hypot(nav.goal.x - px, nav.goal.z - pz) : 0;
+  let dist = 0;
+  let lx = px, lz = pz;
+  for (let i = nav.pathIndex; i < nav.path.length; i++) {
+    const pt = nav.path[i];
+    dist += Math.hypot(pt.x - lx, pt.z - lz);
+    lx = pt.x;
+    lz = pt.z;
+  }
+  if (nav.goal) dist += Math.hypot(nav.goal.x - lx, nav.goal.z - lz);
+  return dist;
+}
+
+function computeTurnInstruction(px, pz) {
+  if (!nav.path || nav.path.length < 2) return 'Proceed straight to the entrance';
+  const curWp = nav.path[Math.min(nav.pathIndex, nav.path.length - 1)];
+  const nextWp = nav.path[Math.min(nav.pathIndex + 1, nav.path.length - 1)];
+  const distToWp = Math.hypot(curWp.x - px, curWp.z - pz);
+  if (nav.pathIndex >= nav.path.length - 1) {
+    return distToWp < 3.0 ? 'Arriving at ' + nav.dept.name + ' entrance' : 'Continue straight to ' + nav.dept.name;
+  }
+  const v1x = curWp.x - px, v1z = curWp.z - pz;
+  const v2x = nextWp.x - curWp.x, v2z = nextWp.z - curWp.z;
+  const l1 = Math.hypot(v1x, v1z) || 1;
+  const l2 = Math.hypot(v2x, v2z) || 1;
+  const cross = (v1x * v2z - v1z * v2x) / (l1 * l2); // >0 right turn in XZ? wait: let's verify sign
+  const dot = (v1x * v2x + v1z * v2z) / (l1 * l2);
+  const angleDeg = Math.acos(Math.max(-1, Math.min(1, dot))) * 180 / Math.PI;
+  const distStr = Math.max(1, Math.round(distToWp)) + ' m';
+  if (angleDeg < 28) return 'Go straight for ' + distStr;
+  if (angleDeg > 135) return 'Turn around ahead (' + distStr + ')';
+  // In Three.js (+X east, +Z south, Y up):
+  // Forward = (v1x, v1z), Right = (-v1z, v1x) => dot(Right, v2) = -v1z*v2x + v1x*v2z = cross
+  const turnDir = cross > 0 ? 'right' : 'left';
+  if (distToWp <= 3.5) return 'Turn ' + turnDir + ' now';
+  return 'In ' + distStr + ', turn ' + turnDir;
+}
+
 function updateNavigation() {
   if (!nav.dept || !nav.goal || !player || !tpc) return;
   const p = player.pos;
+  const now = performance.now();
+
   let wp = { x: nav.goal.x, z: nav.goal.z };
   if (nav.path && nav.path.length) {
-    while (nav.pathIndex < nav.path.length - 1 && Math.hypot(p.x - nav.path[nav.pathIndex].x, p.z - nav.path[nav.pathIndex].z) < 0.85) nav.pathIndex++;
+    while (nav.pathIndex < nav.path.length - 1 && Math.hypot(p.x - nav.path[nav.pathIndex].x, p.z - nav.path[nav.pathIndex].z) < 1.05) {
+      nav.pathIndex++;
+    }
     const node = nav.path[Math.min(nav.pathIndex, nav.path.length - 1)];
     if (node) wp = node;
   }
+
+  // Auto-recalculate if player strays > 2.6 m off current waypoint segment (throttled)
+  const distToCurWp = Math.hypot(wp.x - p.x, wp.z - p.z);
+  nav.recalcTimer += 0.016;
+  if (nav.recalcTimer > 1.2 && distToCurWp > 3.2 && enhancedNpcs && enhancedNpcs.navGraph) {
+    nav.recalcTimer = 0;
+    const prevCode = nav.dept.code;
+    const newRaw = enhancedNpcs.navGraph.findPath(p.x, p.z, nav.goal.x, nav.goal.z);
+    if (newRaw && newRaw.length) {
+      nav.path = simplifyNavPath(newRaw);
+      nav.pathIndex = 0;
+      buildRouteVisuals([{ x: p.x, z: p.z }, ...nav.path, nav.goal], nav.dept.accent || '#0f766e');
+    } else {
+      clearNavigation();
+      toast('Route unavailable from your current position to ' + prevCode + '.');
+      return;
+    }
+  }
+
   const dx = wp.x - p.x, dz = wp.z - p.z;
   const dWp = Math.hypot(dx, dz);
   const arrow = nav.arrow;
   if (arrow) {
-    arrow.position.set(p.x, 0.16 + Math.sin(performance.now() * 0.004) * 0.03, p.z);
+    arrow.position.set(p.x, 0.16 + Math.sin(now * 0.004) * 0.03, p.z);
     if (dWp > 0.05) arrow.rotation.y = Math.atan2(dx, dz);
-    arrow.scale.setScalar(1 + Math.sin(performance.now() * 0.006) * 0.08);
+    arrow.scale.setScalar(1 + Math.sin(now * 0.006) * 0.08);
   }
+
+  // Animate floor chevrons subtly toward destination
+  if (nav.routeChevrons && nav.routeChevrons.length) {
+    const t = now * 0.0045;
+    for (const c of nav.routeChevrons) {
+      c.mesh.material.opacity = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(t - c.phase));
+    }
+  }
+  // Pulse floating destination marker
+  if (nav.destMarker && nav.destMarker.userData) {
+    const { ring, pin } = nav.destMarker.userData;
+    const pulse = 1 + Math.sin(now * 0.005) * 0.14;
+    ring.scale.setScalar(pulse);
+    pin.position.y = 1.65 + Math.sin(now * 0.004) * 0.18;
+    pin.rotation.y = now * 0.0018;
+  }
+
   const dirX = dx / (dWp || 1), dirZ = dz / (dWp || 1);
   const fx = -Math.sin(tpc.yaw), fz = -Math.cos(tpc.yaw);
   const rx = Math.cos(tpc.yaw), rz = -Math.sin(tpc.yaw);
   const rel = Math.atan2(dirX * rx + dirZ * rz, dirX * fx + dirZ * fz);
   const arrowEl = $('nav-arrow');
   if (arrowEl) arrowEl.style.transform = 'rotate(' + (rel * 180 / Math.PI - 90).toFixed(1) + 'deg)';
-  const goalDx = nav.goal.x - p.x, goalDz = nav.goal.z - p.z;
-  const goalDist = Math.hypot(goalDx, goalDz);
+
+  const goalDist = Math.hypot(nav.goal.x - p.x, nav.goal.z - p.z);
+  const remDist = computeRemainingDistance(p.x, p.z);
   const distEl = $('nav-dist');
-  if (distEl) distEl.textContent = Math.round(goalDist) + ' m · follow arrow';
-  if (goalDist < 1.35) {
-    toast('You reached ' + nav.dept.name + '. Press E / Talk at the door.');
-    clearNavigation();
+  if (distEl) distEl.textContent = Math.max(1, Math.round(remDist)) + ' m';
+
+  const inst = computeTurnInstruction(p.x, p.z);
+  if (inst !== nav.lastInstruction) {
+    nav.lastInstruction = inst;
+    const instEl = $('nav-instruction');
+    if (instEl) instEl.textContent = inst;
   }
+
+  if (goalDist < 1.55) {
+    const arrivedDept = nav.dept;
+    clearNavigation();
+    if (audio && audio.chime) audio.chime();
+    const banner = $('arrival-banner');
+    const aName = $('arrival-name');
+    const aDetail = $('arrival-detail');
+    if (aName) aName.textContent = arrivedDept.name;
+    if (aDetail) aDetail.textContent = 'You are at the ' + arrivedDept.name + ' entrance. Press E / Talk for details.';
+    if (banner) banner.classList.remove('hidden');
+    toast('Arrived at ' + arrivedDept.name + '. Press E / Talk at the door.');
+  }
+}
+
+// --- bottom-left interactive minimap -----------------------------------------
+const minimap = {
+  canvas: null,
+  ctx: null,
+  panel: null,
+  collapsed: false,
+  bounds: { minX: -34.2, maxX: 34.2, minZ: -27.2, maxZ: 21.2 },
+};
+
+function minimapWorldToCanvas(wx, wz, w, h) {
+  const b = minimap.bounds;
+  const pad = 8;
+  const sx = (w - pad * 2) / (b.maxX - b.minX);
+  const sy = (h - pad * 2) / (b.maxZ - b.minZ);
+  return {
+    x: pad + (wx - b.minX) * sx,
+    y: pad + (wz - b.minZ) * sy,
+    sx,
+    sy,
+  };
+}
+
+function setupMinimap() {
+  const canvasEl = $('minimap-canvas');
+  const panelEl = $('minimap-panel');
+  const toggleEl = $('minimap-toggle');
+  if (!canvasEl || !panelEl) return;
+  minimap.canvas = canvasEl;
+  minimap.ctx = canvasEl.getContext('2d');
+  minimap.panel = panelEl;
+
+  if (toggleEl) {
+    toggleEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      minimap.collapsed = !minimap.collapsed;
+      panelEl.classList.toggle('collapsed', minimap.collapsed);
+      toggleEl.textContent = minimap.collapsed ? '+' : '−';
+    });
+  }
+
+  // Click any department room on the minimap to navigate straight to it
+  canvasEl.addEventListener('click', (e) => {
+    if (!data || !data.departments) return;
+    const rect = canvasEl.getBoundingClientRect();
+    const cx = ((e.clientX - rect.left) / rect.width) * canvasEl.width;
+    const cy = ((e.clientY - rect.top) / rect.height) * canvasEl.height;
+    const b = minimap.bounds;
+    const pad = 8;
+    const wx = b.minX + ((cx - pad) / (canvasEl.width - pad * 2)) * (b.maxX - b.minX);
+    const wz = b.minZ + ((cy - pad) / (canvasEl.height - pad * 2)) * (b.maxZ - b.minZ);
+    for (const d of data.departments) {
+      if (Math.abs(wx - d.cx) <= 7.75 && Math.abs(wz - d.cz) <= 5.0) {
+        if (!state.started && state.ready) startGame();
+        setNavTarget(d.code);
+        return;
+      }
+    }
+  });
+}
+
+let _lastMinimapDraw = 0;
+function updateMinimap() {
+  const ctx = minimap.ctx;
+  const canvasEl = minimap.canvas;
+  if (!ctx || !canvasEl || !data || !player || minimap.collapsed) return;
+  const nowMs = performance.now();
+  if (nowMs - _lastMinimapDraw < 95) return; // ~10 Hz keeps 2D canvas redraw off the hot 60 Hz loop
+  _lastMinimapDraw = nowMs;
+  const w = canvasEl.width;
+  const h = canvasEl.height;
+
+  // Background corridor floor
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#e7f2ef';
+  ctx.fillRect(0, 0, w, h);
+
+  // Outer building footprint
+  const tl = minimapWorldToCanvas(-33.7, -26.7, w, h);
+  const br = minimapWorldToCanvas(33.7, 20.7, w, h);
+  ctx.fillStyle = '#f8fbfa';
+  ctx.strokeStyle = '#0f766e';
+  ctx.lineWidth = 2;
+  ctx.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+  ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+
+  // Reception desk strip & main entrance marker
+  const recL = minimapWorldToCanvas(-11, 10.6, w, h);
+  const recR = minimapWorldToCanvas(11, 12.2, w, h);
+  ctx.fillStyle = 'rgba(15, 118, 110, 0.22)';
+  ctx.fillRect(recL.x, recL.y, recR.x - recL.x, recR.y - recL.y);
+  ctx.fillStyle = '#0b5a54';
+  ctx.font = 'bold 7px "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('RECEPTION', (recL.x + recR.x) * 0.5, (recL.y + recR.y) * 0.5);
+
+  const ent = minimapWorldToCanvas(0, 20.7, w, h);
+  ctx.fillStyle = '#15803d';
+  ctx.fillRect(ent.x - 10, ent.y - 2, 20, 4);
+
+  // Draw all 12 departments with colorful fills and short codes
+  for (const d of data.departments) {
+    const r0 = minimapWorldToCanvas(d.cx - 7.75, d.cz - 5.0, w, h);
+    const r1 = minimapWorldToCanvas(d.cx + 7.75, d.cz + 5.0, w, h);
+    const rw = r1.x - r0.x;
+    const rh = r1.y - r0.y;
+    const isTarget = !!(nav.dept && nav.dept.code === d.code);
+
+    ctx.fillStyle = d.accent || '#0f766e';
+    ctx.globalAlpha = isTarget ? 0.82 : 0.28;
+    ctx.fillRect(r0.x, r0.y, rw, rh);
+    ctx.globalAlpha = 1;
+
+    ctx.strokeStyle = isTarget ? '#0f2a24' : (d.accent || '#0f766e');
+    ctx.lineWidth = isTarget ? 2 : 1;
+    ctx.strokeRect(r0.x, r0.y, rw, rh);
+
+    // Door notch
+    const dp = minimapWorldToCanvas(d.cx, d.doorZ, w, h);
+    ctx.fillStyle = '#f8fbfa';
+    ctx.fillRect(dp.x - 4, dp.y - 2, 8, 4);
+
+    // Department code label
+    ctx.fillStyle = isTarget ? '#ffffff' : '#0f2a24';
+    ctx.font = 'bold 8.5px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(d.code, (r0.x + r1.x) * 0.5, (r0.y + r1.y) * 0.5);
+  }
+
+  // Draw active navigation path polyline + pulsing destination marker
+  if (nav.dept && nav.goal && nav.path && nav.path.length) {
+    ctx.save();
+    ctx.beginPath();
+    const pStart = minimapWorldToCanvas(player.pos.x, player.pos.z, w, h);
+    ctx.moveTo(pStart.x, pStart.y);
+    for (let i = nav.pathIndex; i < nav.path.length; i++) {
+      const pt = minimapWorldToCanvas(nav.path[i].x, nav.path[i].z, w, h);
+      ctx.lineTo(pt.x, pt.y);
+    }
+    const gPt = minimapWorldToCanvas(nav.goal.x, nav.goal.z, w, h);
+    ctx.lineTo(gPt.x, gPt.y);
+    ctx.strokeStyle = nav.dept.accent || '#0f766e';
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // Pulsing destination dot
+    const pulse = 4 + Math.sin(performance.now() * 0.008) * 1.5;
+    ctx.beginPath();
+    ctx.arc(gPt.x, gPt.y, pulse, 0, Math.PI * 2);
+    ctx.fillStyle = nav.dept.accent || '#0f766e';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw player position + camera facing cone
+  const pp = minimapWorldToCanvas(player.pos.x, player.pos.z, w, h);
+  const yaw = tpc ? tpc.yaw : player.yaw;
+  const fx = -Math.sin(yaw);
+  const fz = -Math.cos(yaw);
+  const angle = Math.atan2(fz, fx);
+
+  ctx.save();
+  ctx.translate(pp.x, pp.y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, 14, -0.45, 0.45);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(15, 118, 110, 0.28)';
+  ctx.fill();
+  ctx.restore();
+
+  ctx.beginPath();
+  ctx.arc(pp.x, pp.y, 4.2, 0, Math.PI * 2);
+  ctx.fillStyle = '#0f766e';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
 }
 
 // --- start / pause ------------------------------------------------------------
@@ -800,13 +1488,6 @@ function frame() {
   const dtRaw = tpcClock.getDelta();
   const dt = Math.min(dtRaw, 0.05);
   if (hospitalProps) hospitalProps.update(dt);
-  // Let the entrance and room doors open automatically for the cinematic camera.
-  if (env) {
-    const cineFocus = (overview && overview.active && overview.presetName === 'cinematic')
-      ? overview.pos : null;
-    env.entranceFocus = cineFocus;
-    env.cinematicFocus = cineFocus;
-  }
   const instFps = 1 / Math.max(dtRaw, 0.0001);
   fpsSmooth = fpsSmooth * 0.92 + Math.min(instFps, 240) * 0.08;
 
@@ -884,15 +1565,15 @@ function frame() {
       tpc.update(dt, player.pos, env.getBoxes(), true);
       if (enhancedNpcs) enhancedNpcs.update(dt, player.pos);
     }
-    updateDeptLabels();
-    updateNpcOverlay();
-    if (state.started && !state.paused) updateAutoGreet();
+  updateDeptLabels();
+  updateNpcOverlay();
+  updateMinimap();
+  if (state.started && !state.paused) updateAutoGreet();
     if (state.started && !state.paused) updateNavigation();
     if (wheelchair) {
       wheelchair.overviewActive = !!(overview && overview.active);
       if (!state.paused) wheelchair.update(dt, state.started ? player.pos : null);
     }
-    if (waitingPeople && !state.paused) waitingPeople.update(dt);
     renderer.render(scene, camera);
     drawCalls = renderer.info.render.calls;
     renderedTris = renderer.info.render.triangles;
@@ -1107,23 +1788,6 @@ async function boot() {
     await wheelchair.init();
     window.__game.wheelchair = wheelchair;
 
-    // Fill most lobby waiting chairs with seated people (no repeated models).
-    loadingText.textContent = 'Filling the waiting chairs…';
-    waitingPeople = new WaitingPeople(scene, env);
-    await waitingPeople.init();
-    window.__game.waitingPeople = waitingPeople;
-    // Reserve those chairs so roaming NPCs leave the seated people in peace
-    // and only consider the remaining empty chairs.
-    const navSeats = enhancedNpcs && enhancedNpcs.navGraph ? enhancedNpcs.navGraph.seats : null;
-    if (navSeats) {
-      for (const person of waitingPeople.people) {
-        const seat = navSeats.find((s) => !s.taken
-          && Math.abs(s.x - person.seat.x) < 0.35
-          && Math.abs(s.z - person.seat.z) < 0.35);
-        if (seat) seat.taken = waitingPeople;
-      }
-    }
-
     const ui = {
       setPrompt,
       toast,
@@ -1131,6 +1795,7 @@ async function boot() {
       talkToNpc,
     };
     setupDepartments();
+    setupMinimap();
     interactions = new InteractionSystem(scene, data, env, ui, audio, tpc, enhancedNpcs);
     window.__game.interactions = interactions;
     window.__game.npcsSystem = enhancedNpcs;
