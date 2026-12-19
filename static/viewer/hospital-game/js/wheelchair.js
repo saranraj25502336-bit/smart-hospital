@@ -2,7 +2,7 @@
 // and pushes it around the lobby. The pair follows a smooth oval path, turns
 // with the path, and the big wheels roll with the distance travelled.
 import * as THREE from 'three';
-import { createNPCCharacter } from './gltf-characters.js?v=10';
+import { createNPCCharacter } from './gltf-characters.js?v=11';
 
 const HALF_PI = Math.PI / 2;
 
