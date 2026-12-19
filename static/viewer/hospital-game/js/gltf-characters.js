@@ -83,31 +83,6 @@ const CHARACTER_MANIFEST = {
     'Delivery_Male_01.glb',
     'Medical_Male_03.glb',
   ],
-  // People who sit on the lobby waiting chairs. Each chair uses a different
-  // model, so no two seated characters look the same.
-  sitter: [
-    'Female_Adult_07.glb',
-    'Female_Adult_01.glb',
-    'Female_Adult_10.glb',
-    'Male_Adult_08.glb',
-    'Female_Adult_08.glb',
-    'Male_Adult_19.glb',
-    'Male_Adult_09.glb',
-    'Female_Adult_03.glb',
-    'Business_Female_01.glb',
-  ],
-  // People chatting in the lobby lounge chairs and cafe sofas. These use
-  // different models from the waiting-chair sitters above.
-  lounge: [
-    'Female_Adult_11.glb',
-    'Military_Female_01.glb',
-    'Delivery_Male_01.glb',
-    'Chef_Female_01.glb',
-    'Medical_Female_02.glb',
-    'Medical_Male_03.glb',
-    'Medical_Male_04.glb',
-    'Medical_Male_05.glb',
-  ],
 };
 
 // Animation names we expect/look for in GLB files
