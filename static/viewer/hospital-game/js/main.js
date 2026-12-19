@@ -5,8 +5,8 @@ import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
 import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=7';
 import { InteractionSystem } from './interactions.js?v=7';
-import { EnhancedNPCSystem } from './npcs-enhanced.js?v=9';
-import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=6';
+import { EnhancedNPCSystem } from './npcs-enhanced.js?v=11';
+import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=8';
 import { AmbientAudio } from './audio.js?v=5';
 import { InputController } from './input.js?v=6';
 import { HospitalProps } from './props.js?v=7';
@@ -458,7 +458,9 @@ function talkToNpc(npc) {
   speakNpcLine(text, npc.gender);
 }
 
-// Every NPC greets the player in own style when the player walks close.
+// Auto-speak only for doctors and some staff (not patients, visitors and other
+// characters). Everyone can still be talked to with E / Talk.
+const AUTO_GREET_ROLES = new Set(['doctor', 'nurse', 'receptionist', 'security']);
 const autoGreetAt = new Map();
 let autoGreetBlockUntil = 0;
 function updateAutoGreet() {
@@ -466,8 +468,14 @@ function updateAutoGreet() {
   const now = performance.now();
   if (now < autoGreetBlockUntil) return;
   if (npcCaption && npcCaption.until > now) return;
-  const near = enhancedNpcs.getNearestNPC(player.pos, 2.45);
-  if (!near || !near.position) return;
+  let near = null;
+  let best = 2.45;
+  for (const npc of enhancedNpcs.npcs) {
+    if (!AUTO_GREET_ROLES.has(npc.role) || !npc.position) continue;
+    const d = Math.hypot(npc.position.x - player.pos.x, npc.position.z - player.pos.z);
+    if (d <= best) { best = d; near = npc; }
+  }
+  if (!near) return;
   const key = near.id || near.name;
   if (now - (autoGreetAt.get(key) || 0) < 25000) return;
   talkToNpc(near);

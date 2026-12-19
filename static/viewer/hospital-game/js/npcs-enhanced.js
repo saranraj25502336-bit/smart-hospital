@@ -3,7 +3,7 @@
 // role-based animations, and GLB character integration.
 
 import * as THREE from 'three';
-import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=6';
+import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=8';
 import { damp, dampAngle } from './collision.js?v=5';
 import { createHuman } from './character.js?v=5';
 
@@ -657,6 +657,7 @@ class EnhancedNPC {
     // Initial seated state for NPCs that spawn on a bench
     if (config.seat) {
       this.targetSeat = config.seat;
+      this._applySeatHeight(config.seat);
       this.sitting = true;
       this.position.set(config.seat.x, 0, config.seat.z);
       this.yaw = config.seat.yaw;
@@ -967,6 +968,13 @@ class EnhancedNPC {
       this.targetSeat = null;
     }
     this.sitting = false;
+    if (this.character && this.character.setSeatTop) this.character.setSeatTop(null);
+  }
+
+  _applySeatHeight(seat) {
+    if (this.character && this.character.setSeatTop) {
+      this.character.setSeatTop(seat && Number.isFinite(seat.seatY) ? seat.seatY : 0.48);
+    }
   }
 
   _updateWalking(dt) {
@@ -1470,6 +1478,7 @@ class EnhancedNPC {
       this._setState(NPC_STATES.SITTING);
       this.stateTimer = 0;
       this.sitDuration = 14 + Math.random() * 14;
+      this._applySeatHeight(seat);
       this.character.crossfadeTo('sit', 0.4);
       this.currentAnim = 'sit';
       this.behaviorTimer = 0;
@@ -1551,6 +1560,7 @@ class EnhancedNPC {
 
   sitDown() {
     this._leaveSeat();
+    this._applySeatHeight({ seatY: 0.48 });
     this._setState(NPC_STATES.SITTING);
     this.character.crossfadeTo('sit', 0.4);
   }
