@@ -42,31 +42,32 @@ const CINEMATIC_TOUR_BASE_SPEED = 4.2;
 
 const CINEMATIC_ROOMS = [
   // --- Row 3 (corridor B, z = -2.55): Billing, Imaging, Pharmacy, Pathology ---
+  // la = right-side materials, lm = centre / back materials, lb = left-side
   { code: 'BILL', cx: 10.75, doorZ: -1, dir: 1, laneZ: -2.55,
-    la: [2.0, 7.2, 1.15], lb: [-2.8, 6.4, 1.15], out: [16.5, 1.55, -2.4] },
+    la: [3.8, 7.2, 1.15], lm: [0.2, 8.2, 1.2], lb: [-3.2, 6.6, 1.15], out: [16.5, 1.55, -2.4] },
   { code: 'IMAG', cx: 26.25, doorZ: -1, dir: 1, laneZ: -2.55,
-    la: [4.7, 6.0, 1.05], lb: [-4.9, 5.0, 1.15], out: [15.0, 1.55, -2.4] },
+    la: [4.9, 6.2, 1.05], lm: [1.0, 8.2, 1.15], lb: [-5.8, 5.6, 1.15], out: [15.0, 1.55, -2.4] },
   { code: 'PHAR', cx: -26.25, doorZ: -1, dir: 1, laneZ: -2.55,
-    la: [4.3, 4.2, 1.08], lb: [-2.8, 6.8, 1.15], out: [-10.75, 1.55, -1.5] },
+    la: [4.6, 3.8, 1.1], lm: [-0.5, 8.8, 1.15], lb: [-4.6, 6.8, 1.15], out: [-10.75, 1.55, -1.5] },
   { code: 'PATH', cx: -10.75, doorZ: -1, dir: 1, laneZ: -2.55,
-    la: [-3.5, 6.6, 1.12], lb: [3.2, 6.4, 1.08], out: [-2.0, 1.6, -6.0] },
+    la: [4.8, 6.8, 1.1], lm: [1.2, 8.8, 1.1], lb: [-3.9, 6.6, 1.1], out: [-2.0, 1.6, -6.0] },
   // --- Corridor A (z = -15.4): row 2 doors at z = -14, row 1 at z = -17 ---
   { code: 'NEURO', cx: 10.75, doorZ: -14, dir: 1, laneZ: -15.4,
-    la: [-2.4, 6.0, 1.18], lb: [4.5, 5.1, 1.15], out: [10.75, 1.5, -17.0] },
+    la: [4.4, 5.6, 1.15], lm: [0.0, 8.8, 1.1], lb: [-2.4, 6.3, 1.15], out: [10.75, 1.5, -17.0] },
   { code: 'DERM', cx: 10.75, doorZ: -17, dir: -1, laneZ: -15.4,
-    la: [2.1, 6.0, 1.12], lb: [-4.9, 5.2, 1.12], out: [18.0, 1.55, -15.4] },
+    la: [2.2, 6.6, 1.15], lm: [0.2, 8.8, 1.15], lb: [-4.9, 6.2, 1.15], out: [18.0, 1.55, -15.4] },
   { code: 'ENT', cx: 26.25, doorZ: -14, dir: 1, laneZ: -15.4,
-    la: [3.8, 5.9, 1.05], lb: [-2.4, 6.0, 1.15], out: [26.25, 1.5, -17.0] },
+    la: [4.2, 6.0, 1.05], lm: [0.0, 8.8, 1.1], lb: [-2.4, 6.1, 1.15], out: [26.25, 1.5, -17.0] },
   { code: 'OPHT', cx: 26.25, doorZ: -17, dir: -1, laneZ: -15.4,
-    la: [2.0, 6.0, 1.12], lb: [-4.5, 5.5, 1.10], out: [13.0, 1.55, -15.4] },
+    la: [2.2, 6.6, 1.15], lm: [0.0, 8.8, 1.15], lb: [-4.8, 5.8, 1.1], out: [13.0, 1.55, -15.4] },
   { code: 'PAED', cx: -10.75, doorZ: -14, dir: 1, laneZ: -15.4,
-    la: [-2.3, 5.9, 1.12], lb: [4.2, 5.5, 1.10], out: [-10.75, 1.5, -17.0] },
+    la: [4.2, 6.0, 1.1], lm: [0.0, 8.8, 1.1], lb: [-3.4, 6.5, 1.1], out: [-10.75, 1.5, -17.0] },
   { code: 'CARD', cx: -10.75, doorZ: -17, dir: -1, laneZ: -15.4,
-    la: [2.1, 5.9, 1.12], lb: [-4.6, 5.6, 1.15], out: [-18.5, 1.55, -15.4] },
+    la: [2.2, 6.6, 1.15], lm: [0.0, 8.8, 1.15], lb: [-4.6, 6.2, 1.15], out: [-18.5, 1.55, -15.4] },
   { code: 'ORTH', cx: -26.25, doorZ: -14, dir: 1, laneZ: -15.4,
-    la: [-2.4, 5.9, 1.12], lb: [1.0, 6.5, 1.10], out: [-26.25, 1.5, -17.0] },
+    la: [4.5, 6.4, 1.15], lm: [0.2, 8.0, 1.05], lb: [-2.4, 6.1, 1.15], out: [-26.25, 1.5, -17.0] },
   { code: 'GM', cx: -26.25, doorZ: -17, dir: -1, laneZ: -15.4,
-    la: [4.4, 6.0, 1.08], lb: [-2.8, 5.8, 1.15], out: [-18.0, 1.55, -15.4] },
+    la: [5.4, 6.8, 1.0], lm: [2.2, 8.8, 1.2], lb: [-3.5, 7.0, 1.15], out: [-18.0, 1.55, -15.4] },
 ];
 
 function buildCinematicTour() {
@@ -78,32 +79,54 @@ function buildCinematicTour() {
   // out into the corridor. `skipStart` avoids duplicating the lane point when
   // two departments share the same x (one on each side of corridor A).
   const addRoom = (r, opt = {}) => {
-    const { cx, doorZ: d, dir, laneZ: lane, la, lb, out } = r;
+    const { cx, doorZ: d, dir, laneZ: lane, la, lm, lb, out } = r;
     const at = (u, v, y = 1.8) => [cx + u, y, d + dir * v];
     const look = (t) => [cx + t[0], t[2], d + dir * t[1]];
     const doorLook = [cx, 1.55, d + dir * 0.65];
     const lookA = look(la);
+    const lookM = look(lm);
     const lookB = look(lb);
     // corridor lane -> doorway -> inside the room
     if (!opt.skipStart) add([cx, 1.85, lane], doorLook, 0.72);
     add([cx, 1.84, lane + dir * 0.8], doorLook, 0.56);
     add([cx, 1.83, d + dir * 0.06], lookA, 0.44);
     add(at(0.0, 1.05, 1.80), lookA, 0.42);
-    add(at(0.25, 2.65, 1.78), lookB, 0.34);
-    add(at(0.45, 3.35, 1.77), lookB, 0.29);
-    // slow wide loop in the clear front half of the room, then back out
-    add(at(-0.85, 3.55, 1.77), lookB, 0.27);
-    add(at(-0.65, 2.15, 1.79), out, 0.40);
-    add(at(-0.12, 0.80, 1.82), out, 0.52);
+    add(at(0.35, 2.75, 1.78), lookA, 0.34);
+    // deeper slow sweep: right materials, centre/back materials, left materials
+    add(at(0.55, 4.25, 1.77), lookM, 0.27);
+    add(at(-0.35, 4.45, 1.77), lookM, 0.25);
+    add(at(-1.35, 3.35, 1.78), lookB, 0.29);
+    // slow wide loop back to the door and out into the corridor
+    add(at(-1.05, 1.90, 1.79), out, 0.40);
+    add(at(-0.25, 0.75, 1.82), out, 0.52);
     add([cx, 1.83, d - dir * 0.06], out, 0.62);
     add([cx, 1.84, lane + dir * 0.8], out, 0.72);
     add([cx, 1.85, lane], out, 0.78);
   };
 
-  // --- Interior entrance lobby, then down the central spine ---
-  add([0, 1.85, 18.8], [0, 1.55, 13.5], 0.55);
-  add([0, 1.8, 16.2], [-4.8, 1.45, 13.0], 0.62);
-  add([0, 1.82, 11.2], [0, 1.65, 4], 0.78);
+  // --- Lobby showcase: all public materials before the department halls ---
+  add([0, 1.85, 19.2], [0, 1.55, 14.5], 0.55);
+  add([-1.8, 1.85, 17.2], [-6, 1.5, 13.5], 0.72);
+  add([-5.5, 1.85, 15.0], [-10, 1.5, 12.8], 0.82);
+  add([-11.0, 1.85, 14.8], [-17, 1.45, 12.6], 0.75);
+  add([-17.5, 1.85, 14.8], [-24, 1.35, 15.0], 0.68);
+  add([-21.2, 1.85, 15.0], [-24.3, 1.15, 15.1], 0.38);
+  add([-21.0, 1.85, 17.6], [-23.8, 1.2, 16.9], 0.45);
+  add([-17.5, 1.85, 17.9], [-12, 1.4, 17.0], 0.7);
+  add([-10.5, 1.85, 17.5], [-4, 1.45, 15.0], 0.9);
+  add([-2.5, 1.85, 16.0], [3, 1.45, 12.5], 0.95);
+  add([2.0, 1.85, 14.4], [7, 1.45, 12.8], 0.8);
+  add([6.5, 1.85, 14.8], [11, 1.45, 13.6], 0.7);
+  add([12.5, 1.85, 14.9], [18, 1.45, 12.5], 0.7);
+  add([18.5, 1.85, 15.0], [23.8, 1.25, 15.1], 0.5);
+  add([21.2, 1.85, 15.2], [24.0, 1.15, 15.2], 0.36);
+  add([20.8, 1.85, 17.1], [23.5, 1.2, 16.5], 0.45);
+  add([16.5, 1.85, 16.0], [12, 1.45, 16.8], 0.62);
+  add([12.0, 1.85, 15.0], [10.5, 1.25, 13.5], 0.7);
+  add([5.5, 1.85, 15.0], [0, 1.55, 13.5], 0.85);
+  add([2.5, 1.85, 13.0], [0, 1.65, 8], 0.8);
+  add([0, 1.85, 11.0], [0, 1.65, 4], 0.82);
+  // --- Down the central spine towards the department corridors ---
   add([0, 1.84, 7.0], [0, 1.7, 0], 0.92);
   add([0, 1.85, 2.5], [0, 1.7, -1], 0.98);
   add([0, 1.85, -1.2], [4, 1.55, -1], 0.8);
