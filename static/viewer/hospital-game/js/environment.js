@@ -52,6 +52,7 @@ export class Environment {
     scene.add(this.root);
     this.staticMeshes = [];
     this.boxes = [];          // static collision proxies
+    this.benches = [];        // public bench metadata (seat centre, facing, top)
     this.doors = [];          // room doors (movable)
     this.doorsByCode = {};
     this.entranceLeaves = [];
@@ -159,6 +160,44 @@ export class Environment {
       if (b.min.y < 0.42 && h > 0.22 && w * d > 0.07) {
         this.boxes.push({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, minY: b.min.y, maxY: b.max.y, type: 'furniture', name: nm });
       }
+    }
+
+    // --- public bench metadata (accurate seat centre + facing) -----------
+    // Each bench is composed of *_Seats, *_Backs and *_Steel meshes. The seat
+    // faces away from the backrest; deriving that direction from the real mesh
+    // bounds keeps seated NPCs from facing (and clipping into) the backrest.
+    const benchParts = new Map();
+    for (const [nm, b] of nodeBoxes.entries()) {
+      const bm = /^(PUB_Bench_.+)_(Steel|Seats|Backs)$/.exec(nm);
+      if (!bm) continue;
+      if (!benchParts.has(bm[1])) benchParts.set(bm[1], {});
+      benchParts.get(bm[1])[bm[2]] = b.clone();
+    }
+    this.benches = [];
+    for (const [name, parts] of benchParts.entries()) {
+      const seat = parts.Seats || parts.Steel;
+      if (!seat) continue;
+      const sc = seat.getCenter(new THREE.Vector3());
+      let fx = 0, fz = 1;
+      if (parts.Backs) {
+        const bc = parts.Backs.getCenter(new THREE.Vector3());
+        const dx = sc.x - bc.x, dz = sc.z - bc.z;
+        if (Math.abs(dx) > Math.abs(dz)) { fx = Math.sign(dx) || 1; fz = 0; }
+        else { fz = Math.sign(dz) || 1; fx = 0; }
+      }
+      const seatW = seat.max.x - seat.min.x;
+      const seatD = seat.max.z - seat.min.z;
+      const alongX = seatW >= seatD;
+      this.benches.push({
+        name,
+        x: sc.x, z: sc.z,
+        fx, fz,
+        yaw: Math.atan2(fx, fz),
+        alongX,
+        length: alongX ? seatW : seatD,
+        depth: alongX ? seatD : seatW,
+        seatTop: seat.max.y,
+      });
     }
 
     // --- analytic room walls + outer envelope ----------------------------

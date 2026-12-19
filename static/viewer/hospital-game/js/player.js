@@ -1,6 +1,6 @@
 // Player character controller: movement, sprint, jump, gravity and collisions.
 import * as THREE from 'three';
-import { resolveCircle, damp, dampAngle } from './collision.js?v=4';
+import { resolveCircle, damp, dampAngle } from './collision.js?v=5';
 
 export class Player {
   constructor(humanoid, spawn = { x: 0, z: 16.0, yaw: Math.PI }) {

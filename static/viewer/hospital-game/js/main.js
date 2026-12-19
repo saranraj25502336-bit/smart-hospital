@@ -1,14 +1,15 @@
 // MediCare AI - Third-person hospital exploration game bootstrap.
 import * as THREE from 'three';
-import { Environment, meshoptReady } from './environment.js?v=4';
-import { createHuman } from './character.js?v=4';
-import { Player } from './player.js?v=4';
-import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=4';
-import { InteractionSystem } from './interactions.js?v=4';
-import { EnhancedNPCSystem } from './npcs-enhanced.js?v=4';
-import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=4';
-import { AmbientAudio } from './audio.js?v=4';
-import { InputController } from './input.js?v=4';
+import { Environment, meshoptReady } from './environment.js?v=5';
+import { createHuman } from './character.js?v=5';
+import { Player } from './player.js?v=5';
+import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=5';
+import { InteractionSystem } from './interactions.js?v=5';
+import { EnhancedNPCSystem } from './npcs-enhanced.js?v=5';
+import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=5';
+import { AmbientAudio } from './audio.js?v=5';
+import { InputController } from './input.js?v=5';
+import { HospitalProps } from './props.js?v=5';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
@@ -111,6 +112,7 @@ let enhancedNpcs = null;
 let interactions = null;
 let audio = null;
 let input = null;
+let hospitalProps = null;
 let tpcClock = null;
 let fpsSmooth = 60;
 let toastTimer = 0;
@@ -399,6 +401,7 @@ function frame() {
   frameCount++;
   const dtRaw = tpcClock.getDelta();
   const dt = Math.min(dtRaw, 0.05);
+  if (hospitalProps) hospitalProps.update(dt);
   const instFps = 1 / Math.max(dtRaw, 0.0001);
   fpsSmooth = fpsSmooth * 0.92 + Math.min(instFps, 240) * 0.08;
 
@@ -605,6 +608,7 @@ window.__game = {
   camera: null,
   overviewCamera: null,
   env: null,
+  props: null,
   npcsSystem: null,
   interactions: null,
   audio: null,
@@ -629,13 +633,22 @@ async function boot() {
     scene.environment = buildEnvironment();
     env = new Environment(scene, renderer);
     window.__game.env = env;
+
+    // Load the new décor props concurrently with the hospital shell; collision
+    // proxies are appended to env.boxes before the NPC NavGraph is built.
+    hospitalProps = new HospitalProps(scene, env);
+    window.__game.props = hospitalProps;
+    const propsPromise = hospitalProps.load().catch((err) => {
+      console.warn('Main: Hospital props unavailable:', err);
+    });
+
     loadingText.textContent = 'Loading hospital model…';
     // Warm the character cache in parallel with the hospital shell download.
     characterLoader.preloadAll().catch(() => {});
     await env.load(MODEL_URL, data, (p) => {
       loadingText.textContent = 'Loading hospital model… ' + Math.round(p * 100) + '%';
     });
-    loadingText.textContent = 'Preparing doors, lights and staff…';
+    loadingText.textContent = 'Preparing décor, doors and staff…';
 
     // Player character - newly added rigged GLB instead of the old procedural
     // humanoid, with a graceful procedural fallback if loading fails.
@@ -658,6 +671,8 @@ async function boot() {
     window.__game.camera = tpc;
     overview = new CinematicOverviewCamera(camera);
     window.__game.overviewCamera = overview;
+
+    await propsPromise;
 
     audio = new AmbientAudio();
     window.__game.audio = audio;
