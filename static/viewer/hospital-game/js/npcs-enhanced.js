@@ -3,9 +3,9 @@
 // role-based animations, and GLB character integration.
 
 import * as THREE from 'three';
-import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js';
-import { damp, dampAngle } from './collision.js';
-import { createHuman } from './character.js';
+import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=2';
+import { damp, dampAngle } from './collision.js?v=2';
+import { createHuman } from './character.js?v=2';
 
 // ============================================================================
 // BEHAVIOR TREES & STATE MACHINES

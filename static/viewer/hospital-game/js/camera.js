@@ -1,6 +1,6 @@
 // Third-person orbit camera with four modes, zoom, smoothing and collision.
 import * as THREE from 'three';
-import { rayBoxes, damp } from './collision.js';
+import { rayBoxes, damp } from './collision.js?v=2';
 
 export const CAMERA_MODES = [
   { id: 'standard', label: 'Standard third-person', dist: 4.4, min: 2.4, max: 6.2, shoulder: 0.58, height: 1.48, fov: 55, pitchMin: -0.32, pitchMax: 1.02 },

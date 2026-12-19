@@ -81,7 +81,8 @@ def _map_is_not_rate_limited():
     path = request.path
     return (path == '/map' or path.startswith('/api/map')
             or path == '/simulation' or path.startswith('/api/simulation')
-            or path == '/hospital' or path.startswith('/static/')
+            or path == '/hospital' or path == '/hospital-model'
+            or path.startswith('/static/')
             or path == '/healthz')
 
 if not Config.DEBUG:
