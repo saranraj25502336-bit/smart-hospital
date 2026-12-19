@@ -6,7 +6,7 @@
   <title>MediCare AI · Hospital Explorer 3D</title>
   <link rel="icon" href="data:,">
   <link rel="preload" href="/hospital-model" as="fetch" crossorigin="anonymous">
-  <link rel="stylesheet" href="/static/viewer/hospital-game/styles.css">
+  <link rel="stylesheet" href="/static/viewer/hospital-game/styles.css?v=4">
   <script type="importmap">
   {
     "imports": {
@@ -29,13 +29,28 @@
       </div>
     </div>
     <div id="top-actions">
+      <button type="button" id="btn-overview" class="hud-btn" title="Cinematic overview (O)" aria-label="Toggle cinematic overview">Overview</button>
       <button type="button" id="btn-sound" class="hud-btn" title="Toggle sound" aria-label="Toggle sound">Sound on</button>
       <button type="button" id="btn-pause" class="hud-btn" title="Pause and settings (ESC)" aria-label="Pause and settings">Menu</button>
     </div>
     <div id="cam-badge" class="hud-pill small"><small>Camera</small><strong id="cam-mode-name">Standard</strong></div>
+    <div id="overview-bar" class="hidden" role="toolbar" aria-label="Overview camera controls">
+      <div class="ov-group">
+        <button type="button" id="ov-cinematic" class="ov-btn">Cinematic</button>
+        <button type="button" id="ov-top" class="ov-btn">Top view</button>
+        <button type="button" id="ov-auto" class="ov-btn">Auto orbit: on</button>
+      </div>
+      <div class="ov-group">
+        <button type="button" id="ov-zoom-out" class="ov-btn icon" title="Zoom out" aria-label="Zoom out">−</button>
+        <button type="button" id="ov-zoom-in" class="ov-btn icon" title="Zoom in" aria-label="Zoom in">+</button>
+        <button type="button" id="ov-reset" class="ov-btn">Reset</button>
+        <button type="button" id="ov-exit" class="ov-btn exit">Exit</button>
+      </div>
+      <div id="overview-hint">Drag to orbit · WASD / joystick to pan · Wheel or +/− to zoom · T top view · O / Esc exit</div>
+    </div>
     <div id="prompt" class="hidden"><span class="keycap" id="prompt-key">E</span><span id="prompt-text">Interact</span></div>
     <div id="toast" class="hidden"></div>
-    <div id="desktop-hint">W A S D move · Mouse look · Shift sprint · Space jump · E interact · V camera · Wheel zoom · ESC menu</div>
+    <div id="desktop-hint">W A S D move · Mouse look · Shift sprint · Space jump · E interact · V camera · O overview · T top view · Wheel zoom · ESC menu</div>
     <div id="fps" class="hidden"></div>
   </div>
 
@@ -57,7 +72,7 @@
   <div id="start-screen" class="overlay">
     <div class="card start-card">
       <div class="brand-row"><div class="mark">+</div><div><h1>MediCare AI <span>Hospital Explorer</span></h1><p>Third-person hospital simulation · 68 × 48 m · 12 departments</p></div></div>
-      <p class="lead">Step into the hospital as Dr. Maya. Walk through the main entrance, visit reception, explore all twelve departments and interact with doors, equipment and staff.</p>
+      <p class="lead">Step into the hospital as the on-call doctor. Walk through the main entrance, visit reception, explore all twelve departments and interact with doors, equipment and staff. Switch to the cinematic overview or top view at any time to watch the whole hospital in action.</p>
       <div class="controls-grid desktop-only">
         <div><b>W A S D</b><span>Walk and strafe</span></div>
         <div><b>Mouse</b><span>Rotate camera 360°</span></div>
@@ -65,6 +80,8 @@
         <div><b>Space</b><span>Jump</span></div>
         <div><b>E</b><span>Open doors and interact</span></div>
         <div><b>V</b><span>Switch camera mode</span></div>
+        <div><b>O</b><span>Cinematic overview camera</span></div>
+        <div><b>T</b><span>Top-down hospital view</span></div>
         <div><b>Wheel</b><span>Zoom camera in and out</span></div>
         <div><b>ESC</b><span>Pause and settings</span></div>
       </div>
@@ -74,6 +91,7 @@
         <div><b>Sprint</b><span>Hold to run</span></div>
         <div><b>E</b><span>Open doors and interact</span></div>
         <div><b>Cam</b><span>Switch camera mode</span></div>
+        <div><b>Overview</b><span>Cinematic / top view</span></div>
         <div><b>Jump</b><span>Jump on the spot</span></div>
       </div>
       <button type="button" id="btn-enter" class="primary">Enter Hospital</button>
@@ -100,12 +118,14 @@
       <h2>Paused</h2>
       <p class="lead small">Adjust your controls and sound. The hospital keeps running behind this menu.</p>
       <div class="setting">
-        <label for="set-cam-mode">Camera mode</label>
+        <label for="set-cam-mode">Camera / view</label>
         <select id="set-cam-mode">
           <option value="0">Standard third-person</option>
           <option value="1">Close over-the-shoulder</option>
           <option value="2">Wide third-person</option>
           <option value="3">Inspection camera</option>
+          <option value="overview">Cinematic overview</option>
+          <option value="top">Top view (whole hospital)</option>
         </select>
       </div>
       <div class="setting">
@@ -138,6 +158,6 @@
     <p id="loading-text">Loading hospital model…</p>
   </div>
 
-  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=2"></script>
+  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=4"></script>
 </body>
 </html>

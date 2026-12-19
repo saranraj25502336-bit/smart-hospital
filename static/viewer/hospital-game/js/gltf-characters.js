@@ -15,7 +15,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const CHARACTER_ROOT = '/static/models/characters/';
-const CHARACTER_VERSION = '2';
+const CHARACTER_VERSION = '4';
 
 // Resolves once the locally bundled meshopt decoder (WASM) is compiled and ready.
 // All character GLBs require EXT_meshopt_compression; the CharacterLoader attaches
@@ -26,10 +26,15 @@ export { meshoptReady };
 
 // Character model manifest - maps role to available GLB files
 const CHARACTER_MANIFEST = {
+  // Main player character: a newly added high-detail rigged GLB. It reuses the
+  // same procedural pose system as the NPCs (idle / walk / run).
+  player: [
+    'Medical_Male_04 (1).glb',
+  ],
   doctor: [
     'Medical_Male_01.glb',
     'Medical_Male_03.glb',
-    'Medical_Male_04.glb',
+    'Medical_Male_04 (1).glb',
     'Medical_Male_05.glb',
     'Medical_Female_02.glb',
     'Medical_Female_03.glb',
@@ -46,17 +51,19 @@ const CHARACTER_MANIFEST = {
     'Medical_Female_02.glb',
   ],
   visitor: [
-    'Female_Adult_07.glb',
+    'Female_Adult_01.glb',
+    'Female_Adult_08.glb',
+    'Female_Adult_10.glb',
+    'Male_Adult_08.glb',
+    'Military_Female_01.glb',
     'Business_Female_01.glb',
-    'Medical_Male_01.glb',
-    'Medical_Male_03.glb',
     'Medical_Male_05.glb',
   ],
   patient: [
-    'Medical_Male_01.glb',
-    'Medical_Male_03.glb',
-    'Female_Adult_07.glb',
-    'Business_Female_01.glb',
+    'Female_Adult_03.glb',
+    'Male_Adult_09.glb',
+    'Female_Adult_11.glb',
+    'Male_Adult_19.glb',
     'Male_Child_01.glb',
     'Male_Child_02.glb',
     'Female_Child_02.glb',
@@ -104,9 +111,41 @@ const BLEND_CONFIG = {
   phone: { duration: 0.25, loop: true },
   read: { duration: 0.3, loop: true },
   sit: { duration: 0.4, loop: true },
+  sit_phone: { duration: 0.4, loop: true },
+  sit_read: { duration: 0.4, loop: true },
+  sit_wait: { duration: 0.4, loop: true },
+  sit_talk: { duration: 0.4, loop: true },
   react_happy: { duration: 0.2, loop: false },
   react_surprise: { duration: 0.15, loop: false },
   react_shy: { duration: 0.25, loop: false },
+  // Rich role / department actions (procedural, looped)
+  type: { duration: 0.3, loop: true },
+  write: { duration: 0.3, loop: true },
+  examine: { duration: 0.3, loop: true },
+  look_around: { duration: 0.3, loop: true },
+  drink: { duration: 0.3, loop: true },
+  stretch: { duration: 0.3, loop: true },
+  sanitize: { duration: 0.25, loop: true },
+  adjust: { duration: 0.25, loop: true },
+  fold_arms: { duration: 0.3, loop: true },
+  radio: { duration: 0.3, loop: true },
+  mop: { duration: 0.25, loop: true },
+  carry: { duration: 0.3, loop: true },
+  cook: { duration: 0.3, loop: true },
+  taste: { duration: 0.3, loop: true },
+  microscope: { duration: 0.3, loop: true },
+  eye_exam: { duration: 0.3, loop: true },
+  skin_exam: { duration: 0.3, loop: true },
+  check_watch: { duration: 0.3, loop: true },
+  cough: { duration: 0.3, loop: true },
+  worry: { duration: 0.3, loop: true },
+  weigh: { duration: 0.3, loop: true },
+  point: { duration: 0.3, loop: true },
+  dispense: { duration: 0.3, loop: true },
+  lab_check: { duration: 0.3, loop: true },
+  think: { duration: 0.3, loop: true },
+  reflex: { duration: 0.3, loop: true },
+  machine: { duration: 0.3, loop: true },
 };
 
 // Root-space axes used by the procedural pose builder
@@ -418,7 +457,7 @@ class GLTFCharacter {
       const scale = clamp(this.proc.speedScale, 0.55, 2.6);
       this.proc.cycle += dt * base * scale;
     }
-    if (state === 'sit') targetDrop = 0.42;
+    if (typeof state === 'string' && state.startsWith('sit')) targetDrop = 0.42;
 
     this._computeTargets(dt, targetDrop);
 
@@ -468,10 +507,41 @@ class GLTFCharacter {
         case 'walk': this._poseWalk(1, speedNorm); break;
         case 'run': this._poseRun(speedNorm); break;
         case 'sit': this._poseSit(); break;
+        case 'sit_phone': this._poseSit('phone'); break;
+        case 'sit_read': this._poseSit('read'); break;
+        case 'sit_wait': this._poseSit('wait'); break;
+        case 'sit_talk': this._poseSit('talk'); break;
         case 'talk': this._poseTalk(); break;
         case 'phone': this._posePhone(); break;
         case 'read': this._poseRead(); break;
         case 'wave': this._poseWave(); break;
+        case 'type': this._poseType(); break;
+        case 'write': this._poseWrite(); break;
+        case 'examine': this._poseExamine(); break;
+        case 'look_around': this._poseLookAround(); break;
+        case 'drink': this._poseDrink(); break;
+        case 'stretch': this._poseStretch(); break;
+        case 'sanitize': this._poseSanitize(); break;
+        case 'adjust': this._poseAdjust(); break;
+        case 'fold_arms': this._poseFoldArms(); break;
+        case 'radio': this._poseRadio(); break;
+        case 'mop': this._poseMop(); break;
+        case 'carry': this._poseCarry(); break;
+        case 'cook': this._poseCook(); break;
+        case 'taste': this._poseTaste(); break;
+        case 'microscope': this._poseMicroscope(); break;
+        case 'eye_exam': this._poseEyeExam(); break;
+        case 'skin_exam': this._poseSkinExam(); break;
+        case 'check_watch': this._poseCheckWatch(); break;
+        case 'cough': this._poseCough(); break;
+        case 'worry': this._poseWorry(); break;
+        case 'weigh': this._poseWeigh(); break;
+        case 'point': this._posePoint(); break;
+        case 'dispense': this._poseDispense(); break;
+        case 'lab_check': this._poseLabCheck(); break;
+        case 'think': this._poseThink(); break;
+        case 'reflex': this._poseReflex(); break;
+        case 'machine': this._poseMachine(); break;
         case 'react_happy': this._poseReact('happy'); break;
         case 'react_surprise': this._poseReact('surprise'); break;
         case 'react_shy': this._poseReact('shy'); break;
@@ -622,7 +692,7 @@ class GLTFCharacter {
   }
 
   // ---- Pose: sit -------------------------------------------------------------
-  _poseSit() {
+  _poseSit(mode = 'single') {
     const r = this.rig;
     const t = this.proc.time;
     const breath = Math.sin(t * 1.5);
@@ -637,21 +707,80 @@ class GLTFCharacter {
     if (r.lFoot) this._swing(r.lFoot, AX_X, 0.05);
     if (r.rFoot) this._swing(r.rFoot, AX_X, 0.05);
 
-    // Hands resting on the lap, elbows soft
-    this._relaxArms(1);
-    this._swing(r.lUpper, AX_X, -0.22);
-    this._swing(r.rUpper, AX_X, -0.22);
-    this._swing(r.lFore, AX_X, -0.95 - 0.02 * breath);
-    this._swing(r.rFore, AX_X, -0.90 - 0.02 * breath);
-    this._swing(r.lFore, AX_Z, 0.28);
-    this._swing(r.rFore, AX_Z, -0.28);
-
     // Slight recline + breathing
     this._swing(r.pelvis, AX_X, -0.08);
     this._swing(r.spine, AX_X, 0.03);
     this._swing(r.spine2, AX_X, 0.02 + 0.02 * breath);
-    this._swing(r.head, AX_X, 0.03 - 0.01 * breath);
-    this._swing(r.head, AX_Y, Math.sin(t * 0.37) * 0.12);
+    this._relaxArms(1);
+
+    if (mode === 'phone') {
+      // Right hand holds a phone to the ear, left hand rests on the lap
+      this._swing(r.rClav, AX_Z, 0.12);
+      this._swing(r.rUpper, AX_Z, 0.62);
+      this._swing(r.rUpper, AX_X, -0.44 + 0.02 * breath);
+      this._swing(r.rFore, AX_X, -2.22 - 0.03 * breath);
+      this._swing(r.rFore, AX_Z, -0.35);
+      this._swing(r.rHand, AX_X, -0.25);
+      this._swing(r.lUpper, AX_X, -0.22);
+      this._swing(r.lFore, AX_X, -0.95 - 0.02 * breath);
+      this._swing(r.lFore, AX_Z, 0.28);
+      this._swing(r.head, AX_X, 0.03);
+      this._swing(r.head, AX_Y, 0.08 + 0.16 * Math.sin(t * 0.5));
+    } else if (mode === 'read') {
+      this._swing(r.lUpper, AX_X, -0.40);
+      this._swing(r.rUpper, AX_X, -0.40);
+      this._swing(r.lUpper, AX_Z, -0.05);
+      this._swing(r.rUpper, AX_Z, 0.05);
+      this._swing(r.lFore, AX_X, -1.35 - 0.02 * breath);
+      this._swing(r.rFore, AX_X, -1.35 - 0.02 * breath);
+      this._swing(r.lFore, AX_Z, 0.28);
+      this._swing(r.rFore, AX_Z, -0.28);
+      this._swing(r.lHand, AX_X, -0.25);
+      this._swing(r.rHand, AX_X, -0.25);
+      this._swing(r.neck, AX_X, 0.16);
+      this._swing(r.head, AX_X, 0.24 + 0.02 * Math.sin(t * 1.1));
+      this._swing(r.head, AX_Y, 0.05 * Math.sin(t * 0.45));
+    } else if (mode === 'wait') {
+      // Hands on the lap, one foot tapping, glancing around the room
+      this._swing(r.lUpper, AX_X, -0.22);
+      this._swing(r.rUpper, AX_X, -0.22);
+      this._swing(r.lFore, AX_X, -0.95 - 0.02 * breath);
+      this._swing(r.rFore, AX_X, -0.90 - 0.02 * breath);
+      this._swing(r.lFore, AX_Z, 0.28);
+      this._swing(r.rFore, AX_Z, -0.28);
+      const tap = Math.max(0, Math.sin(t * 4.2));
+      if (r.rFoot) this._swing(r.rFoot, AX_X, 0.08 * tap);
+      this._swing(r.spine2, AX_Y, 0.06 * Math.sin(t * 0.55));
+      this._swing(r.neck, AX_Y, 0.10 * Math.sin(t * 0.55));
+      this._swing(r.head, AX_X, 0.03 - 0.01 * breath);
+      this._swing(r.head, AX_Y, 0.26 * Math.sin(t * 0.55));
+    } else if (mode === 'talk') {
+      const g = Math.sin(t * 2.6);
+      const g2 = Math.sin(t * 3.4 + 1.1);
+      const nod = Math.sin(t * 4.2) * 0.5 + Math.sin(t * 1.7) * 0.5;
+      this._swing(r.lUpper, AX_X, -0.24 + g * 0.06);
+      this._swing(r.rUpper, AX_X, -0.34 + g * 0.10);
+      this._swing(r.lFore, AX_X, -0.98 - Math.max(0, g2) * 0.26);
+      this._swing(r.rFore, AX_X, -1.22 - Math.max(0, g) * 0.32);
+      this._swing(r.lFore, AX_Z, 0.34 + g * 0.08);
+      this._swing(r.rFore, AX_Z, -0.30 - g * 0.10);
+      this._swing(r.lHand, AX_X, -0.15 + g2 * 0.12);
+      this._swing(r.rHand, AX_X, -0.15 + g * 0.15);
+      this._swing(r.spine2, AX_Y, 0.06 * g2);
+      this._swing(r.neck, AX_Y, 0.07 * g);
+      this._swing(r.head, AX_Y, 0.10 * g2);
+      this._swing(r.head, AX_X, 0.03 + 0.05 * nod);
+    } else {
+      // Hands resting on the lap, elbows soft
+      this._swing(r.lUpper, AX_X, -0.22);
+      this._swing(r.rUpper, AX_X, -0.22);
+      this._swing(r.lFore, AX_X, -0.95 - 0.02 * breath);
+      this._swing(r.rFore, AX_X, -0.90 - 0.02 * breath);
+      this._swing(r.lFore, AX_Z, 0.28);
+      this._swing(r.rFore, AX_Z, -0.28);
+      this._swing(r.head, AX_X, 0.03 - 0.01 * breath);
+      this._swing(r.head, AX_Y, Math.sin(t * 0.37) * 0.12);
+    }
   }
 
   // ---- Pose: talk ------------------------------------------------------------
@@ -804,6 +933,770 @@ class GLTFCharacter {
     }
   }
 
+  // ---- Pose: type at a keyboard ----------------------------------------------
+  _poseType() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const breath = Math.sin(t * 1.7);
+    const tapA = Math.sin(t * 10.5);
+    const tapB = Math.sin(t * 11.3 + 1.8);
+    const tapC = Math.sin(t * 9.1 + 0.7);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, -0.48);
+    this._swing(r.rUpper, AX_X, -0.48);
+    this._swing(r.lUpper, AX_Z, 0.16);
+    this._swing(r.rUpper, AX_Z, -0.16);
+    this._swing(r.lFore, AX_X, -1.05 + tapA * 0.035);
+    this._swing(r.rFore, AX_X, -1.05 + tapB * 0.035);
+    this._swing(r.lFore, AX_Z, 0.32 + tapC * 0.03);
+    this._swing(r.rFore, AX_Z, -0.32 - tapA * 0.03);
+    this._swing(r.lHand, AX_X, -0.18 + tapA * 0.16);
+    this._swing(r.rHand, AX_X, -0.18 + tapB * 0.16);
+    this._swing(r.lHand, AX_Z, tapC * 0.05);
+    this._swing(r.rHand, AX_Z, -tapA * 0.05);
+
+    this._swing(r.spine, AX_X, 0.06);
+    this._swing(r.spine2, AX_X, 0.04 + 0.015 * breath);
+    this._swing(r.spine2, AX_Y, 0.03 * Math.sin(t * 0.7));
+    this._swing(r.neck, AX_X, 0.10);
+    this._swing(r.head, AX_X, 0.16 + 0.015 * breath);
+    this._swing(r.head, AX_Y, 0.06 * Math.sin(t * 0.8));
+  }
+
+  // ---- Pose: write / fill in paperwork ---------------------------------------
+  _poseWrite() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const wr = Math.sin(t * 7.2);
+    const wr2 = Math.sin(t * 7.2 + 1.3);
+    const breath = Math.sin(t * 1.6);
+
+    this._relaxArms(1);
+    // Left hand steadies a clipboard / paper in front of the chest
+    this._swing(r.lUpper, AX_X, -0.42);
+    this._swing(r.lUpper, AX_Y, -0.22);
+    this._swing(r.lFore, AX_X, -1.18 - 0.02 * breath);
+    this._swing(r.lFore, AX_Z, 0.42);
+    this._swing(r.lHand, AX_X, -0.22);
+    // Right hand writes with small pen strokes
+    this._swing(r.rUpper, AX_X, -0.46 + 0.015 * wr);
+    this._swing(r.rUpper, AX_Y, 0.26);
+    this._swing(r.rFore, AX_X, -1.28 + 0.06 * wr);
+    this._swing(r.rFore, AX_Z, -0.40 + 0.05 * wr2);
+    this._swing(r.rHand, AX_X, -0.28 + 0.18 * wr);
+    this._swing(r.rHand, AX_Z, 0.10 * wr2);
+
+    this._swing(r.spine, AX_X, 0.08);
+    this._swing(r.spine2, AX_X, 0.05 + 0.015 * breath);
+    this._swing(r.spine2, AX_Y, 0.05);
+    this._swing(r.neck, AX_X, 0.12);
+    this._swing(r.head, AX_X, 0.20 + 0.015 * breath);
+    this._swing(r.head, AX_Y, 0.08 + 0.04 * Math.sin(t * 0.6));
+    this._swing(r.pelvis, AX_Z, 0.015 * Math.sin(t * 0.5));
+  }
+
+  // ---- Pose: examine / palpate a patient -------------------------------------
+  _poseExamine() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const reach = Math.sin(t * 1.6);
+    const pat = Math.sin(t * 3.1);
+    const breath = Math.sin(t * 1.7);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, -0.30);
+    this._swing(r.lFore, AX_X, -1.05 - 0.03 * breath);
+    this._swing(r.lFore, AX_Z, 0.38);
+    this._swing(r.lHand, AX_X, -0.20);
+    this._swing(r.rUpper, AX_X, -0.72 - 0.10 * reach);
+    this._swing(r.rUpper, AX_Y, 0.18);
+    this._swing(r.rFore, AX_X, -0.92 + 0.10 * reach);
+    this._swing(r.rFore, AX_Z, -0.28);
+    this._swing(r.rHand, AX_X, 0.15 * pat);
+    this._swing(r.spine, AX_X, 0.14);
+    this._swing(r.spine2, AX_X, 0.10 + 0.02 * breath);
+    this._swing(r.neck, AX_X, 0.10);
+    this._swing(r.head, AX_X, 0.20 + 0.05 * pat);
+    this._swing(r.head, AX_Y, 0.12 + 0.08 * Math.sin(t * 0.7));
+    this._swing(r.pelvis, AX_X, 0.04);
+    this._swing(r.lThigh, AX_X, -0.05);
+    this._swing(r.rThigh, AX_X, 0.05);
+  }
+
+  // ---- Pose: look around / scan the room -------------------------------------
+  _poseLookAround() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const scan = Math.sin(t * 0.85);
+    const scan2 = Math.sin(t * 0.62 + 1.2);
+    const breath = Math.sin(t * 1.7);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, 0.04 + 0.015 * breath);
+    this._swing(r.rUpper, AX_X, 0.04 - 0.015 * breath);
+    this._swing(r.lUpper, AX_Z, -0.12);
+    this._swing(r.lFore, AX_X, -0.34);
+    this._swing(r.rFore, AX_X, -0.28);
+    this._swing(r.lFore, AX_Z, 0.30);
+    this._swing(r.lHand, AX_X, -0.10);
+    this._swing(r.rHand, AX_X, -0.08);
+
+    this._swing(r.pelvis, AX_Z, 0.02 * Math.sin(t * 0.4));
+    this._swing(r.spine, AX_Y, 0.14 * scan);
+    this._swing(r.spine2, AX_Y, 0.18 * scan);
+    this._swing(r.neck, AX_Y, 0.24 * scan);
+    this._swing(r.head, AX_Y, 0.34 * scan);
+    this._swing(r.head, AX_X, -0.03 + 0.05 * Math.abs(scan2));
+    this._swing(r.head, AX_Z, 0.03 * scan2);
+  }
+
+  // ---- Pose: drink from a cup ------------------------------------------------
+  _poseDrink() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const cyc = 0.5 + 0.5 * Math.sin(t * 1.5);
+    const lift = smooth(clamp((cyc - 0.25) / 0.5, 0, 1));
+
+    this._relaxArms(1);
+    this._swing(r.rClav, AX_Z, 0.08 * lift);
+    this._swing(r.rUpper, AX_Z, 0.30 * lift);
+    this._swing(r.rUpper, AX_X, -0.25 - 0.35 * lift);
+    this._swing(r.rFore, AX_X, -0.55 - 1.35 * lift);
+    this._swing(r.rFore, AX_Z, -0.28 - 0.12 * lift);
+    this._swing(r.rHand, AX_X, -0.2 - 0.15 * lift);
+    this._swing(r.lUpper, AX_X, -0.12);
+    this._swing(r.lFore, AX_X, -0.45);
+    this._swing(r.lFore, AX_Z, 0.18);
+    this._swing(r.spine, AX_X, 0.02 - 0.05 * lift);
+    this._swing(r.spine2, AX_X, 0.02 - 0.04 * lift);
+    this._swing(r.neck, AX_X, -0.06 * lift);
+    this._swing(r.head, AX_X, -0.10 * lift + 0.03 * (1 - lift));
+    this._swing(r.head, AX_Y, 0.05 * Math.sin(t * 0.5));
+  }
+
+  // ---- Pose: stretch / loosen up ---------------------------------------------
+  _poseStretch() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const cyc = 0.5 + 0.5 * Math.sin(t * 0.8);
+    const arms = 0.65 + 0.35 * cyc;
+    const side = Math.sin(t * 0.55);
+
+    this._relaxArms(1);
+    this._swing(r.lClav, AX_Z, 0.22 * arms);
+    this._swing(r.rClav, AX_Z, -0.22 * arms);
+    this._swing(r.lUpper, AX_Z, 1.85 * arms);
+    this._swing(r.rUpper, AX_Z, -1.85 * arms);
+    this._swing(r.lUpper, AX_X, -0.18);
+    this._swing(r.rUpper, AX_X, -0.18);
+    this._swing(r.lFore, AX_X, -0.35 * arms);
+    this._swing(r.rFore, AX_X, -0.35 * arms);
+    this._swing(r.pelvis, AX_Z, 0.06 * side);
+    this._swing(r.spine, AX_Z, -0.10 * side);
+    this._swing(r.spine2, AX_Z, -0.10 * side);
+    this._swing(r.spine, AX_X, -0.08 * arms);
+    this._swing(r.spine2, AX_X, -0.06 * arms);
+    this._swing(r.head, AX_X, -0.16 * arms);
+    this._swing(r.head, AX_Z, 0.08 * side);
+    this._swing(r.lThigh, AX_Z, 0.06 * side);
+    this._swing(r.rThigh, AX_Z, 0.06 * side);
+  }
+
+  // ---- Pose: rub hands with sanitizer ----------------------------------------
+  _poseSanitize() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const rub = Math.sin(t * 7.5);
+    const rub2 = Math.sin(t * 7.5 + 1.6);
+    const breath = Math.sin(t * 1.7);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, -0.36);
+    this._swing(r.rUpper, AX_X, -0.36);
+    this._swing(r.lUpper, AX_Y, -0.30);
+    this._swing(r.rUpper, AX_Y, 0.30);
+    this._swing(r.lFore, AX_X, -1.22 + 0.07 * rub);
+    this._swing(r.rFore, AX_X, -1.22 - 0.07 * rub);
+    this._swing(r.lFore, AX_Z, 0.42 + 0.08 * rub2);
+    this._swing(r.rFore, AX_Z, -0.42 + 0.08 * rub2);
+    this._swing(r.lHand, AX_X, -0.15 + 0.18 * rub2);
+    this._swing(r.rHand, AX_X, -0.15 - 0.18 * rub2);
+    this._swing(r.lHand, AX_Z, 0.10 * rub);
+    this._swing(r.rHand, AX_Z, -0.10 * rub);
+    this._swing(r.spine, AX_X, 0.05);
+    this._swing(r.spine2, AX_X, 0.03 + 0.015 * breath);
+    this._swing(r.neck, AX_X, 0.10);
+    this._swing(r.head, AX_X, 0.16);
+    this._swing(r.spine2, AX_Y, 0.04 * Math.sin(t * 0.6));
+  }
+
+  // ---- Pose: adjust uniform / badge / belt -----------------------------------
+  _poseAdjust() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const tug = Math.sin(t * 2.4);
+    const look = Math.sin(t * 0.5);
+
+    this._relaxArms(1);
+    // Left hand adjusts collar / lanyard at the chest
+    this._swing(r.lUpper, AX_X, -0.42);
+    this._swing(r.lUpper, AX_Y, -0.38);
+    this._swing(r.lFore, AX_X, -1.75 + 0.10 * tug);
+    this._swing(r.lFore, AX_Z, 0.55);
+    this._swing(r.lHand, AX_X, -0.25 + 0.12 * tug);
+    // Right hand adjusts belt / cuff at the waist
+    this._swing(r.rUpper, AX_X, -0.08);
+    this._swing(r.rUpper, AX_Z, 0.14);
+    this._swing(r.rFore, AX_X, -0.95 + 0.08 * tug);
+    this._swing(r.rFore, AX_Z, -0.45);
+    this._swing(r.rHand, AX_X, -0.2 + 0.15 * tug);
+    this._swing(r.spine, AX_X, 0.04);
+    this._swing(r.spine2, AX_X, 0.03);
+    this._swing(r.spine2, AX_Y, 0.05 * look);
+    this._swing(r.neck, AX_X, 0.12);
+    this._swing(r.head, AX_X, 0.16 + 0.03 * tug);
+    this._swing(r.head, AX_Y, 0.10 * look);
+  }
+
+  // ---- Pose: fold arms while waiting / observing -----------------------------
+  _poseFoldArms() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const sway = Math.sin(t * 0.5);
+    const breath = Math.sin(t * 1.6);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, -0.30);
+    this._swing(r.rUpper, AX_X, -0.30);
+    this._swing(r.lUpper, AX_Y, -0.55);
+    this._swing(r.rUpper, AX_Y, 0.55);
+    this._swing(r.lFore, AX_X, -1.95);
+    this._swing(r.rFore, AX_X, -1.95);
+    this._swing(r.lFore, AX_Z, 0.78);
+    this._swing(r.rFore, AX_Z, -0.78);
+    this._swing(r.lHand, AX_X, -0.10);
+    this._swing(r.rHand, AX_X, -0.10);
+    this._swing(r.spine2, AX_X, 0.02 + 0.02 * breath);
+    this._swing(r.pelvis, AX_Z, 0.02 * sway);
+    this._swing(r.spine, AX_Z, -0.02 * sway);
+    this._swing(r.neck, AX_Y, 0.14 * sway);
+    this._swing(r.head, AX_Y, 0.24 * sway);
+    this._swing(r.head, AX_X, 0.02);
+  }
+
+  // ---- Pose: talk on a handheld radio ----------------------------------------
+  _poseRadio() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const talk = Math.sin(t * 3.0);
+    const scan = Math.sin(t * 0.55);
+
+    this._relaxArms(1);
+    this._swing(r.rClav, AX_Z, 0.10);
+    this._swing(r.rUpper, AX_Z, 0.42);
+    this._swing(r.rUpper, AX_X, -0.42 + 0.03 * talk);
+    this._swing(r.rFore, AX_X, -2.08 - 0.04 * talk);
+    this._swing(r.rFore, AX_Z, -0.35);
+    this._swing(r.rHand, AX_X, -0.20);
+    this._swing(r.lUpper, AX_X, -0.05);
+    this._swing(r.lUpper, AX_Z, 0.06);
+    this._swing(r.lFore, AX_X, -0.85 - 0.04 * talk);
+    this._swing(r.lFore, AX_Z, 0.42);
+    this._swing(r.spine2, AX_X, 0.02 + 0.015 * Math.sin(t * 1.7));
+    this._swing(r.spine2, AX_Y, 0.10 * scan);
+    this._swing(r.neck, AX_Y, 0.16 * scan);
+    this._swing(r.head, AX_Y, 0.22 * scan);
+    this._swing(r.head, AX_X, 0.04 + 0.03 * talk);
+  }
+
+  // ---- Pose: mop / sweep the floor -------------------------------------------
+  _poseMop() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const p = Math.sin(t * 2.0);
+    const p2 = Math.sin(t * 2.0 + 1.1);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, -0.52 - 0.14 * p);
+    this._swing(r.rUpper, AX_X, -0.54 + 0.14 * p);
+    this._swing(r.lUpper, AX_Y, -0.32);
+    this._swing(r.rUpper, AX_Y, 0.32);
+    this._swing(r.lFore, AX_X, -0.85 - 0.12 * p2);
+    this._swing(r.rFore, AX_X, -0.88 + 0.12 * p2);
+    this._swing(r.lFore, AX_Z, 0.35);
+    this._swing(r.rFore, AX_Z, -0.35);
+    this._swing(r.lHand, AX_X, -0.20);
+    this._swing(r.rHand, AX_X, -0.20);
+    this._swing(r.spine, AX_X, 0.13 + 0.03 * p);
+    this._swing(r.spine1, AX_X, 0.05);
+    this._swing(r.spine2, AX_X, 0.05);
+    this._swing(r.spine, AX_Y, 0.16 * p);
+    this._swing(r.spine2, AX_Y, 0.12 * p);
+    this._swing(r.neck, AX_Y, -0.10 * p);
+    this._swing(r.head, AX_X, 0.16 - 0.04 * p);
+    this._swing(r.head, AX_Y, -0.08 * p);
+    this._swing(r.pelvis, AX_Y, -0.10 * p);
+    this._swing(r.lThigh, AX_X, -0.22 - 0.08 * p);
+    this._swing(r.rThigh, AX_X, 0.12 + 0.08 * p);
+    this._swing(r.lCalf, AX_X, 0.18);
+    this._swing(r.rCalf, AX_X, 0.10);
+    this._bobTarget = 0.012 * Math.abs(p);
+  }
+
+  // ---- Pose: carry a box / tray ----------------------------------------------
+  _poseCarry() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const breathe = Math.sin(t * 1.8);
+    const shift = Math.sin(t * 0.6);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, -0.36);
+    this._swing(r.rUpper, AX_X, -0.36);
+    this._swing(r.lUpper, AX_Z, 0.16);
+    this._swing(r.rUpper, AX_Z, -0.16);
+    this._swing(r.lFore, AX_X, -1.42 + 0.025 * breathe);
+    this._swing(r.rFore, AX_X, -1.42 + 0.025 * breathe);
+    this._swing(r.lFore, AX_Z, 0.44);
+    this._swing(r.rFore, AX_Z, -0.44);
+    this._swing(r.lHand, AX_X, -0.20);
+    this._swing(r.rHand, AX_X, -0.20);
+    this._swing(r.spine, AX_X, -0.03);
+    this._swing(r.spine2, AX_X, 0.02 + 0.015 * breathe);
+    this._swing(r.pelvis, AX_Z, 0.025 * shift);
+    this._swing(r.spine, AX_Z, -0.025 * shift);
+    this._swing(r.head, AX_Y, 0.16 * Math.sin(t * 0.45));
+    this._swing(r.head, AX_X, -0.02);
+    this._swing(r.lThigh, AX_X, -0.04 + 0.03 * shift);
+    this._swing(r.rThigh, AX_X, 0.04 - 0.03 * shift);
+    this._bobTarget = 0.01 * Math.abs(shift);
+  }
+
+  // ---- Pose: cook / stir a pot -------------------------------------------------
+  _poseCook() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const stir = t * 3.4;
+    const cx = Math.cos(stir);
+    const cz = Math.sin(stir);
+    const breath = Math.sin(t * 1.6);
+
+    this._relaxArms(1);
+    // Left hand steadies the pan handle
+    this._swing(r.lUpper, AX_X, -0.50);
+    this._swing(r.lUpper, AX_Y, -0.20);
+    this._swing(r.lFore, AX_X, -0.95);
+    this._swing(r.lFore, AX_Z, 0.34);
+    this._swing(r.lHand, AX_X, -0.15);
+    // Right hand stirs in circles
+    this._swing(r.rUpper, AX_X, -0.52 + 0.05 * cz);
+    this._swing(r.rUpper, AX_Y, 0.22 + 0.05 * cx);
+    this._swing(r.rFore, AX_X, -1.15 + 0.08 * cz);
+    this._swing(r.rFore, AX_Z, -0.36 + 0.12 * cx);
+    this._swing(r.rHand, AX_X, -0.2 + 0.15 * cz);
+    this._swing(r.rHand, AX_Z, 0.12 * cx);
+    this._swing(r.spine, AX_X, 0.10);
+    this._swing(r.spine2, AX_X, 0.06 + 0.015 * breath);
+    this._swing(r.spine2, AX_Y, 0.04 * cx);
+    this._swing(r.neck, AX_X, 0.14);
+    this._swing(r.head, AX_X, 0.18 + 0.03 * cz);
+    this._swing(r.head, AX_Y, 0.08 * cx);
+  }
+
+  // ---- Pose: taste food from a spoon -----------------------------------------
+  _poseTaste() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const cyc = 0.5 + 0.5 * Math.sin(t * 1.3);
+    const lift = smooth(clamp((cyc - 0.2) / 0.5, 0, 1));
+    const chew = Math.sin(t * 8.0) * lift;
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, -0.32);
+    this._swing(r.lFore, AX_X, -1.0);
+    this._swing(r.lFore, AX_Z, 0.34);
+    this._swing(r.rClav, AX_Z, 0.08 * lift);
+    this._swing(r.rUpper, AX_Z, 0.28 * lift);
+    this._swing(r.rUpper, AX_X, -0.25 - 0.35 * lift);
+    this._swing(r.rFore, AX_X, -0.55 - 1.32 * lift);
+    this._swing(r.rFore, AX_Z, -0.28 - 0.10 * lift);
+    this._swing(r.rHand, AX_X, -0.2 - 0.12 * lift);
+    this._swing(r.spine, AX_X, 0.04);
+    this._swing(r.spine2, AX_X, 0.02);
+    this._swing(r.head, AX_X, 0.04 - 0.08 * lift + 0.03 * chew);
+    this._swing(r.head, AX_Z, 0.04 * Math.sin(t * 0.7));
+  }
+
+  // ---- Pose: look through a microscope ---------------------------------------
+  _poseMicroscope() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const focus = Math.sin(t * 1.1);
+    const knob = Math.sin(t * 2.8);
+    const breath = Math.sin(t * 1.5);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, -0.56);
+    this._swing(r.rUpper, AX_X, -0.50);
+    this._swing(r.lUpper, AX_Y, -0.32);
+    this._swing(r.rUpper, AX_Y, 0.32);
+    this._swing(r.lFore, AX_X, -1.20 + 0.04 * knob);
+    this._swing(r.rFore, AX_X, -1.28 - 0.06 * knob);
+    this._swing(r.lFore, AX_Z, 0.42);
+    this._swing(r.rFore, AX_Z, -0.42);
+    this._swing(r.lHand, AX_X, -0.20 + 0.10 * knob);
+    this._swing(r.rHand, AX_X, -0.15 + 0.14 * knob);
+    this._swing(r.spine, AX_X, 0.24 + 0.03 * focus);
+    this._swing(r.spine1, AX_X, 0.10);
+    this._swing(r.spine2, AX_X, 0.08 + 0.02 * breath);
+    this._swing(r.neck, AX_X, 0.16);
+    this._swing(r.head, AX_X, 0.28 + 0.03 * focus);
+    this._swing(r.head, AX_Y, 0.04 * Math.sin(t * 0.6));
+    this._swing(r.lThigh, AX_X, -0.05);
+    this._swing(r.rThigh, AX_X, 0.05);
+  }
+
+  // ---- Pose: eye / ear examination -------------------------------------------
+  _poseEyeExam() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const aim = Math.sin(t * 1.4);
+    const beam = Math.sin(t * 3.2);
+
+    this._relaxArms(1);
+    // Left hand holds up a chart / clipboard
+    this._swing(r.lUpper, AX_X, -0.58);
+    this._swing(r.lUpper, AX_Y, -0.24);
+    this._swing(r.lFore, AX_X, -1.28 - 0.03 * aim);
+    this._swing(r.lFore, AX_Z, 0.36);
+    this._swing(r.lHand, AX_X, -0.15);
+    // Right hand aims an instrument / directs the patient
+    this._swing(r.rUpper, AX_X, -0.66 - 0.08 * aim);
+    this._swing(r.rUpper, AX_Y, 0.20);
+    this._swing(r.rFore, AX_X, -1.02 + 0.08 * aim);
+    this._swing(r.rFore, AX_Z, -0.30 + 0.05 * beam);
+    this._swing(r.rHand, AX_X, 0.10 * beam);
+    this._swing(r.spine, AX_X, 0.07);
+    this._swing(r.spine2, AX_X, 0.04 + 0.015 * Math.sin(t * 1.7));
+    this._swing(r.spine2, AX_Y, 0.05 * aim);
+    this._swing(r.neck, AX_X, 0.04);
+    this._swing(r.head, AX_X, 0.06);
+    this._swing(r.head, AX_Y, 0.12 + 0.08 * aim);
+  }
+
+  // ---- Pose: skin examination -------------------------------------------------
+  _poseSkinExam() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const trace = Math.sin(t * 2.2);
+    const trace2 = Math.cos(t * 1.7);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, -0.52);
+    this._swing(r.rUpper, AX_X, -0.52);
+    this._swing(r.lUpper, AX_Y, -0.26);
+    this._swing(r.rUpper, AX_Y, 0.26);
+    this._swing(r.lFore, AX_X, -1.06 + 0.06 * trace);
+    this._swing(r.rFore, AX_X, -1.10 + 0.06 * trace2);
+    this._swing(r.lFore, AX_Z, 0.40 + 0.05 * trace2);
+    this._swing(r.rFore, AX_Z, -0.40 - 0.05 * trace);
+    this._swing(r.lHand, AX_X, -0.15 + 0.12 * trace);
+    this._swing(r.rHand, AX_X, -0.15 + 0.12 * trace2);
+    this._swing(r.spine, AX_X, 0.22);
+    this._swing(r.spine1, AX_X, 0.08);
+    this._swing(r.spine2, AX_X, 0.08);
+    this._swing(r.neck, AX_X, 0.14);
+    this._swing(r.head, AX_X, 0.24);
+    this._swing(r.head, AX_Y, 0.06 * trace2);
+    this._swing(r.lThigh, AX_X, -0.05);
+    this._swing(r.rThigh, AX_X, 0.05);
+  }
+
+  // ---- Pose: check wristwatch -------------------------------------------------
+  _poseCheckWatch() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const fidget = Math.sin(t * 2.1);
+    const tap = Math.max(0, Math.sin(t * 5.4));
+
+    this._relaxArms(1);
+    // Left wrist raised across the chest
+    this._swing(r.lUpper, AX_X, -0.42);
+    this._swing(r.lUpper, AX_Y, -0.42);
+    this._swing(r.lFore, AX_X, -1.74 + 0.04 * fidget);
+    this._swing(r.lFore, AX_Z, 0.55);
+    this._swing(r.lHand, AX_X, -0.12);
+    // Right hand points at / taps the watch
+    this._swing(r.rUpper, AX_X, -0.36 - 0.03 * tap);
+    this._swing(r.rUpper, AX_Y, 0.46);
+    this._swing(r.rFore, AX_X, -1.44 - 0.06 * tap);
+    this._swing(r.rFore, AX_Z, -0.48);
+    this._swing(r.rHand, AX_X, -0.16 + 0.12 * tap);
+    this._swing(r.spine, AX_X, 0.05);
+    this._swing(r.spine2, AX_X, 0.03);
+    this._swing(r.neck, AX_X, 0.14);
+    this._swing(r.head, AX_X, 0.18);
+    this._swing(r.head, AX_Y, -0.10 + 0.04 * fidget);
+    if (r.rFoot) this._swing(r.rFoot, AX_X, 0.06 * tap);
+  }
+
+  // ---- Pose: cough / sneeze into a fist --------------------------------------
+  _poseCough() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const cough = Math.pow(Math.max(0, Math.sin(t * 3.6)), 3);
+    const breath = Math.sin(t * 1.7);
+
+    this._relaxArms(1);
+    this._swing(r.rClav, AX_Z, 0.10);
+    this._swing(r.rUpper, AX_Z, 0.40);
+    this._swing(r.rUpper, AX_X, -0.34 - 0.10 * cough);
+    this._swing(r.rFore, AX_X, -2.05 - 0.10 * cough);
+    this._swing(r.rFore, AX_Z, -0.42);
+    this._swing(r.rHand, AX_X, -0.20);
+    this._swing(r.lUpper, AX_X, -0.26);
+    this._swing(r.lUpper, AX_Y, -0.30);
+    this._swing(r.lFore, AX_X, -1.42);
+    this._swing(r.lFore, AX_Z, 0.42);
+    this._swing(r.lHand, AX_X, -0.20);
+    this._swing(r.spine, AX_X, 0.10 + 0.16 * cough);
+    this._swing(r.spine1, AX_X, 0.05 + 0.06 * cough);
+    this._swing(r.spine2, AX_X, 0.04 + 0.05 * cough + 0.015 * breath);
+    this._swing(r.neck, AX_X, 0.06 * cough);
+    this._swing(r.head, AX_X, 0.08 + 0.16 * cough);
+    this._swing(r.head, AX_Z, 0.03 * Math.sin(t * 0.6));
+    this._bobTarget = -0.012 * cough;
+  }
+
+  // ---- Pose: worried / anxious fidgeting -------------------------------------
+  _poseWorry() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const wr = Math.sin(t * 3.2);
+    const shift = Math.sin(t * 0.9);
+    const glance = Math.sin(t * 0.7);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, -0.34);
+    this._swing(r.rUpper, AX_X, -0.34);
+    this._swing(r.lUpper, AX_Y, -0.32);
+    this._swing(r.rUpper, AX_Y, 0.32);
+    this._swing(r.lFore, AX_X, -1.42 + 0.06 * wr);
+    this._swing(r.rFore, AX_X, -1.42 - 0.06 * wr);
+    this._swing(r.lFore, AX_Z, 0.46 + 0.06 * wr);
+    this._swing(r.rFore, AX_Z, -0.46 + 0.06 * wr);
+    this._swing(r.lHand, AX_X, -0.20 + 0.12 * wr);
+    this._swing(r.rHand, AX_X, -0.20 - 0.12 * wr);
+    this._swing(r.lClav, AX_Z, 0.10 + 0.04 * Math.sin(t * 1.5));
+    this._swing(r.rClav, AX_Z, -0.10 - 0.04 * Math.sin(t * 1.5));
+    this._swing(r.pelvis, AX_Z, 0.03 * shift);
+    this._swing(r.spine, AX_Z, -0.03 * shift);
+    this._swing(r.spine, AX_X, 0.05);
+    this._swing(r.spine2, AX_X, 0.04);
+    this._swing(r.neck, AX_Y, 0.14 * glance);
+    this._swing(r.head, AX_Y, 0.26 * glance);
+    this._swing(r.head, AX_X, 0.10 + 0.04 * Math.sin(t * 1.3));
+    this._swing(r.head, AX_Z, 0.05 * shift);
+  }
+
+  // ---- Pose: weighing a patient on a scale -----------------------------------
+  _poseWeigh() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const wob = Math.sin(t * 1.6);
+    const note = Math.sin(t * 2.4);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_Z, 0.16 + 0.05 * wob);
+    this._swing(r.rUpper, AX_Z, -0.16 - 0.05 * wob);
+    this._swing(r.lFore, AX_X, -0.55 - 0.04 * wob);
+    this._swing(r.rFore, AX_X, -0.95 - 0.06 * note);
+    this._swing(r.rFore, AX_Z, -0.25);
+    this._swing(r.lHand, AX_X, -0.10);
+    this._swing(r.rHand, AX_X, -0.20 + 0.12 * note);
+    this._swing(r.pelvis, AX_Z, 0.025 * wob);
+    this._swing(r.spine, AX_Z, -0.025 * wob);
+    this._swing(r.spine, AX_X, 0.04);
+    this._swing(r.spine2, AX_X, 0.03 + 0.015 * Math.sin(t * 1.7));
+    this._swing(r.neck, AX_X, 0.14);
+    this._swing(r.head, AX_X, 0.22 + 0.02 * wob);
+    this._swing(r.head, AX_Y, 0.06 * Math.sin(t * 0.6));
+  }
+
+  // ---- Pose: point / give directions -----------------------------------------
+  _posePoint() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const sweep = Math.sin(t * 0.8);
+    const emph = Math.sin(t * 2.6);
+
+    this._relaxArms(1);
+    // Left hand rests on the hip
+    this._swing(r.lUpper, AX_X, 0.02);
+    this._swing(r.lUpper, AX_Z, 0.22);
+    this._swing(r.lFore, AX_X, -1.05);
+    this._swing(r.lFore, AX_Z, 0.55);
+    this._swing(r.lHand, AX_X, -0.15);
+    // Right arm points forward with gentle emphasis
+    this._swing(r.rUpper, AX_X, -1.12 - 0.05 * emph);
+    this._swing(r.rUpper, AX_Y, -0.14 + 0.10 * sweep);
+    this._swing(r.rFore, AX_X, -0.12 - 0.06 * emph);
+    this._swing(r.rFore, AX_Z, 0.08);
+    this._swing(r.rHand, AX_X, -0.05 + 0.05 * emph);
+    this._swing(r.spine2, AX_Y, 0.10 * sweep);
+    this._swing(r.neck, AX_Y, 0.12 * sweep);
+    this._swing(r.head, AX_Y, 0.18 * sweep);
+    this._swing(r.head, AX_X, 0.02);
+    this._swing(r.pelvis, AX_Z, 0.02 * Math.sin(t * 0.5));
+  }
+
+  // ---- Pose: dispense medicine / hand over paperwork -------------------------
+  _poseDispense() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const count = Math.sin(t * 5.5);
+    const count2 = Math.sin(t * 5.5 + 1.4);
+    const offer = 0.5 + 0.5 * Math.sin(t * 0.8);
+    const breath = Math.sin(t * 1.7);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, -0.40);
+    this._swing(r.lUpper, AX_Y, -0.26);
+    this._swing(r.lFore, AX_X, -1.16 - 0.03 * offer);
+    this._swing(r.lFore, AX_Z, 0.40);
+    this._swing(r.lHand, AX_X, -0.18);
+    this._swing(r.rUpper, AX_X, -0.42 - 0.18 * offer);
+    this._swing(r.rUpper, AX_Y, 0.28);
+    this._swing(r.rFore, AX_X, -1.20 - 0.10 * offer + 0.06 * count);
+    this._swing(r.rFore, AX_Z, -0.42 + 0.06 * count2);
+    this._swing(r.rHand, AX_X, -0.20 + 0.16 * count);
+    this._swing(r.spine, AX_X, 0.09);
+    this._swing(r.spine2, AX_X, 0.05 + 0.015 * breath);
+    this._swing(r.spine2, AX_Y, 0.06 * offer);
+    this._swing(r.neck, AX_X, 0.10);
+    this._swing(r.head, AX_X, 0.14 - 0.05 * offer + 0.02 * breath);
+    this._swing(r.head, AX_Y, 0.08 * Math.sin(t * 0.7));
+  }
+
+  // ---- Pose: hold a sample tube up to the light ------------------------------
+  _poseLabCheck() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const swirl = Math.sin(t * 2.2);
+    const tilt = Math.sin(t * 0.9);
+
+    this._relaxArms(1);
+    this._swing(r.rClav, AX_Z, 0.08);
+    this._swing(r.rUpper, AX_X, -0.62 + 0.03 * tilt);
+    this._swing(r.rUpper, AX_Y, 0.32 + 0.04 * swirl);
+    this._swing(r.rFore, AX_X, -1.78 + 0.05 * swirl);
+    this._swing(r.rFore, AX_Z, -0.34 + 0.06 * swirl);
+    this._swing(r.rHand, AX_X, -0.15);
+    this._swing(r.rHand, AX_Z, 0.15 * swirl);
+    this._swing(r.lUpper, AX_X, -0.30);
+    this._swing(r.lUpper, AX_Y, -0.24);
+    this._swing(r.lFore, AX_X, -1.08);
+    this._swing(r.lFore, AX_Z, 0.36);
+    this._swing(r.lHand, AX_X, -0.18);
+    this._swing(r.spine, AX_X, 0.06);
+    this._swing(r.spine2, AX_X, 0.03 + 0.015 * Math.sin(t * 1.7));
+    this._swing(r.spine2, AX_Y, 0.05 * swirl);
+    this._swing(r.neck, AX_X, 0.06);
+    this._swing(r.head, AX_X, 0.10 + 0.03 * swirl);
+    this._swing(r.head, AX_Y, 0.10 + 0.05 * swirl);
+    this._swing(r.head, AX_Z, 0.04 * tilt);
+  }
+
+  // ---- Pose: thinking, hand on chin ------------------------------------------
+  _poseThink() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const tap = Math.sin(t * 3.4);
+    const shift = Math.sin(t * 0.6);
+
+    this._relaxArms(1);
+    this._swing(r.lUpper, AX_X, -0.24);
+    this._swing(r.lUpper, AX_Y, -0.42);
+    this._swing(r.lFore, AX_X, -1.28);
+    this._swing(r.lFore, AX_Z, 0.52);
+    this._swing(r.lHand, AX_X, -0.12);
+    this._swing(r.rUpper, AX_X, -0.36);
+    this._swing(r.rUpper, AX_Y, 0.52);
+    this._swing(r.rFore, AX_X, -1.92 - 0.04 * tap);
+    this._swing(r.rFore, AX_Z, -0.50);
+    this._swing(r.rHand, AX_X, -0.16 + 0.05 * tap);
+    this._swing(r.spine, AX_X, 0.03);
+    this._swing(r.spine2, AX_X, 0.02 + 0.015 * Math.sin(t * 1.6));
+    this._swing(r.spine2, AX_Y, 0.05 * shift);
+    this._swing(r.neck, AX_X, 0.04);
+    this._swing(r.head, AX_X, 0.07 + 0.03 * Math.sin(t * 1.1));
+    this._swing(r.head, AX_Y, 0.10 + 0.14 * shift);
+    this._swing(r.head, AX_Z, 0.04 * shift);
+    this._swing(r.pelvis, AX_Z, 0.02 * shift);
+    this._swing(r.spine, AX_Z, -0.02 * shift);
+  }
+
+  // ---- Pose: test a reflex with a hammer -------------------------------------
+  _poseReflex() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const strike = Math.pow(Math.max(0, Math.sin(t * 3.2)), 2);
+    const breath = Math.sin(t * 1.7);
+
+    this._relaxArms(1);
+    // Left hand steadies the patient's knee
+    this._swing(r.lUpper, AX_X, -0.48);
+    this._swing(r.lUpper, AX_Y, -0.22);
+    this._swing(r.lFore, AX_X, -0.92);
+    this._swing(r.lFore, AX_Z, 0.34);
+    this._swing(r.lHand, AX_X, -0.15);
+    // Right hand taps with the reflex hammer
+    this._swing(r.rUpper, AX_X, -0.66 + 0.12 * strike);
+    this._swing(r.rUpper, AX_Y, 0.20);
+    this._swing(r.rFore, AX_X, -1.05 - 0.16 * strike);
+    this._swing(r.rFore, AX_Z, -0.30);
+    this._swing(r.rHand, AX_X, -0.10 + 0.35 * strike);
+    this._swing(r.spine, AX_X, 0.20);
+    this._swing(r.spine1, AX_X, 0.08);
+    this._swing(r.spine2, AX_X, 0.06 + 0.015 * breath);
+    this._swing(r.neck, AX_X, 0.12);
+    this._swing(r.head, AX_X, 0.22 + 0.04 * strike);
+    this._swing(r.head, AX_Y, 0.08 + 0.04 * Math.sin(t * 0.7));
+    this._swing(r.lThigh, AX_X, -0.06);
+    this._swing(r.rThigh, AX_X, 0.06);
+  }
+
+  // ---- Pose: operate a medical machine (ECG, X-ray, analyser) ----------------
+  _poseMachine() {
+    const r = this.rig;
+    const t = this.proc.time;
+    const turn = Math.sin(t * 1.8);
+    const press = Math.max(0, Math.sin(t * 2.6));
+    const breath = Math.sin(t * 1.6);
+
+    this._relaxArms(1);
+    // Left hand steadies the panel
+    this._swing(r.lUpper, AX_X, -0.46);
+    this._swing(r.lUpper, AX_Y, -0.24);
+    this._swing(r.lFore, AX_X, -1.05 - 0.04 * press);
+    this._swing(r.lFore, AX_Z, 0.36);
+    this._swing(r.lHand, AX_X, -0.12 + 0.10 * press);
+    // Right hand turns a dial and presses buttons
+    this._swing(r.rUpper, AX_X, -0.48 + 0.04 * turn);
+    this._swing(r.rUpper, AX_Y, 0.26);
+    this._swing(r.rFore, AX_X, -1.08 + 0.08 * turn);
+    this._swing(r.rFore, AX_Z, -0.38 + 0.08 * turn);
+    this._swing(r.rHand, AX_X, -0.15 + 0.12 * turn);
+    this._swing(r.rHand, AX_Z, 0.18 * turn);
+    this._swing(r.spine, AX_X, 0.08);
+    this._swing(r.spine2, AX_X, 0.04 + 0.015 * breath);
+    this._swing(r.spine2, AX_Y, 0.06 * Math.sin(t * 0.6));
+    this._swing(r.neck, AX_Y, 0.10 * Math.sin(t * 0.5));
+    this._swing(r.head, AX_X, 0.10 + 0.02 * breath);
+    this._swing(r.head, AX_Y, 0.12 * Math.sin(t * 0.5));
+  }
+
   // ---- Look-at (applied on top of the pose) ----------------------------------
   _applyLookAtPose(dt) {
     const r = this.rig;
@@ -878,6 +1771,58 @@ class GLTFCharacter {
         }
       }
     });
+  }
+}
+
+// Player controller adapter for a procedural GLB character. Mirrors the
+// Humanoid.update(dt, opts) interface used by Player so the player can be
+// driven by the same rigged GLB pose system as the hospital staff.
+class PlayerAvatar {
+  constructor(character) {
+    this.character = character;
+    this.root = character.root;
+    this.height = 1.78;
+    this.kind = 'gltf';
+    this._state = '';
+    this._setState('idle', 0);
+  }
+
+  _setState(name, blend = 0.16) {
+    if (this._state === name) return;
+    this._state = name;
+    this.character.playAnimation(name, blend, true);
+  }
+
+  update(dt, opts = {}) {
+    const speed = opts.speed || 0;
+    const runSpeed = opts.runSpeed || 4.55;
+    const grounded = opts.grounded !== false;
+    let next = 'idle';
+    if (grounded && speed > 0.12) {
+      next = speed > Math.max(2.9, runSpeed * 0.62) ? 'run' : 'walk';
+    } else if (!grounded && speed > 0.35) {
+      next = 'run';
+    }
+    this._setState(next, next === 'idle' ? 0.22 : 0.14);
+    if (next === 'walk') {
+      this.character.proc.speedScale = THREE.MathUtils.clamp(speed / 2.25, 0.6, 1.5);
+    } else if (next === 'run') {
+      this.character.proc.speedScale = THREE.MathUtils.clamp(speed / 4.5, 0.75, 1.3);
+    }
+    this.character.update(dt);
+  }
+
+  getState() {
+    return {
+      kind: 'gltf',
+      anim: this.character.currentAnimName,
+      state: this._state,
+      rigAvailable: !!this.character._rigAvailable,
+    };
+  }
+
+  dispose() {
+    this.character.dispose();
   }
 }
 
@@ -1004,4 +1949,15 @@ export async function createNPCCharacter(role, options = {}) {
   return characterLoader.loadCharacter(role, variant, options);
 }
 
-export { GLTFCharacter, CHARACTER_MANIFEST, ANIMATION_MAP, BLEND_CONFIG };
+// Main player character loaded from the new GLB pool instead of the old
+// procedural stylised humanoid. Falls back gracefully in main.js if it fails.
+export async function createPlayerCharacter(options = {}) {
+  const character = await characterLoader.loadCharacter('player', 0, {
+    targetHeight: 1.78,
+    forceProcedural: true,
+    ...options,
+  });
+  return new PlayerAvatar(character);
+}
+
+export { GLTFCharacter, PlayerAvatar, CHARACTER_MANIFEST, ANIMATION_MAP, BLEND_CONFIG };

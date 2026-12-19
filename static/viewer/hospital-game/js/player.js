@@ -1,6 +1,6 @@
 // Player character controller: movement, sprint, jump, gravity and collisions.
 import * as THREE from 'three';
-import { resolveCircle, damp, dampAngle } from './collision.js?v=2';
+import { resolveCircle, damp, dampAngle } from './collision.js?v=4';
 
 export class Player {
   constructor(humanoid, spawn = { x: 0, z: 16.0, yaw: Math.PI }) {
@@ -120,11 +120,23 @@ export class Player {
     return stepped;
   }
 
+  // Keep the idle animation alive while the detached overview camera is active
+  // without moving or rotating the player.
+  idle(dt) {
+    this.vel.set(0, 0);
+    this.vy = 0;
+    this.speed = 0;
+    this.moving = false;
+    this.sprinting = false;
+    this.humanoid.update(dt, { speed: 0, runSpeed: this.sprintSpeed, grounded: true });
+  }
+
   getState() {
     return {
       x: +this.pos.x.toFixed(3), y: +this.pos.y.toFixed(3), z: +this.pos.z.toFixed(3),
       yaw: +this.yaw.toFixed(3), speed: +this.speed.toFixed(3),
       sprinting: this.sprinting, grounded: this.grounded, moving: this.moving,
+      model: this.humanoid.getState ? this.humanoid.getState() : 'procedural',
     };
   }
 }

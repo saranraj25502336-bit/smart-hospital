@@ -1,14 +1,14 @@
 // MediCare AI - Third-person hospital exploration game bootstrap.
 import * as THREE from 'three';
-import { Environment, meshoptReady } from './environment.js?v=2';
-import { createHuman } from './character.js?v=2';
-import { Player } from './player.js?v=2';
-import { ThirdPersonCamera, CAMERA_MODES } from './camera.js?v=2';
-import { InteractionSystem } from './interactions.js?v=2';
-import { EnhancedNPCSystem } from './npcs-enhanced.js?v=2';
-import { characterLoader } from './gltf-characters.js?v=2';
-import { AmbientAudio } from './audio.js?v=2';
-import { InputController } from './input.js?v=2';
+import { Environment, meshoptReady } from './environment.js?v=4';
+import { createHuman } from './character.js?v=4';
+import { Player } from './player.js?v=4';
+import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=4';
+import { InteractionSystem } from './interactions.js?v=4';
+import { EnhancedNPCSystem } from './npcs-enhanced.js?v=4';
+import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=4';
+import { AmbientAudio } from './audio.js?v=4';
+import { InputController } from './input.js?v=4';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
@@ -105,6 +105,7 @@ let env = null;
 let data = null;
 let player = null;
 let tpc = null;
+let overview = null;
 let npcs = null;
 let enhancedNpcs = null;
 let interactions = null;
@@ -175,11 +176,90 @@ function closeInfo() {
 
 function updateCamBadge() {
   if (!tpc) return;
+  const ovActive = !!(overview && overview.active);
   const mode = tpc.mode;
   const el = $('cam-mode-name');
-  if (el) el.textContent = mode.label.replace(' third-person', '').replace(' camera', '');
+  if (el) {
+    if (ovActive) el.textContent = overview.presetName === 'top' ? 'Top view' : 'Cinematic overview';
+    else el.textContent = mode.label.replace(' third-person', '').replace(' camera', '');
+  }
   const sel = $('set-cam-mode');
-  if (sel) sel.value = String(tpc.modeIndex);
+  if (sel) {
+    sel.value = ovActive ? (overview.presetName === 'top' ? 'top' : 'overview') : String(tpc.modeIndex);
+  }
+}
+
+// ---- Cinematic overview / top view -----------------------------------------
+function updateOverviewUI() {
+  const active = !!(overview && overview.active);
+  const btn = $('btn-overview');
+  if (btn) {
+    btn.textContent = active ? 'Exit overview' : 'Overview';
+    btn.classList.toggle('on', active);
+  }
+  const bar = $('overview-bar');
+  if (bar) bar.classList.toggle('hidden', !active);
+  document.body.classList.toggle('overview-active', active);
+  if (overview) {
+    const cBtn = $('ov-cinematic');
+    const tBtn = $('ov-top');
+    const aBtn = $('ov-auto');
+    if (cBtn) cBtn.classList.toggle('active', active && overview.presetName === 'cinematic');
+    if (tBtn) tBtn.classList.toggle('active', active && overview.presetName === 'top');
+    if (aBtn) {
+      const topMode = active && overview.presetName === 'top';
+      aBtn.classList.toggle('active', !!overview.autoOrbit && !topMode);
+      aBtn.textContent = overview.autoOrbit ? 'Auto orbit: on' : 'Auto orbit: off';
+      aBtn.disabled = topMode;
+      aBtn.title = topMode ? 'Auto orbit applies to the cinematic overview' : '';
+    }
+  }
+  updateCamBadge();
+}
+
+function enterOverview(preset = 'cinematic') {
+  if (!overview || !player || !state.started) return;
+  if (state.infoOpen) closeInfo();
+  if (state.paused) {
+    state.paused = false;
+    $('pause-menu').classList.add('hidden');
+    document.body.classList.add('playing');
+    input.setActive(true);
+    audio.start();
+  }
+  setPrompt('', false);
+  input.setPointerLockEnabled(false);
+  const fromTarget = new THREE.Vector3(player.pos.x, 1.4, player.pos.z);
+  overview.enter(preset === 'top' ? 'top' : 'cinematic', camera.position.clone(), fromTarget);
+  updateOverviewUI();
+  audio.ui();
+}
+
+function exitOverview(opts = {}) {
+  if (!overview || !overview.active) return;
+  overview.exit();
+  input.setPointerLockEnabled(true);
+  if (tpc) tpc.initialized = false;
+  updateOverviewUI();
+  if (opts.requestPointer !== false && state.started && !state.paused) input.requestPointer();
+  if (opts.silent !== true) audio.ui();
+}
+
+function toggleOverview(preset) {
+  if (overview && overview.active) {
+    if (preset) setOverviewPreset(preset);
+    else exitOverview();
+  } else {
+    enterOverview(preset || 'cinematic');
+  }
+}
+
+function setOverviewPreset(name) {
+  if (!overview) return;
+  if (!overview.active) { enterOverview(name); return; }
+  overview.setPreset(name === 'top' ? 'top' : 'cinematic');
+  updateOverviewUI();
+  audio.ui();
 }
 
 function applyQuality(q) {
@@ -247,6 +327,7 @@ function startGame() {
 function openPause() {
   if (!state.started || state.paused) return;
   if (state.infoOpen) closeInfo();
+  if (overview && overview.active) exitOverview({ requestPointer: false, silent: true });
   state.paused = true;
   input.setActive(false);
   input.releasePointer();
@@ -273,6 +354,7 @@ function closePause() {
 
 function respawn() {
   if (!player || !tpc) return;
+  if (overview && overview.active) exitOverview({ requestPointer: false, silent: true });
   player.teleport(0, 16.0, Math.PI);
   tpc.yaw = 0;
   tpc.pitch = 0.22;
@@ -322,29 +404,64 @@ function frame() {
 
   if (env && player && tpc) {
     if (input.consumePress('pause')) {
-      if (state.infoOpen) closeInfo();
+      if (overview && overview.active) exitOverview();
+      else if (state.infoOpen) closeInfo();
       else if (state.paused) closePause();
       else if (state.started) openPause();
     }
     if (state.started && !state.paused) {
       if (!state.infoOpen) {
-        const look = input.consumeLook();
-        if (look.dx || look.dy) tpc.rotate(look.dx, look.dy);
-        const zoom = input.consumeZoom();
-        if (zoom) tpc.zoom(zoom);
-        if (input.consumePress('camCycle')) {
-          tpc.cycleMode();
-          updateCamBadge();
-          audio.ui();
+        if (input.consumePress('overview')) toggleOverview();
+        if (input.consumePress('topView')) {
+          if (overview && overview.active) {
+            setOverviewPreset(overview.presetName === 'top' ? 'cinematic' : 'top');
+          } else {
+            enterOverview('top');
+          }
         }
       } else {
-        // consume and drop camera input while an information panel is open
-        input.consumeLook();
-        input.consumeZoom();
-        input.consumePress('camCycle');
-        if (input.consumePress('interact')) closeInfo();
+        input.consumePress('overview');
+        input.consumePress('topView');
       }
-      simulate(dt);
+      if (overview && overview.active) {
+        // Cinematic overview: orbit/zoom the detached camera and pan with WASD
+        // (or the mobile joystick) while the hospital keeps running around the player.
+        const look = input.consumeLook();
+        if (look.dx || look.dy) overview.orbit(look.dx, look.dy);
+        const zoom = input.consumeZoom();
+        if (zoom) overview.zoom(zoom);
+        if (input.consumePress('camCycle')) {
+          setOverviewPreset(overview.presetName === 'top' ? 'cinematic' : 'top');
+        }
+        const move = input.getMove();
+        overview.pan(move.forward, move.right, dt);
+        input.consumePress('interact');
+        input.consumePress('jump');
+        player.idle(dt);
+        env.update(dt, player.pos);
+        if (enhancedNpcs) enhancedNpcs.update(dt, player.pos);
+        overview.update(dt);
+        setPrompt('', false);
+      } else {
+        if (!state.infoOpen) {
+          const look = input.consumeLook();
+          if (look.dx || look.dy) tpc.rotate(look.dx, look.dy);
+          const zoom = input.consumeZoom();
+          if (zoom) tpc.zoom(zoom);
+          if (input.consumePress('camCycle')) {
+            tpc.cycleMode();
+            updateCamBadge();
+            audio.ui();
+          }
+        } else {
+          // consume and drop camera input while an information panel is open
+          input.consumeLook();
+          input.consumeZoom();
+          input.consumePress('camCycle');
+          if (input.consumePress('interact')) closeInfo();
+        }
+        simulate(dt);
+      }
     } else if (state.started && state.paused) {
       input.consumeLook();
       input.consumeZoom();
@@ -379,6 +496,7 @@ function frame() {
 // --- debug/test API -----------------------------------------------------------
 function teleport(x, z, yaw) {
   if (!player) return;
+  if (overview && overview.active) exitOverview({ requestPointer: false, silent: true });
   player.teleport(x, z, yaw === undefined ? player.yaw : yaw);
   if (tpc) {
     tpc.initialized = false;
@@ -397,12 +515,14 @@ window.__game = {
   get started() { return state.started; },
   get paused() { return state.paused; },
   get infoOpen() { return state.infoOpen; },
+  get overviewActive() { return !!(overview && overview.active); },
   get state() {
     return {
       started: state.started, paused: state.paused, infoOpen: state.infoOpen,
+      overviewActive: !!(overview && overview.active),
       location: state.location,
       player: player ? player.getState() : null,
-      camera: tpc ? tpc.getState() : null,
+      camera: (overview && overview.active) ? overview.getState() : (tpc ? tpc.getState() : null),
       prompt: interactions && interactions.current ? {
         id: interactions.current.id, type: interactions.current.type,
         name: interactions.current.name, x: interactions.current.x, z: interactions.current.z,
@@ -437,8 +557,33 @@ window.__game = {
     return interactions.interact(player.pos);
   },
   setPlayer: teleport,
-  rotateCamera(dx, dy) { if (tpc) tpc.rotate(dx, dy); },
-  zoomCamera(delta) { if (tpc) tpc.zoom(delta); },
+  rotateCamera(dx, dy) {
+    if (overview && overview.active) overview.orbit(dx, dy);
+    else if (tpc) tpc.rotate(dx, dy);
+  },
+  zoomCamera(delta) {
+    if (overview && overview.active) overview.zoom(delta);
+    else if (tpc) tpc.zoom(delta);
+  },
+  enterOverview,
+  exitOverview,
+  toggleOverview,
+  setOverviewPreset,
+  toggleOverviewAutoOrbit() {
+    if (!overview || !overview.active) return false;
+    const v = overview.toggleAutoOrbit();
+    updateOverviewUI();
+    return v;
+  },
+  resetOverview() {
+    if (!overview || !overview.active) return;
+    overview.reset();
+    updateOverviewUI();
+  },
+  snapOverview() { if (overview && overview.active) overview.snap(); },
+  overviewOrbit(dx, dy) { if (overview && overview.active) overview.orbit(dx, dy); },
+  overviewPan(forward, right, dt = 0.2) { if (overview && overview.active) overview.pan(forward, right, dt); },
+  overviewZoom(factor) { if (overview && overview.active) overview.zoomStep(factor); },
   setCameraMode(i) { if (tpc) { tpc.setMode(i); updateCamBadge(); } },
   cycleCamera() { if (tpc) { tpc.cycleMode(); updateCamBadge(); } return tpc ? tpc.mode.id : null; },
   setSensitivity(v) { if (tpc) tpc.sensitivity = Math.max(0.1, +v); },
@@ -458,6 +603,7 @@ window.__game = {
   input: null,
   player: null,
   camera: null,
+  overviewCamera: null,
   env: null,
   npcsSystem: null,
   interactions: null,
@@ -491,8 +637,17 @@ async function boot() {
     });
     loadingText.textContent = 'Preparing doors, lights and staff…';
 
-    // Player character (Dr. Maya)
-    const playerHuman = createHuman({ preset: 'player' });
+    // Player character - newly added rigged GLB instead of the old procedural
+    // humanoid, with a graceful procedural fallback if loading fails.
+    loadingText.textContent = 'Preparing player character…';
+    let playerHuman;
+    try {
+      playerHuman = await createPlayerCharacter({ targetHeight: 1.78 });
+      console.log('Main: Loaded GLB player character');
+    } catch (err) {
+      console.warn('Main: GLB player character unavailable, using fallback:', err);
+      playerHuman = createHuman({ preset: 'player' });
+    }
     scene.add(playerHuman.root);
     player = new Player(playerHuman, { x: 0, z: 16.0, yaw: Math.PI });
     window.__game.player = player;
@@ -501,6 +656,8 @@ async function boot() {
     tpc.yaw = 0;
     tpc.pitch = 0.22;
     window.__game.camera = tpc;
+    overview = new CinematicOverviewCamera(camera);
+    window.__game.overviewCamera = overview;
 
     audio = new AmbientAudio();
     window.__game.audio = audio;
@@ -533,8 +690,34 @@ async function boot() {
       $('btn-sound').textContent = muted ? 'Sound off' : 'Sound on';
       $('btn-sound').classList.toggle('on', muted);
     });
+    $('btn-overview').addEventListener('click', () => toggleOverview());
+    $('ov-cinematic').addEventListener('click', () => setOverviewPreset('cinematic'));
+    $('ov-top').addEventListener('click', () => setOverviewPreset('top'));
+    $('ov-auto').addEventListener('click', () => {
+      if (overview) overview.toggleAutoOrbit();
+      updateOverviewUI();
+      audio.ui();
+    });
+    $('ov-reset').addEventListener('click', () => {
+      if (overview) overview.reset();
+      updateOverviewUI();
+      audio.ui();
+    });
+    $('ov-zoom-in').addEventListener('click', () => {
+      if (overview && overview.active) overview.zoomStep(0.84);
+    });
+    $('ov-zoom-out').addEventListener('click', () => {
+      if (overview && overview.active) overview.zoomStep(1.18);
+    });
+    $('ov-exit').addEventListener('click', () => exitOverview());
     $('set-cam-mode').addEventListener('change', (e) => {
-      if (tpc) { tpc.setMode(parseInt(e.target.value, 10) || 0); updateCamBadge(); }
+      const value = e.target.value;
+      if (value === 'overview' || value === 'top') {
+        enterOverview(value === 'top' ? 'top' : 'cinematic');
+        return;
+      }
+      if (overview && overview.active) exitOverview({ requestPointer: false, silent: true });
+      if (tpc) { tpc.setMode(parseInt(value, 10) || 0); updateCamBadge(); }
     });
     $('set-sens').addEventListener('input', (e) => {
       const v = parseFloat(e.target.value) || 1;
@@ -554,7 +737,7 @@ async function boot() {
     applyQuality('auto');
     // Initial camera pose
     tpc.update(0, player.pos, env.getBoxes(), true);
-    updateCamBadge();
+    updateOverviewUI();
     updateLocation();
     interactions.update(0, player.pos, tpc);
     resize();

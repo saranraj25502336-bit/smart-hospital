@@ -7,8 +7,9 @@ export class InputController {
     this.keys = new Set();
     this.lookAccum = { dx: 0, dy: 0 };
     this.zoomAccum = 0;
-    this.pressed = { interact: false, camCycle: false, jump: false, pause: false };
+    this.pressed = { interact: false, camCycle: false, jump: false, pause: false, overview: false, topView: false };
     this.active = false;
+    this.pointerLockEnabled = true;
     this.mobile = false;
     this.mobileMove = { x: 0, y: 0 };
     this.mobileSprint = false;
@@ -38,6 +39,8 @@ export class InputController {
       if (!this.active) return;
       if (e.code === 'KeyE' && !e.repeat) { this.pressed.interact = true; e.preventDefault(); }
       if (e.code === 'KeyV' && !e.repeat) { this.pressed.camCycle = true; }
+      if (e.code === 'KeyO' && !e.repeat) { this.pressed.overview = true; }
+      if (e.code === 'KeyT' && !e.repeat) { this.pressed.topView = true; }
       if (e.code === 'Space') { if (!e.repeat) this.pressed.jump = true; e.preventDefault(); }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       this.keys.add(e.code);
@@ -50,7 +53,7 @@ export class InputController {
     canvas.addEventListener('mousedown', (e) => {
       if (!this.active || this.mobile) return;
       this.dragging = true;
-      if (!this.pointerLocked && canvas.requestPointerLock) this.requestPointer();
+      if (!this.pointerLocked && this.pointerLockEnabled && canvas.requestPointerLock) this.requestPointer();
     });
     window.addEventListener('mouseup', () => { this.dragging = false; });
     document.addEventListener('mousemove', (e) => {
@@ -181,8 +184,14 @@ export class InputController {
 
   setActive(v) { this.active = !!v; }
 
+  // Overview mode uses drag-to-orbit with a visible cursor instead of pointer lock.
+  setPointerLockEnabled(v) {
+    this.pointerLockEnabled = !!v;
+    if (!this.pointerLockEnabled) this.releasePointer();
+  }
+
   requestPointer() {
-    if (this.mobile || !this.canvas.requestPointerLock) return;
+    if (this.mobile || !this.pointerLockEnabled || !this.canvas.requestPointerLock) return;
     try {
       const p = this.canvas.requestPointerLock();
       if (p && p.catch) p.catch(() => {});
