@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Bilingual AI Hospital Receptionist reasoning engine.
 
-Primary engine: Google Gemini REST API (native ``generateContent`` with tool/function calling).
-Optional fallback: Groq OpenAI-compatible API (only used if GEMINI_API_KEY is not set).
+Primary engine: Groq OpenAI-compatible API (``openai/gpt-oss-120b`` with tool/function calling).
+Optional fallback: Google Gemini REST API (if GROQ_API_KEY is not set and GEMINI_API_KEY is set).
 
 All API keys stay strictly on the server (read from environment via Config).
 Patient identity is NEVER passed by the model or frontend — it is bound from
@@ -201,10 +201,52 @@ def _format_12h(hhmm):
         return str(hhmm)
 
 
-class ReceptionistAIService:
-    """Shared Gemini-powered bilingual AI hospital receptionist."""
+def _schema_to_openai(schema):
+    """Convert Gemini-style uppercase JSON schema types to standard OpenAI JSON schema."""
+    if not isinstance(schema, dict):
+        return schema
+    out = {}
+    for k, v in schema.items():
+        if k == 'type' and isinstance(v, str):
+            out[k] = v.lower()
+        elif k == 'properties' and isinstance(v, dict):
+            out[k] = {pk: _schema_to_openai(pv) for pk, pv in v.items()}
+        elif isinstance(v, dict):
+            out[k] = _schema_to_openai(v)
+        else:
+            out[k] = v
+    return out
 
+
+OPENAI_TOOLS = [
+    {
+        'type': 'function',
+        'function': {
+            'name': fd['name'],
+            'description': fd['description'],
+            'parameters': _schema_to_openai(fd.get('parameters') or {'type': 'OBJECT', 'properties': {}}),
+        },
+    }
+    for fd in GEMINI_FUNCTION_DECLARATIONS
+]
+
+
+class ReceptionistAIService:
+    """Shared Groq-powered (with optional Gemini fallback) bilingual AI hospital receptionist."""
+
+    FALLBACK_GROQ_MODELS = ('openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b')
     FALLBACK_GEMINI_MODELS = ('gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite')
+
+    def _groq_key(self):
+        return (getattr(Config, 'GROQ_API_KEY', '') or '').strip()
+
+    def _groq_models(self):
+        primary = (getattr(Config, 'GROQ_MODEL', '') or 'openai/gpt-oss-120b').strip()
+        models = [primary]
+        for m in self.FALLBACK_GROQ_MODELS:
+            if m not in models:
+                models.append(m)
+        return models
 
     def _gemini_key(self):
         return (getattr(Config, 'GEMINI_API_KEY', '') or '').strip()
@@ -541,6 +583,117 @@ class ReceptionistAIService:
             {'action': 'unknown', 'ok': False},
         )
 
+    def _call_groq(self, messages):
+        """Send one chat completion request to Groq API with OpenAI-compatible tool calling."""
+        api_key = self._groq_key()
+        if not api_key:
+            return None, 'not_configured'
+
+        timeout = int(getattr(Config, 'GROQ_TIMEOUT', 25) or 25)
+        headers = {
+            'Authorization': f'Bearer {api_key}',
+            'Content-Type': 'application/json',
+        }
+        last_err = 'api_error'
+        for model in self._groq_models():
+            body = {
+                'model': model,
+                'messages': messages,
+                'tools': OPENAI_TOOLS,
+                'tool_choice': 'auto',
+                'temperature': 0.3,
+                'max_tokens': 700,
+                'top_p': 0.9,
+                'stream': False,
+            }
+            for attempt in range(2):
+                try:
+                    resp = requests.post(
+                        'https://api.groq.com/openai/v1/chat/completions',
+                        headers=headers,
+                        json=body,
+                        timeout=timeout,
+                    )
+                    if resp.status_code == 200:
+                        return resp.json(), None
+                    if resp.status_code == 429:
+                        last_err = 'rate_limited'
+                        if attempt == 0:
+                            time.sleep(0.6)
+                            continue
+                        break
+                    if resp.status_code in (401, 403):
+                        logger.warning('Groq auth error HTTP %s for model %s', resp.status_code, model)
+                        return None, 'auth_error'
+                    if resp.status_code == 404:
+                        logger.warning('Groq model not found: %s', model)
+                        last_err = 'model_not_found'
+                        break
+                    if resp.status_code >= 500:
+                        last_err = 'provider_unavailable'
+                        if attempt == 0:
+                            time.sleep(0.5)
+                            continue
+                        break
+                    logger.warning('Groq HTTP %s for model %s: %s', resp.status_code, model, resp.text[:200])
+                    last_err = f'http_{resp.status_code}'
+                    break
+                except requests.Timeout:
+                    last_err = 'timeout'
+                    logger.warning('Groq timeout for model %s', model)
+                    break
+                except requests.RequestException as exc:
+                    last_err = 'network'
+                    logger.warning('Groq network error: %s', type(exc).__name__)
+                    break
+        return None, last_err
+
+    def _run_groq_loop(self, history, system_instruction, patient_id, lang, state):
+        """Run multi-turn Groq tool-calling loop (max 4 tool rounds)."""
+        messages = [{'role': 'system', 'content': system_instruction}]
+        for msg in history[-12:]:
+            role = 'assistant' if msg.get('role') == 'assistant' else 'user'
+            messages.append({'role': role, 'content': str(msg.get('content') or '')})
+
+        tool_events = []
+        for _ in range(4):
+            data, err = self._call_groq(messages)
+            if err:
+                return None, err, tool_events
+            choices = (data or {}).get('choices') or []
+            if not choices:
+                return None, 'empty_response', tool_events
+            assistant_msg = choices[0].get('message') or {}
+            tool_calls = assistant_msg.get('tool_calls') or []
+            if not tool_calls:
+                final_text = str(assistant_msg.get('content') or '').strip()
+                if not final_text:
+                    return None, 'empty_response', tool_events
+                return final_text[:3000], None, tool_events
+
+            messages.append({
+                'role': 'assistant',
+                'content': assistant_msg.get('content') or '',
+                'tool_calls': tool_calls,
+            })
+            for tc in tool_calls:
+                fn = tc.get('function') or {}
+                fn_name = fn.get('name') or ''
+                raw_args = fn.get('arguments') or '{}'
+                try:
+                    fn_args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
+                except Exception:
+                    fn_args = {}
+                tool_result = self._execute_tool(fn_name, fn_args, patient_id, lang, state)
+                tool_events.append({'tool': fn_name, 'ok': bool(tool_result.get('ok', tool_result.get('success', True)))})
+                messages.append({
+                    'role': 'tool',
+                    'tool_call_id': tc.get('id') or fn_name,
+                    'content': json.dumps(tool_result, ensure_ascii=False),
+                })
+
+        return None, 'max_tool_rounds', tool_events
+
     def _call_gemini(self, contents, system_instruction):
         """Send one generateContent request to Google Gemini REST API with retries."""
         api_key = self._gemini_key()
@@ -746,23 +899,29 @@ class ReceptionistAIService:
                     'provider': 'conversation_manager',
                 }
 
-        # 3) Gemini AI reasoning + approved live hospital tool calling
+        # 3) Groq AI reasoning (primary) + Gemini fallback + approved live hospital tool calling
         sys_prompt = self._system_instruction(patient_id, patient_name, lang, state, mode=mode)
         reply = None
-        provider = 'gemini'
+        provider = 'groq'
         err = None
         tool_events = []
 
-        if self._gemini_key():
+        if self._groq_key():
+            reply, err, tool_events = self._run_groq_loop(
+                state.get('history') or [], sys_prompt, patient_id, lang, state
+            )
+
+        if not reply and self._gemini_key():
+            provider = 'gemini'
             reply, err, tool_events = self._run_gemini_loop(
                 state.get('history') or [], sys_prompt, patient_id, lang, state
             )
 
-        # 4) Safe honest fallback if Gemini is unavailable or not configured
+        # 4) Safe honest fallback if AI providers are unavailable or not configured
         if not reply:
             provider = 'fallback'
             reply = self._offline_fallback(msg, lang)
-            logger.info('Voice receptionist used fallback (reason=%s)', err or 'no_gemini_key')
+            logger.info('Voice receptionist used fallback (reason=%s)', err or 'no_ai_key')
 
         conversation_manager.append_message(state, 'assistant', reply)
         return {
