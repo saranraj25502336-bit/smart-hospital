@@ -29,6 +29,7 @@
         recordStart: 0,
         currentAudio: null,
         currentAudioUrl: null,
+        speakGen: 0,
         abort: null,
         replyLang: 'en',
         ttsProvider: '',
@@ -226,9 +227,17 @@
 
     /* ---------------- Audio output ---------------- */
     function stopSpeaking(silent) {
+        state.speakGen += 1;
         if (state.currentAudio) {
-            try { state.currentAudio.pause(); } catch (e) {}
+            var oldAudio = state.currentAudio;
             state.currentAudio = null;
+            try {
+                oldAudio.onplay = null;
+                oldAudio.onended = null;
+                oldAudio.onerror = null;
+                oldAudio.pause();
+                oldAudio.src = '';
+            } catch (e) {}
         }
         if (state.currentAudioUrl) {
             try { URL.revokeObjectURL(state.currentAudioUrl); } catch (e) {}
@@ -269,8 +278,12 @@
         return best;
     }
 
-    function speakViaDevice(text, lang) {
+    function speakViaDevice(text, lang, gen) {
         return new Promise(function (resolve) {
+            if (state.muted || (typeof gen === 'number' && gen !== state.speakGen)) {
+                resolve(false);
+                return;
+            }
             if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance === 'undefined') {
                 setVoiceTag('browser', false, lang);
                 showError('This browser has no speech output. Read the transcript below.');
@@ -292,29 +305,50 @@
             utter.pitch = 1;
             utter.volume = 1;
             var finished = false;
+            var safety = null;
             function done(ok) {
                 if (finished) return;
                 finished = true;
-                state.speaking = false;
+                if (safety) { clearTimeout(safety); safety = null; }
+                utter.onstart = null;
+                utter.onend = null;
+                utter.onerror = null;
+                if (typeof gen !== 'number' || gen === state.speakGen) {
+                    state.speaking = false;
+                }
                 resolve(ok);
             }
-            utter.onstart = function () { setStatus('speaking', 'Speaking'); };
+            utter.onstart = function () {
+                if (typeof gen === 'number' && gen !== state.speakGen) { done(false); return; }
+                setStatus('speaking', 'Speaking');
+            };
             utter.onend = function () { done(true); };
             utter.onerror = function () {
+                if (typeof gen === 'number' && gen !== state.speakGen) { done(false); return; }
                 setVoiceTag('browser', false, lang);
                 showError('The device voice could not speak. Read the transcript below.');
                 done(false);
             };
             state.speaking = true;
             try { window.speechSynthesis.cancel(); } catch (e) {}
+            if (typeof gen === 'number' && gen !== state.speakGen) {
+                done(false);
+                return;
+            }
             window.speechSynthesis.speak(utter);
             // Safety timer in case onend never fires.
-            setTimeout(function () { done(true); }, Math.max(8000, String(text || '').length * 180));
+            safety = setTimeout(function () { done(true); }, Math.max(8000, String(text || '').length * 180));
         });
     }
 
     function speakReply(data) {
         return new Promise(function (resolve) {
+            stopSpeaking(true);
+            var myGen = state.speakGen;
+            if (!data || state.muted || !String(data.reply || '').trim()) {
+                resolve(false);
+                return;
+            }
             var lang = data.reply_lang || 'en';
             state.replyLang = lang;
             if (data.audio && data.audio.audio_b64) {
@@ -331,10 +365,16 @@
                     state.currentAudioUrl = url;
                     setVoiceTag((data.tts && data.tts.provider) || 'server', true, lang);
                     var settled = false;
+                    var started = false;
+                    var safety = null;
                     function finish(ok) {
                         if (settled) return;
                         settled = true;
-                        state.speaking = false;
+                        if (safety) { clearTimeout(safety); safety = null; }
+                        audio.onplay = null;
+                        audio.onended = null;
+                        audio.onerror = null;
+                        if (myGen === state.speakGen) state.speaking = false;
                         if (state.currentAudio === audio) {
                             state.currentAudio = null;
                             try { URL.revokeObjectURL(url); } catch (e) {}
@@ -343,37 +383,53 @@
                         resolve(ok);
                     }
                     audio.onplay = function () {
+                        if (myGen !== state.speakGen) { finish(false); return; }
+                        started = true;
                         state.speaking = true;
                         setStatus('speaking', 'Speaking');
                         setControls();
                     };
                     audio.onended = function () { finish(true); };
                     audio.onerror = function () {
+                        if (settled || myGen !== state.speakGen || started) {
+                            finish(false);
+                            return;
+                        }
+                        audio.onplay = null;
+                        audio.onended = null;
+                        audio.onerror = null;
+                        if (state.currentAudio === audio) {
+                            state.currentAudio = null;
+                            try { URL.revokeObjectURL(url); } catch (e) {}
+                            state.currentAudioUrl = null;
+                        }
                         setVoiceTag((data.tts && data.tts.provider) || 'server', false, lang);
                         showError('The server voice could not play. Trying the device voice in the same language.');
-                        speakViaDevice(data.reply, lang).then(finish);
+                        speakViaDevice(data.reply, lang, myGen).then(finish);
                     };
                     var p = audio.play();
                     if (p && typeof p.catch === 'function') {
                         p.catch(function () {
-                            // Autoplay blocked or blob unsupported: same-language device voice.
+                            if (myGen !== state.speakGen) { finish(false); return; }
+                            // Autoplay blocked or blob unsupported: do not double-play.
                             setVoiceTag('browser', false, lang);
                             showError('Audio playback was blocked. Tap Start listening or read the transcript.');
                             finish(false);
                         });
                     }
-                    setTimeout(function () { finish(true); }, Math.max(10000, String(data.reply || '').length * 220));
+                    safety = setTimeout(function () { finish(true); }, Math.max(10000, String(data.reply || '').length * 220));
                     return;
                 }
             }
-            // Server has no TTS key (or synthesis failed): use a same-language device voice.
+            // Server has no TTS key (or synthesis failed): use a same-language device voice ONCE.
             var serverProvider = (data.tts && data.tts.provider) || '';
             if (serverProvider && serverProvider !== 'browser') {
                 setVoiceTag(serverProvider, false, lang);
             }
-            speakViaDevice(data.reply, lang).then(function (ok) {
-                // Keep the visible tag about the device voice.
-                setVoiceTag('browser', ok, lang);
+            speakViaDevice(data.reply, lang, myGen).then(function (ok) {
+                if (myGen === state.speakGen) {
+                    setVoiceTag('browser', ok, lang);
+                }
                 resolve(ok);
             });
         });
