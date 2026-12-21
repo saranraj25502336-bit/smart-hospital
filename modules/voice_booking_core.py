@@ -14,7 +14,7 @@ import re
 import secrets
 import time
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from config import Config
@@ -48,7 +48,8 @@ def hospital_tz():
     try:
         return ZoneInfo(Config.HOSPITAL_TIMEZONE or 'Asia/Kolkata')
     except Exception:
-        return ZoneInfo('Asia/Kolkata')
+        # Windows without the tzdata package cannot load IANA zones: use fixed IST.
+        return timezone(timedelta(hours=5, minutes=30))
 
 
 def hospital_now():

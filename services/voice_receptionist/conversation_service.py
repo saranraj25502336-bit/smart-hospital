@@ -68,11 +68,13 @@ class ConversationManager:
                 'department_name': '',
                 'doctor_id': None,
                 'doctor_name': '',
+                'doctor_display_name': '',
                 'date': '',
                 'time': '',
                 'symptoms': '',
             },
             'pending_action': None,
+            'last_completed': None,
             'created_at': now,
             'updated_at': now,
         }
@@ -134,6 +136,7 @@ class ConversationManager:
             state['updated_at'] = time.time()
 
     def clear_booking_state(self, state):
+        """Clear only the workflow's temporary data. Chat history is kept."""
         with self._lock:
             state['booking_state'] = {
                 'step': 'idle',
@@ -141,6 +144,30 @@ class ConversationManager:
                 'department_name': '',
                 'doctor_id': None,
                 'doctor_name': '',
+                'doctor_display_name': '',
+                'date': '',
+                'time': '',
+                'symptoms': '',
+            }
+            state['pending_action'] = None
+            state['updated_at'] = time.time()
+
+    def mark_completed(self, state, action, appointment_id=None, status=''):
+        """Mark a workflow completed, clear its temporary data, keep history."""
+        with self._lock:
+            state['last_completed'] = {
+                'action': action,
+                'appointment_id': appointment_id,
+                'status': status,
+                'at': time.time(),
+            }
+            state['booking_state'] = {
+                'step': 'idle',
+                'department_id': None,
+                'department_name': '',
+                'doctor_id': None,
+                'doctor_name': '',
+                'doctor_display_name': '',
                 'date': '',
                 'time': '',
                 'symptoms': '',
@@ -194,6 +221,7 @@ class ConversationManager:
             'voice_state': state.get('voice_state', 'IDLE'),
             'booking_state': dict(state.get('booking_state') or {}),
             'pending_action': safe_pa,
+            'last_completed': dict(state.get('last_completed') or {}) or None,
         }
 
 

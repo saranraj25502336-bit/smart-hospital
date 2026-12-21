@@ -79,12 +79,28 @@ GEMINI_FUNCTION_DECLARATIONS = [
         },
     },
     {
+        'name': 'find_doctor',
+        'description': (
+            'Find active doctors by name. Returns each doctor with verified department and '
+            'a display_name in the mandatory format "Dr. [Name] — [Department]". '
+            'Use this for questions like "Who is Dr. ...?"'
+        ),
+        'parameters': {
+            'type': 'OBJECT',
+            'properties': {
+                'query': {'type': 'STRING', 'description': 'Doctor name or part of the name.'},
+            },
+            'required': ['query'],
+        },
+    },
+    {
         'name': 'get_doctor_schedule',
-        'description': 'Get a doctor schedule and optionally free slots for a specific date (YYYY-MM-DD).',
+        'description': 'Get a doctor verified department, weekly schedule and optionally free slots for a date (YYYY-MM-DD).',
         'parameters': {
             'type': 'OBJECT',
             'properties': {
                 'doctor_id': {'type': 'INTEGER', 'description': 'Doctor ID from database.'},
+                'department_id': {'type': 'INTEGER', 'description': 'Optional department context when a doctor has several departments.'},
                 'date': {'type': 'STRING', 'description': 'Optional date in YYYY-MM-DD format.'},
             },
             'required': ['doctor_id'],
@@ -134,6 +150,10 @@ GEMINI_FUNCTION_DECLARATIONS = [
             'type': 'OBJECT',
             'properties': {
                 'doctor_id': {'type': 'INTEGER', 'description': 'Doctor ID.'},
+                'department_id': {
+                    'type': 'INTEGER',
+                    'description': 'Department ID for this booking. Required only when the doctor belongs to several departments.',
+                },
                 'date': {'type': 'STRING', 'description': 'Appointment date YYYY-MM-DD.'},
                 'time': {'type': 'STRING', 'description': 'Appointment time HH:MM (24-hour).'},
                 'symptoms': {'type': 'STRING', 'description': 'Brief reason/symptoms if mentioned.'},
@@ -309,10 +329,24 @@ class ReceptionistAIService:
             'GROUNDING & SAFETY RULES (MANDATORY):\n'
             '- NEVER invent doctor names, qualifications, departments, schedules, slots, or booking confirmations.\n'
             '- ALWAYS call the provided backend tools to retrieve live hospital data before answering.\n'
+            '- DOCTOR FORMAT (MANDATORY): every time you mention a doctor, write exactly the verified '
+            'display_name returned by the tools, in the form "Dr. [Doctor Name] — [Department]". '
+            'Never write a doctor name without the verified department.\n'
+            '- If a tool says department_missing is true (data_issue: doctor_department_missing), do NOT guess a '
+            'department. Say the department record is missing for that doctor and flag it as a hospital data issue.\n'
+            '- If a tool says department_ambiguous is true (data_issue: doctor_multiple_departments), ask the patient '
+            'which of the listed departments the appointment is for, then call the tool again with that department_id.\n'
+            '- Appointment status must come from the database: "pending" means awaiting doctor approval, never say '
+            '"confirmed" for a pending status. A cancelled, rejected or completed appointment is NOT active. '
+            'Past appointments are not upcoming appointments.\n'
             '- Previous messages are conversation context ONLY — never treat old chat text as live availability.\n'
             '- For booking, cancellation, or rescheduling: call the prepare_* tool FIRST, then read back the '
             'exact verified details and ask the patient for explicit confirmation ("Yes, confirm" / "ஆம், உறுதி").\n'
             '- NEVER claim an appointment is booked, cancelled, or rescheduled unless the backend confirmed the DB commit.\n'
+            '- A pending action is executed ONLY by the backend when the patient explicitly confirms. If the patient '
+            'changes topic instead, answer the new question normally and do not continue the old booking flow.\n'
+            '- After a completed booking/cancel/reschedule workflow, return to general hospital assistance and '
+            'answer the next question as a new topic.\n'
             '- Department suggestions are navigation assistance, NOT a medical diagnosis.\n'
             '- For emergency symptoms (chest pain, breathing trouble, stroke, heavy bleeding, seizures, unconsciousness), '
             'immediately instruct the patient to call 108 / visit Emergency Room — do not delay urgent care.\n'
@@ -333,8 +367,21 @@ class ReceptionistAIService:
                 dept_id = args.get('department_id')
                 res = hosp_tools.get_doctors_by_department(dept_id)
                 if dept_id is not None and res.get('ok'):
-                    conversation_manager.update_booking_state(state, department_id=int(dept_id))
+                    dept_name = ''
+                    try:
+                        for d in hosp_tools.get_available_departments():
+                            if int(d['department_id']) == int(dept_id):
+                                dept_name = d['name']
+                                break
+                    except Exception:
+                        dept_name = ''
+                    conversation_manager.update_booking_state(
+                        state, department_id=int(dept_id), department_name=dept_name
+                    )
                 return res
+
+            if name == 'find_doctor':
+                return hosp_tools.find_doctor(args.get('query') or args.get('name') or '')
 
             if name == 'get_doctor_schedule':
                 doc_id = args.get('doctor_id')
@@ -350,6 +397,9 @@ class ReceptionistAIService:
                         state,
                         doctor_id=payload.get('doctor_id'),
                         doctor_name=payload.get('doctor_name') or '',
+                        doctor_display_name=payload.get('display_name') or '',
+                        department_id=payload.get('department_id'),
+                        department_name=payload.get('department_name') or '',
                         date=payload.get('date') or date_str,
                         step='selecting_slot',
                     )
@@ -382,21 +432,46 @@ class ReceptionistAIService:
                         'message': check.get('message'),
                     }
                 doc = check['doctor']
+                doc_id = int(doc.get('doctor_id'))
                 iso_date = check['date'].isoformat()
                 norm_time = check['time']
                 disp_time = _format_12h(norm_time)
-                summary_en = (
-                    f'Book appointment with {doc.get("name")} '
-                    f'on {iso_date} at {disp_time}'
-                )
-                summary_ta = (
-                    f'{doc.get("name")} மருத்துவருடன் {iso_date} அன்று '
-                    f'{disp_time} மணிக்கு சந்திப்பு பதிவு'
-                )
+
+                # Centralized verified doctor -> department resolution.
+                preferred_dept = args.get('department_id')
+                bs = state.get('booking_state') or {}
+                if preferred_dept is None and bs.get('department_id') is not None:
+                    if bs.get('doctor_id') in (None, doc_id):
+                        preferred_dept = bs.get('department_id')
+                dept_res = hosp_tools.resolve_doctor_department(doc_id, preferred_department_id=preferred_dept)
+                if dept_res.get('ambiguous'):
+                    return {
+                        'ok': False,
+                        'error': 'department_ambiguous',
+                        'doctor_id': doc_id,
+                        'doctor_name': doc.get('name') or '',
+                        'departments': dept_res.get('departments') or [],
+                        'message': (
+                            f'{doc.get("name")} is linked to more than one department. '
+                            'Ask the patient which department this appointment is for, then call '
+                            'prepare_appointment_booking again with that department_id.'
+                        ),
+                    }
+                dept_id = dept_res.get('department_id')
+                dept_name = dept_res.get('department_name') or ''
+                dept_missing = bool(dept_res.get('missing'))
+                display = hosp_tools.format_doctor_label(doc.get('name'), dept_name)
+                summary_en = f'Book appointment with {display} on {iso_date} at {disp_time}'
+                summary_ta = f'{display} மருத்துவருடன் {iso_date} அன்று {disp_time} மணிக்கு சந்திப்பு பதிவு'
+                if dept_missing:
+                    summary_en += ' (department record is missing for this doctor)'
                 conversation_manager.update_booking_state(
                     state,
-                    doctor_id=int(doc.get('doctor_id')),
+                    doctor_id=doc_id,
                     doctor_name=doc.get('name') or '',
+                    doctor_display_name=display,
+                    department_id=dept_id,
+                    department_name=dept_name,
                     date=iso_date,
                     time=norm_time,
                     symptoms=symptoms,
@@ -405,8 +480,11 @@ class ReceptionistAIService:
                     state,
                     'book',
                     {
-                        'doctor_id': int(doc.get('doctor_id')),
+                        'doctor_id': doc_id,
                         'doctor_name': doc.get('name') or '',
+                        'doctor_display_name': display,
+                        'department_id': dept_id,
+                        'department_name': dept_name,
                         'date': iso_date,
                         'time': norm_time,
                         'symptoms': symptoms,
@@ -414,16 +492,29 @@ class ReceptionistAIService:
                     summary_en=summary_en,
                     summary_ta=summary_ta,
                 )
-                return {
+                result = {
                     'ok': True,
                     'status': 'awaiting_confirmation',
+                    'doctor_id': doc_id,
                     'doctor_name': doc.get('name'),
+                    'display_name': display,
+                    'department_id': dept_id,
+                    'department_name': dept_name,
+                    'department_missing': dept_missing,
+                    'data_issue': 'doctor_department_missing' if dept_missing else None,
                     'date': iso_date,
                     'time': norm_time,
                     'display_time': disp_time,
                     'summary': summary_ta if lang == 'ta' else summary_en,
-                    'instruction': 'Read these exact details back and ask for explicit confirmation.',
+                    'instruction': 'Read these exact details back and ask for explicit confirmation. Not booked yet.',
                 }
+                if dept_missing:
+                    result['instruction'] += (
+                        ' The department is not recorded for this doctor in the database. '
+                        'Do not invent a department. Tell the patient the department record is missing '
+                        'and flag it as a data issue.'
+                    )
+                return result
 
             if name == 'prepare_appointment_cancellation':
                 if not patient_id:
@@ -433,18 +524,32 @@ class ReceptionistAIService:
                 if not det.get('ok'):
                     return det
                 appt = det['appointment']
-                if appt['status'] not in ('pending', 'approved'):
-                    return {'ok': False, 'error': 'not_cancellable', 'message': 'This appointment cannot be cancelled.'}
+                if appt['status'] not in ('pending', 'approved') or appt.get('is_past'):
+                    return {
+                        'ok': False,
+                        'error': 'not_cancellable',
+                        'status': appt['status'],
+                        'is_past': bool(appt.get('is_past')),
+                        'message': f'This appointment cannot be cancelled because its real status is "{appt["status"]}".',
+                    }
+                display = appt.get('doctor_display_name') or appt.get('doctor_name') or ''
                 summary_en = (
-                    f'Cancel appointment #{appt["appointment_id"]} with {appt["doctor_name"]} '
+                    f'Cancel appointment #{appt["appointment_id"]} with {display} '
                     f'on {appt["appointment_date"]} at {_format_12h(appt["appointment_time"])}'
                 )
                 summary_ta = (
-                    f'{appt["doctor_name"]} மருத்துவருடன் {appt["appointment_date"]} '
+                    f'{display} மருத்துவருடன் {appt["appointment_date"]} '
                     f'{_format_12h(appt["appointment_time"])} சந்திப்பை (#{appt["appointment_id"]}) ரத்து செய்தல்'
                 )
                 conversation_manager.set_pending_action(
-                    state, 'cancel', {'appointment_id': appt['appointment_id']},
+                    state,
+                    'cancel',
+                    {
+                        'appointment_id': appt['appointment_id'],
+                        'doctor_display_name': display,
+                        'appointment_date': appt['appointment_date'],
+                        'appointment_time': appt['appointment_time'],
+                    },
                     summary_en=summary_en, summary_ta=summary_ta,
                 )
                 return {
@@ -464,8 +569,14 @@ class ReceptionistAIService:
                 if not det.get('ok'):
                     return det
                 appt = det['appointment']
-                if appt['status'] not in ('pending', 'approved'):
-                    return {'ok': False, 'error': 'not_reschedulable', 'message': 'This appointment cannot be rescheduled.'}
+                if appt['status'] not in ('pending', 'approved') or appt.get('is_past'):
+                    return {
+                        'ok': False,
+                        'error': 'not_reschedulable',
+                        'status': appt['status'],
+                        'is_past': bool(appt.get('is_past')),
+                        'message': f'This appointment cannot be rescheduled because its real status is "{appt["status"]}".',
+                    }
                 from services import appointments as core_appt
                 check = core_appt.validate_slot(
                     appt['doctor_id'], new_date, new_time, exclude_appointment_id=appt['appointment_id']
@@ -474,13 +585,14 @@ class ReceptionistAIService:
                     return {'ok': False, 'error': check.get('code'), 'message': check.get('message')}
                 iso_date = check['date'].isoformat()
                 norm_time = check['time']
+                display = appt.get('doctor_display_name') or appt.get('doctor_name') or ''
                 summary_en = (
-                    f'Reschedule appointment #{appt["appointment_id"]} with {appt["doctor_name"]} '
+                    f'Reschedule appointment #{appt["appointment_id"]} with {display} '
                     f'from {appt["appointment_date"]} {_format_12h(appt["appointment_time"])} '
                     f'to {iso_date} {_format_12h(norm_time)}'
                 )
                 summary_ta = (
-                    f'{appt["doctor_name"]} சந்திப்பை (#{appt["appointment_id"]}) '
+                    f'{display} சந்திப்பை (#{appt["appointment_id"]}) '
                     f'{iso_date} {_format_12h(norm_time)} நேரத்திற்கு மாற்றுதல்'
                 )
                 conversation_manager.set_pending_action(
@@ -504,78 +616,136 @@ class ReceptionistAIService:
             return {'ok': False, 'error': 'tool_error', 'message': 'Unable to complete that hospital lookup right now.'}
 
     def _execute_pending_action(self, pending, patient_id, lang, state):
-        """Execute a previously staged action ONLY after explicit confirmation."""
+        """Execute a previously staged action ONLY after explicit confirmation.
+
+        A success is reported only after the committed row is read back from
+        the database and verified (owner, doctor, status, department).
+        """
         action_type = pending.get('type')
         payload = pending.get('payload') or {}
+
         if action_type == 'book':
+            conversation_manager.update_booking_state(state, step='processing')
             res = appt_tools.create_appointment(patient_id, payload, confirmed=True)
-            conversation_manager.clear_pending_action(state)
-            if res.get('ok'):
-                conversation_manager.clear_booking_state(state)
-                appt = res.get('appointment') or {}
-                d_name = appt.get('doctor_name') or payload.get('doctor_name') or ''
-                a_date = appt.get('appointment_date') or payload.get('date') or ''
-                a_time = _format_12h(appt.get('appointment_time') or payload.get('time') or '')
-                aid = res.get('appointment_id')
-                if lang == 'ta':
-                    reply = (
-                        f'உங்கள் சந்திப்பு வெற்றிகரமாகப் பதிவு செய்யப்பட்டது! '
-                        f'மருத்துவர்: {d_name}, தேதி: {a_date}, நேரம்: {a_time}, '
-                        f'எண்: #{aid}.'
-                    )
-                else:
-                    reply = (
-                        f'Your appointment is confirmed and booked! '
-                        f'Doctor: {d_name}, Date: {a_date}, Time: {a_time}, '
-                        f'Appointment ID: #{aid}.'
-                    )
-                return reply, {'action': 'booked', 'ok': True, 'appointment': appt, 'appointment_id': aid}
-            err_msg = res.get('message') or 'Could not complete the booking.'
-            reply = (
-                f'மன்னிக்கவும், பதிவை முடிக்க முடியவில்லை: {err_msg} வேறு நேரத்தைத் தேர்வு செய்யலாமா?'
-                if lang == 'ta' else
-                f'Sorry, I could not book that appointment: {err_msg} Would you like to check another slot?'
+            if not res.get('ok'):
+                conversation_manager.clear_pending_action(state)
+                conversation_manager.update_booking_state(state, step='failed')
+                err_msg = res.get('message') or 'Could not complete the booking.'
+                reply = (
+                    f'மன்னிக்கவும், சந்திப்பு பதிவு செய்யப்படவில்லை: {err_msg} வேறு நேரத்தைத் தேர்வு செய்யலாமா?'
+                    if lang == 'ta' else
+                    f'Sorry, the appointment was NOT booked: {err_msg} Would you like to check another slot?'
+                )
+                return reply, {'action': 'book_failed', 'ok': False, 'error': res.get('error'), 'status': 'failed'}
+
+            aid = res.get('appointment_id')
+            verified = appt_tools.verify_saved_appointment(
+                aid, patient_id, expected_doctor_id=payload.get('doctor_id')
             )
-            return reply, {'action': 'book_failed', 'ok': False, 'error': res.get('error')}
+            if not verified.get('ok'):
+                conversation_manager.clear_pending_action(state)
+                conversation_manager.update_booking_state(state, step='failed')
+                reply = (
+                    'மன்னிக்கவும், பதிவை உறுதிப்படுத்த முடியவில்லை. உங்கள் சந்திப்புகள் பட்டியலைச் சரிபார்க்கவும்.'
+                    if lang == 'ta' else
+                    'Sorry, the booking could not be verified in the hospital database. Please check your appointments list before trying again.'
+                )
+                return reply, {'action': 'book_failed', 'ok': False, 'error': 'verification_failed',
+                               'status': 'failed', 'appointment_id': aid}
+
+            appt = verified['appointment']
+            if appt.get('status') not in ('pending', 'approved'):
+                conversation_manager.clear_pending_action(state)
+                conversation_manager.update_booking_state(state, step='failed')
+                reply = (
+                    f'மன்னிக்கவும், சந்திப்பு நிலை "{appt.get("status")}" என உள்ளது; இது உறுதிப்படுத்தப்பட்ட சந்திப்பு அல்ல.'
+                    if lang == 'ta' else
+                    f'The saved appointment status in the database is "{appt.get("status")}", so it is not an active booked appointment. Please contact the hospital help desk.'
+                )
+                return reply, {'action': 'book_failed', 'ok': False, 'error': 'not_active',
+                               'status': appt.get('status'), 'appointment': appt}
+
+            display = appt.get('doctor_display_name') or hosp_tools.format_doctor_label(
+                appt.get('doctor_name'), appt.get('department_name')
+            )
+            a_date = appt.get('appointment_date') or ''
+            a_time = _format_12h(appt.get('appointment_time') or '')
+            status_note_en = 'Status: pending doctor approval.' if appt['status'] == 'pending' else 'Status: approved.'
+            status_note_ta = 'நிலை: மருத்துவர் ஒப்புதலுக்காகக் காத்திருக்கிறது.' if appt['status'] == 'pending' else 'நிலை: ஒப்புதல் அளிக்கப்பட்டது.'
+            dept_missing_note_en = ' Note: the department record is missing for this doctor.' if appt.get('department_missing') else ''
+            dept_missing_note_ta = ' குறிப்பு: இந்த மருத்துவருக்கான துறை பதிவு கிடைக்கவில்லை.' if appt.get('department_missing') else ''
+            if lang == 'ta':
+                reply = (
+                    f'உங்கள் சந்திப்பு வெற்றிகரமாகப் பதிவு செய்யப்பட்டது. '
+                    f'மருத்துவர்: {display}, தேதி: {a_date}, நேரம்: {a_time}, '
+                    f'எண்: #{aid}. {status_note_ta}{dept_missing_note_ta} '
+                    'வேறு ஏதாவது உதவி வேண்டுமா?'
+                )
+            else:
+                reply = (
+                    f'Your appointment is booked and saved in the hospital database. '
+                    f'Doctor: {display}, Date: {a_date}, Time: {a_time}, '
+                    f'Appointment ID: #{aid}. {status_note_en}{dept_missing_note_en} '
+                    'Is there anything else I can help you with?'
+                )
+            conversation_manager.mark_completed(state, 'book', appointment_id=aid, status=appt['status'])
+            return reply, {'action': 'booked', 'ok': True, 'appointment': appt,
+                           'appointment_id': aid, 'verified': True, 'status': appt['status']}
 
         if action_type == 'cancel':
             aid = payload.get('appointment_id')
             res = appt_tools.cancel_appointment(aid, patient_id, confirmed=True)
-            conversation_manager.clear_pending_action(state)
-            if res.get('ok'):
-                reply = (
-                    f'உங்கள் சந்திப்பு (#{aid}) வெற்றிகரமாக ரத்து செய்யப்பட்டது.'
+            if not res.get('ok') or not res.get('verified'):
+                conversation_manager.clear_pending_action(state)
+                err_msg = res.get('message') or 'Could not cancel the appointment.'
+                return (
+                    f'மன்னிக்கவும், சந்திப்பு ரத்து செய்யப்படவில்லை: {err_msg}'
                     if lang == 'ta' else
-                    f'Your appointment (#{aid}) has been cancelled.'
+                    f'Sorry, the appointment was NOT cancelled: {err_msg}',
+                    {'action': 'cancel_failed', 'ok': False, 'error': res.get('error'), 'status': 'failed'},
                 )
-                return reply, {'action': 'cancelled', 'ok': True, 'appointment_id': aid}
-            err_msg = res.get('message') or 'Could not cancel the appointment.'
-            return (
-                f'மன்னிக்கவும், ரத்து செய்ய முடியவில்லை: {err_msg}'
-                if lang == 'ta' else f'Sorry, I could not cancel that appointment: {err_msg}',
-                {'action': 'cancel_failed', 'ok': False, 'error': res.get('error')},
+            appt = res.get('appointment') or {}
+            display = appt.get('doctor_display_name') or payload.get('doctor_display_name') or ''
+            a_date = appt.get('appointment_date') or payload.get('appointment_date') or ''
+            a_time = _format_12h(appt.get('appointment_time') or payload.get('appointment_time') or '')
+            conversation_manager.mark_completed(state, 'cancel', appointment_id=aid, status='cancelled')
+            reply = (
+                f'உங்கள் சந்திப்பு (#{aid}) — {display}, {a_date} {a_time} — ரத்து செய்யப்பட்டது. தற்போதைய நிலை: cancelled.'
+                if lang == 'ta' else
+                f'Your appointment (#{aid}) — {display}, {a_date} {a_time} — is cancelled. Current status in the database: cancelled.'
             )
+            return reply, {'action': 'cancelled', 'ok': True, 'status': 'cancelled',
+                           'appointment_id': aid, 'appointment': appt, 'verified': True}
 
         if action_type == 'reschedule':
             aid = payload.get('appointment_id')
             new_date = payload.get('new_date')
             new_time = payload.get('new_time')
             res = appt_tools.reschedule_appointment(aid, patient_id, new_date, new_time, confirmed=True)
-            conversation_manager.clear_pending_action(state)
-            if res.get('ok'):
-                disp_time = _format_12h(new_time)
-                reply = (
-                    f'உங்கள் சந்திப்பு (#{aid}) {new_date} அன்று {disp_time} மணிக்கு வெற்றிகரமாக மாற்றப்பட்டது.'
+            if not res.get('ok') or not res.get('verified'):
+                conversation_manager.clear_pending_action(state)
+                err_msg = res.get('message') or 'Could not reschedule the appointment.'
+                return (
+                    f'மன்னிக்கவும், சந்திப்பு மாற்றப்படவில்லை: {err_msg}'
                     if lang == 'ta' else
-                    f'Your appointment (#{aid}) has been rescheduled to {new_date} at {disp_time}.'
+                    f'Sorry, the appointment was NOT rescheduled: {err_msg}',
+                    {'action': 'reschedule_failed', 'ok': False, 'error': res.get('error'), 'status': 'failed'},
                 )
-                return reply, {'action': 'rescheduled', 'ok': True, 'appointment_id': aid, 'date': new_date, 'time': new_time}
-            err_msg = res.get('message') or 'Could not reschedule the appointment.'
-            return (
-                f'மன்னிக்கவும், மாற்ற முடியவில்லை: {err_msg}'
-                if lang == 'ta' else f'Sorry, I could not reschedule that appointment: {err_msg}',
-                {'action': 'reschedule_failed', 'ok': False, 'error': res.get('error')},
+            appt = res.get('appointment') or {}
+            display = appt.get('doctor_display_name') or ''
+            v_date = appt.get('appointment_date') or new_date
+            disp_time = _format_12h(appt.get('appointment_time') or new_time)
+            conversation_manager.mark_completed(state, 'reschedule', appointment_id=aid,
+                                                status=appt.get('status') or '')
+            reply = (
+                f'உங்கள் சந்திப்பு (#{aid}) {display} மருத்துவருடன் {v_date} அன்று {disp_time} மணிக்கு மாற்றப்பட்டது. நிலை: {"pending" if appt.get("status") == "pending" else appt.get("status")}.'
+                if lang == 'ta' else
+                f'Your appointment (#{aid}) with {display} is rescheduled to {v_date} at {disp_time}. '
+                f'Current status in the database: {appt.get("status")}.'
             )
+            return reply, {'action': 'rescheduled', 'ok': True, 'appointment_id': aid,
+                           'date': v_date, 'time': appt.get('appointment_time') or new_time,
+                           'status': appt.get('status'), 'appointment': appt, 'verified': True}
 
         conversation_manager.clear_pending_action(state)
         return (
@@ -820,6 +990,23 @@ class ReceptionistAIService:
                     if lang == 'ta' else
                     f'Our available departments include: {names}.'
                 )
+        if any(w in low for w in ('facilit', 'service', 'வசதி', 'சேவை')):
+            info = hosp_tools.get_hospital_information()
+            items = '; '.join(info.get('facilities') or []) or 'Please ask the hospital help desk.'
+            return (
+                f'மருத்துவமனை வசதிகள்: {items}.'
+                if lang == 'ta' else
+                f'Our hospital facilities: {items}.'
+            )
+        if 'dr.' in low or 'doctor' in low or 'மருத்துவர்' in low:
+            docs = (hosp_tools.find_doctor(user_message) or {}).get('doctors') or []
+            if docs:
+                labels = '; '.join(d['display_name'] for d in docs[:5])
+                return (
+                    f'மருத்துவர் விவரம்: {labels}.'
+                    if lang == 'ta' else
+                    f'Doctor details: {labels}.'
+                )
         return (
             'மன்னிக்கவும், AI சேவை தற்போது தற்காலிகமாக கிடைக்கவில்லை. தயவுசெய்து சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும் அல்லது /appointments பக்கத்தைப் பயன்படுத்தவும்.'
             if lang == 'ta' else
@@ -881,7 +1068,8 @@ class ReceptionistAIService:
                     'provider': 'appointment_transaction',
                 }
             if is_explicit_cancellation(msg):
-                conversation_manager.clear_pending_action(state)
+                # Clear only the workflow's temporary data; chat history is kept.
+                conversation_manager.clear_booking_state(state)
                 reply = (
                     'சரி, அந்தக் கோரிக்கையை நிறுத்திவிட்டேன். வேறு என்ன உதவி வேண்டும்?'
                     if lang == 'ta' else

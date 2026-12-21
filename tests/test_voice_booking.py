@@ -555,12 +555,22 @@ class TestTTSService:
 
     def test_provider_selection_and_browser_fallback(self):
         svc = self._service()
+        # auto prefers edge-tts when installed; pin it off to test the no-provider path.
         with patch('config.Config.GOOGLE_TTS_API_KEY', ''), \
              patch('config.Config.ELEVENLABS_API_KEY', ''), \
+             patch('modules.tts_service._edge_tts', None), \
              patch('config.Config.TTS_PROVIDER', 'auto'):
             assert svc.configured_provider() == 'browser'
             res = svc.synthesize('Hello', 'en')
             assert res['ok'] is False and res['provider'] == 'browser'
+
+    def test_auto_prefers_free_edge_when_installed(self):
+        svc = self._service()
+        with patch('modules.tts_service._edge_tts', object()), \
+             patch('config.Config.TTS_PROVIDER', 'auto'):
+            assert svc.configured_provider() == 'edge'
+            assert svc.voice_for('edge', 'ta') == 'ta-IN-PallaviNeural'
+            assert svc.voice_for('edge', 'en').startswith('en-IN-')
 
     def test_google_tts_tamil_and_english_voice_names(self):
         svc = self._service()
@@ -576,6 +586,7 @@ class TestTTSService:
             return resp
 
         with patch('config.Config.GOOGLE_TTS_API_KEY', 'test-key'), \
+             patch('modules.tts_service._edge_tts', None), \
              patch('config.Config.TTS_PROVIDER', 'auto'), \
              patch('config.Config.GOOGLE_TTS_VOICE_TA', 'ta-IN-Standard-B'), \
              patch('config.Config.GOOGLE_TTS_VOICE_EN', 'en-IN-Standard-B'), \
@@ -597,6 +608,7 @@ class TestTTSService:
         svc = self._service()
         resp = MagicMock(status_code=403)
         with patch('config.Config.GOOGLE_TTS_API_KEY', 'test-key'), \
+             patch('modules.tts_service._edge_tts', None), \
              patch('config.Config.TTS_PROVIDER', 'auto'), \
              patch('modules.tts_service.requests.post', return_value=resp):
             res = svc.synthesize('Hello', 'en')
@@ -606,6 +618,7 @@ class TestTTSService:
     def test_tts_timeout(self):
         svc = self._service()
         with patch('config.Config.GOOGLE_TTS_API_KEY', 'test-key'), \
+             patch('modules.tts_service._edge_tts', None), \
              patch('config.Config.TTS_PROVIDER', 'auto'), \
              patch('modules.tts_service.requests.post', side_effect=requests.Timeout()):
             res = svc.synthesize('Hello', 'en')

@@ -114,20 +114,33 @@ class TestConfirmationGateAndBooking:
             fake_result = {
                 'ok': True,
                 'appointment_id': 555,
+                'verified': True,
                 'appointment': {
                     'appointment_id': 555,
+                    'doctor_id': 2,
                     'doctor_name': 'Dr. Priya',
+                    'doctor_display_name': 'Dr. Priya — Neurology',
+                    'department_name': 'Neurology',
                     'appointment_date': '2027-01-11',
                     'appointment_time': '11:00',
                     'status': 'pending',
                 },
             }
-            with patch('services.voice_receptionist.appointment_service.create_appointment', return_value=fake_result) as mock_create:
+            fake_verified = {'ok': True, 'verified': True, 'appointment': fake_result['appointment']}
+            with patch('services.voice_receptionist.appointment_service.create_appointment', return_value=fake_result) as mock_create, \
+                 patch('services.voice_receptionist.appointment_service.verify_saved_appointment', return_value=fake_verified):
                 res = receptionist_ai.handle_turn('Yes, confirm', patient_id=10, state=state)
             mock_create.assert_called_once()
             assert res['action_result']['action'] == 'booked'
+            assert res['action_result']['verified'] is True
+            assert 'Dr. Priya — Neurology' in res['response']
+            assert 'pending' in res['response']
             assert '#555' in res['response']
             assert conversation_manager.get_pending_action(state) is None
+            assert state['booking_state']['step'] == 'idle'
+            assert state['last_completed']['action'] == 'book'
+            # Conversation history is preserved after the workflow completes.
+            assert len(state['history']) >= 2
 
     def test_tamil_explicit_confirmation_commits_booking(self, app):
         with app.test_request_context('/api/voice/message', method='POST'):
@@ -142,19 +155,26 @@ class TestConfirmationGateAndBooking:
             fake_result = {
                 'ok': True,
                 'appointment_id': 777,
+                'verified': True,
                 'appointment': {
                     'appointment_id': 777,
+                    'doctor_id': 3,
                     'doctor_name': 'Dr. Kumar',
+                    'doctor_display_name': 'Dr. Kumar — Orthopaedics',
+                    'department_name': 'Orthopaedics',
                     'appointment_date': '2027-01-12',
                     'appointment_time': '09:30',
                     'status': 'pending',
                 },
             }
-            with patch('services.voice_receptionist.appointment_service.create_appointment', return_value=fake_result) as mock_create:
+            fake_verified = {'ok': True, 'verified': True, 'appointment': fake_result['appointment']}
+            with patch('services.voice_receptionist.appointment_service.create_appointment', return_value=fake_result) as mock_create, \
+                 patch('services.voice_receptionist.appointment_service.verify_saved_appointment', return_value=fake_verified):
                 res = receptionist_ai.handle_turn('ஆம், உறுதி', patient_id=11, state=state)
             mock_create.assert_called_once()
             assert res['action_result']['action'] == 'booked'
             assert '#777' in res['response']
+            assert 'Dr. Kumar — Orthopaedics' in res['response']
 
     def test_cancel_rejects_other_patients_appointment(self, client):
         with client.session_transaction() as sess:

@@ -8,7 +8,12 @@ doctors, departments, qualifications, schedules, or availability.
 import logging
 from config import Config
 from services import appointments as appt_svc
-from database import get_all_doctors, get_doctor_by_id, get_doctor_schedules
+from database import (
+    get_all_doctors,
+    get_doctor_by_id,
+    get_doctor_schedules,
+    get_departments_for_doctor,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +128,15 @@ def get_hospital_information():
         'address': '123 Healthcare Avenue, Medical District, New Delhi',
         'timezone': getattr(Config, 'HOSPITAL_TIMEZONE', 'Asia/Kolkata'),
         'department_count': len(departments),
+        'facilities': [
+            'Outpatient consultation in all active departments',
+            'Appointment booking, reschedule and cancellation (chat, voice, or /appointments)',
+            'Live token queue (/my-queue)',
+            'Patient dashboard with medical records and prescriptions (/dashboard)',
+            'Hospital pharmacy desk for doctor prescriptions',
+            '3D Hospital map for directions (/hospital)',
+            '24/7 emergency services (call 108)',
+        ],
         'booking_max_days_ahead': int(getattr(Config, 'VOICE_BOOKING_MAX_DAYS_AHEAD', 30) or 30),
         'slot_minutes': int(getattr(Config, 'VOICE_SLOT_MINUTES', 30) or 30),
         'booking_note': (
@@ -157,11 +171,130 @@ def get_available_departments():
     return result
 
 
+def _doctor_departments(doctor_id):
+    """Verified active departments linked to a doctor (both link sources)."""
+    try:
+        rows = get_departments_for_doctor(int(doctor_id)) or []
+    except Exception as exc:
+        logger.warning('_doctor_departments failed: %s', type(exc).__name__)
+        return []
+    out = []
+    seen = set()
+    for row in rows:
+        dept_id = row.get('department_id')
+        if dept_id is None or int(dept_id) in seen:
+            continue
+        if int(row.get('is_active', 1) or 0) != 1:
+            continue
+        seen.add(int(dept_id))
+        out.append({'department_id': int(dept_id), 'name': row.get('name') or ''})
+    out.sort(key=lambda d: d['department_id'])
+    return out
+
+
+def resolve_doctor_department(doctor_id, preferred_department_id=None):
+    """Single source of truth for which department a doctor belongs to.
+
+    Uses departments.doctor_id first, then the doctor_departments link.
+    - One linked department -> that department.
+    - Preferred department given and linked to the doctor -> that one.
+    - Several linked departments and no usable preference -> ambiguous,
+      the caller must ask the patient which department is meant.
+    - No linked department -> missing, never invented.
+    """
+    try:
+        doc_id = int(doctor_id)
+    except (TypeError, ValueError):
+        return {'ok': False, 'error': 'invalid_doctor_id', 'missing': True, 'ambiguous': False,
+                'department': None, 'department_id': None, 'department_name': '', 'departments': []}
+    departments = _doctor_departments(doc_id)
+    base = {
+        'ok': True,
+        'doctor_id': doc_id,
+        'departments': departments,
+        'department': None,
+        'department_id': None,
+        'department_name': '',
+        'missing': False,
+        'ambiguous': False,
+        'source': None,
+    }
+    if not departments:
+        base['missing'] = True
+        return base
+    preferred = None
+    if preferred_department_id is not None and str(preferred_department_id).strip() != '':
+        try:
+            preferred = int(preferred_department_id)
+        except (TypeError, ValueError):
+            preferred = None
+    if preferred is not None:
+        for dept in departments:
+            if dept['department_id'] == preferred:
+                base.update({
+                    'department': dept,
+                    'department_id': dept['department_id'],
+                    'department_name': dept['name'],
+                    'source': 'context',
+                })
+                return base
+    if len(departments) == 1:
+        dept = departments[0]
+        base.update({
+            'department': dept,
+            'department_id': dept['department_id'],
+            'department_name': dept['name'],
+            'source': 'doctor',
+        })
+        return base
+    base['ambiguous'] = True
+    return base
+
+
+def format_doctor_label(doctor_name, department_name=None):
+    """Mandatory display format: Dr. [Name] — [Verified Department]."""
+    name = str(doctor_name or '').strip()
+    if name and not name.lower().startswith(('dr.', 'dr ')):
+        name = 'Dr. ' + name
+    dept = str(department_name or '').strip()
+    if dept:
+        return f'{name} — {dept}'
+    return name
+
+
+def doctor_view(row, preferred_department_id=None):
+    """Public doctor record with verified department and display label."""
+    doc_id = int(row.get('doctor_id'))
+    res = resolve_doctor_department(doc_id, preferred_department_id=preferred_department_id)
+    dept_name = res.get('department_name') or ''
+    data_issue = None
+    if res.get('missing'):
+        data_issue = 'doctor_department_missing'
+    elif res.get('ambiguous'):
+        data_issue = 'doctor_multiple_departments'
+    return {
+        'doctor_id': doc_id,
+        'name': row.get('name') or '',
+        'specialization': row.get('specialization') or '',
+        'available_days': row.get('available_days') or '',
+        'available_time': row.get('available_time') or '',
+        'department_id': res.get('department_id'),
+        'department_name': dept_name,
+        'departments': res.get('departments') or [],
+        'department_missing': bool(res.get('missing')),
+        'department_ambiguous': bool(res.get('ambiguous')),
+        'display_name': format_doctor_label(row.get('name'), dept_name),
+        'data_issue': data_issue,
+    }
+
+
 def get_doctors_by_department(department_id=None):
     """Retrieve real active doctors, optionally filtered by department_id."""
+    preferred = None
     try:
         if department_id is not None and str(department_id).strip() != '':
-            doctors = appt_svc.get_department_doctors(int(department_id))
+            preferred = int(department_id)
+            doctors = appt_svc.get_department_doctors(preferred)
             if doctors is None:
                 return {'ok': False, 'error': 'department_not_found', 'doctors': []}
         else:
@@ -173,16 +306,38 @@ def get_doctors_by_department(department_id=None):
         logger.warning('get_doctors_by_department failed: %s', type(exc).__name__)
         return {'ok': False, 'error': 'db_error', 'doctors': []}
 
-    cleaned = []
-    for d in doctors:
-        cleaned.append({
-            'doctor_id': int(d.get('doctor_id')),
-            'name': d.get('name') or '',
-            'specialization': d.get('specialization') or '',
-            'available_days': d.get('available_days') or '',
-            'available_time': d.get('available_time') or '',
-        })
+    cleaned = [doctor_view(d, preferred_department_id=preferred) for d in doctors]
     return {'ok': True, 'doctors': cleaned}
+
+
+def find_doctor(query):
+    """Find active doctors by name and return verified department labels."""
+    text = str(query or '').strip().lower()
+    if not text:
+        return {'ok': True, 'doctors': [], 'message': 'No doctor name given.'}
+    try:
+        doctors = [
+            d for d in (get_all_doctors() or [])
+            if int(d.get('is_active', 1) or 0) == 1
+        ]
+    except Exception as exc:
+        logger.warning('find_doctor failed: %s', type(exc).__name__)
+        return {'ok': False, 'error': 'db_error', 'doctors': []}
+    tokens = [t for t in text.replace('.', ' ').replace(',', ' ').split()
+              if len(t) >= 3 and t not in ('dr', 'doctor', 'who', 'is', 'the', 'about', 'details')]
+    matches = []
+    for d in doctors:
+        name = str(d.get('name') or '').lower()
+        name_no_title = name[3:].strip() if name.startswith('dr.') else name
+        if name_no_title and (name_no_title in text or (tokens and all(t in name_no_title for t in tokens))):
+            matches.append(doctor_view(d))
+    if not matches and tokens:
+        for d in doctors:
+            name = str(d.get('name') or '').lower()
+            name_no_title = name[3:].strip() if name.startswith('dr.') else name
+            if any(t in name_no_title.split() for t in tokens):
+                matches.append(doctor_view(d))
+    return {'ok': True, 'doctors': matches, 'count': len(matches)}
 
 
 def get_doctor_schedule(doctor_id, date_str=None):
@@ -204,19 +359,44 @@ def get_doctor_schedule(doctor_id, date_str=None):
 
     schedule_list = []
     for s in raw_schedules:
-        day_idx = s.get('day_of_week')
-        day_label = _DAY_NAMES[int(day_idx)] if day_idx is not None and 0 <= int(day_idx) < 7 else str(day_idx)
+        day_idx = s.get('week_day') if s.get('week_day') is not None else s.get('day_of_week')
+        day_label = _DAY_NAMES[int(day_idx)] if isinstance(day_idx, int) and 0 <= day_idx < 7 else str(day_idx or '')
+        if day_label == '' or (isinstance(day_idx, int) and not (0 <= day_idx < 7)):
+            day_label = str(day_idx or '')
         schedule_list.append({
             'day': day_label,
             'start_time': str(s.get('start_time') or '')[:5],
             'end_time': str(s.get('end_time') or '')[:5],
+            'source': 'doctor_schedules',
         })
+    if not schedule_list and (doctor.get('available_days') or doctor.get('available_time')):
+        window = str(doctor.get('available_time') or '')
+        parts = window.split('-', 1) if '-' in window else []
+        start_time = parts[0].strip() if parts else ''
+        end_time = parts[1].strip() if len(parts) > 1 else ''
+        for day in str(doctor.get('available_days') or '').split(','):
+            day = day.strip()
+            if day:
+                schedule_list.append({
+                    'day': day,
+                    'start_time': start_time,
+                    'end_time': end_time,
+                    'source': 'doctors.available_days',
+                })
 
+    view = doctor_view(doctor)
     out = {
         'ok': True,
         'doctor_id': doc_id,
         'doctor_name': doctor.get('name') or '',
+        'display_name': view['display_name'],
         'specialization': doctor.get('specialization') or '',
+        'department_id': view['department_id'],
+        'department_name': view['department_name'],
+        'departments': view['departments'],
+        'department_missing': view['department_missing'],
+        'department_ambiguous': view['department_ambiguous'],
+        'data_issue': view['data_issue'],
         'available_days': doctor.get('available_days') or '',
         'available_time': doctor.get('available_time') or '',
         'schedules': schedule_list,
@@ -239,7 +419,23 @@ def get_available_slots(doctor_id, date_str, department_id=None):
             if not docs:
                 return {'success': False, 'message': 'No active doctor found for that department.', 'slots': []}, 404
             doctor_id = docs[0]['doctor_id']
-        return appt_svc.get_available_slots(doctor_id, date_str)
+        payload, status = appt_svc.get_available_slots(doctor_id, date_str)
+        resolved_doc_id = (payload or {}).get('doctor_id') or doctor_id
+        if isinstance(payload, dict) and resolved_doc_id:
+            view = doctor_view({'doctor_id': resolved_doc_id, 'name': payload.get('doctor_name') or ''},
+                               preferred_department_id=department_id)
+            payload.update({
+                'doctor_id': view['doctor_id'],
+                'doctor_name': view['name'],
+                'display_name': view['display_name'],
+                'department_id': view['department_id'],
+                'department_name': view['department_name'],
+                'departments': view['departments'],
+                'department_missing': view['department_missing'],
+                'department_ambiguous': view['department_ambiguous'],
+                'data_issue': view['data_issue'],
+            })
+        return payload, status
     except Exception as exc:
         logger.warning('get_available_slots failed: %s', type(exc).__name__)
         return {'success': False, 'message': 'Unable to check availability right now.', 'slots': []}, 500
