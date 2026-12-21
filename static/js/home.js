@@ -381,6 +381,8 @@
         var daysEl = document.getElementById('nhTeamDays');
         var timeEl = document.getElementById('nhTeamTime');
         var bioEl = document.getElementById('nhTeamBio');
+        var floatDeptEl = document.getElementById('nhTeamFloatDept');
+        var floatTimeEl = document.getElementById('nhTeamFloatTime');
         var teamSection = document.getElementById('doctors');
         var teamInfo = teamSection ? teamSection.querySelector('.nh-team-info') : null;
         var scrollPinned = false;
@@ -409,6 +411,8 @@
             if (deptValue) deptValue.textContent = d.dept || 'Not listed';
             if (daysEl) daysEl.textContent = d.days || 'Ask at reception';
             if (timeEl) timeEl.textContent = d.time || 'Ask at reception';
+            if (floatDeptEl) floatDeptEl.textContent = d.dept || 'Specialist';
+            if (floatTimeEl) floatTimeEl.textContent = d.time || 'By appointment';
             if (bioEl) {
                 /* Only facts that exist in the database. */
                 bioEl.textContent = d.dept
@@ -419,8 +423,15 @@
 
         function layout() {
             var width = stage.clientWidth || 900;
-            var unit = Math.max(110, Math.min(290, width * 0.235));
-            if (width < 640) unit = Math.max(88, width * 0.3);
+            var unit = Math.max(125, Math.min(275, width * 0.23));
+            if (width < 640) unit = Math.max(92, width * 0.3);
+
+            var dockBtns = document.querySelectorAll('#nhTeamDock .nh-team-dock-btn');
+            dockBtns.forEach(function (btn, idx) {
+                var active = idx === current;
+                btn.classList.toggle('is-active', active);
+                btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
 
             figures.forEach(function (fig, i) {
                 var off = i - current;
@@ -428,18 +439,22 @@
                 if (off < -total / 2) off += total;
                 var abs = Math.abs(off);
                 var dir = off === 0 ? 0 : (off > 0 ? 1 : -1);
-                var x = dir * (abs === 1 ? unit : unit * 1.7);
-                var scale = abs === 0 ? 1 : abs === 1 ? 0.72 : 0.54;
-                var y = abs === 0 ? 0 : -6;
+                var x = dir * (abs === 1 ? unit : unit * 1.62);
+                var z = abs === 0 ? 140 : abs === 1 ? -45 : -210;
+                var rotY = dir * (abs === 0 ? 0 : abs === 1 ? -22 : -36);
+                var scale = abs === 0 ? 1.04 : abs === 1 ? 0.8 : 0.6;
+                var y = abs === 0 ? 0 : abs === 1 ? 6 : 14;
                 var hidden = abs > 2 || (width < 640 && abs > 1);
 
                 fig.classList.toggle('is-current', abs === 0);
                 fig.classList.toggle('is-side', abs === 1);
                 fig.classList.toggle('is-far', abs === 2);
                 fig.classList.toggle('is-off', hidden);
-                fig.style.zIndex = String(20 - abs);
+                fig.style.zIndex = String(30 - abs * 6);
                 fig.setAttribute('aria-pressed', abs === 0 ? 'true' : 'false');
-                fig.style.transform = 'translateX(-50%) translateX(' + x + 'px) translateY(' + y + 'px) scale(' + scale + ')';
+                fig.style.transform =
+                    'translateX(-50%) translate3d(' + x + 'px, ' + y + 'px, ' + z + 'px) ' +
+                    'rotateY(' + rotY + 'deg) scale(' + scale + ')';
             });
 
             if (counter) counter.textContent = pad(current + 1) + ' / ' + pad(total);
@@ -449,7 +464,7 @@
 
             if (first) {
                 first = false;
-                /* Enable transform transitions after the first placement. */
+                /* Enable 3D transform transitions after the first placement. */
                 requestAnimationFrame(function () {
                     figures.forEach(function (fig) { fig.classList.add('is-ready'); });
                 });
@@ -484,8 +499,8 @@
             if (reduceMotion || !window.gsap || !teamInfo) return;
             window.gsap.fromTo(
                 teamInfo.querySelectorAll('.nh-team-kicker, .nh-team-name, .nh-team-role, .nh-team-bio, .nh-team-facts'),
-                { opacity: 0, y: 12 },
-                { opacity: 1, y: 0, duration: 0.36, stagger: 0.04, ease: 'power2.out', overwrite: true, clearProps: 'transform,opacity' }
+                { opacity: 0, y: 14, rotateX: -12, transformPerspective: 800 },
+                { opacity: 1, y: 0, rotateX: 0, duration: 0.44, stagger: 0.045, ease: 'power3.out', overwrite: true, clearProps: 'transform,opacity' }
             );
         }
 
@@ -503,6 +518,14 @@
         figures.forEach(function (fig, i) {
             fig.addEventListener('click', function () {
                 if (i !== current) select(i);
+            });
+        });
+
+        var dockBtns = Array.prototype.slice.call(document.querySelectorAll('#nhTeamDock .nh-team-dock-btn'));
+        dockBtns.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var idx = parseInt(btn.getAttribute('data-index'), 10);
+                if (!isNaN(idx) && idx !== current) select(idx);
             });
         });
 
@@ -875,41 +898,87 @@
         var dshowCta = document.getElementById('nhDshowCta');
         var dshowStepEls = Array.prototype.slice.call(dshow.querySelectorAll('.nh-dshow-step'));
         var dshowScenes = dshowStepEls.map(function (btn) {
+            var startRaw = btn.getAttribute('data-start');
             return {
                 el: btn,
-                start: parseFloat(btn.getAttribute('data-start')) || 0,
+                start: startRaw === null || startRaw === '' ? null : parseFloat(startRaw),
                 slug: btn.getAttribute('data-slug') || '',
                 name: btn.getAttribute('data-name') || '',
-                text: btn.getAttribute('data-text') || ''
+                text: btn.getAttribute('data-text') || '',
+                img: btn.getAttribute('data-img') || ''
             };
+        });
+
+        /* Scenes that are inside the video, in play order. */
+        var dshowVideoScenes = dshowScenes.filter(function (scene) {
+            return typeof scene.start === 'number' && isFinite(scene.start);
         }).sort(function (a, b) { return a.start - b.start; });
 
-        /* Playback starts with the reception scene (last start time), then wraps. */
-        var dshowOrder = dshowScenes.length
-            ? [dshowScenes[dshowScenes.length - 1]].concat(dshowScenes.slice(0, -1))
-            : [];
-        var dshowCurrent = null;
-        var dshowTimer = null;
-        var dshowTimerIndex = 0;
-        var dshowPendingSeek = null;
-
-        function dshowSceneAt(t) {
-            var found = dshowScenes.length ? dshowScenes[dshowScenes.length - 1] : null;
-            for (var i = 0; i < dshowScenes.length; i++) {
-                if (t >= dshowScenes[i].start) found = dshowScenes[i];
+        /* Extra scenes (no video part, e.g. dermatology) go before orthopaedics. */
+        var dshowOrder = dshowVideoScenes.slice();
+        dshowScenes.forEach(function (scene) {
+            if (scene.start !== null) return;
+            var at = dshowOrder.length;
+            for (var i = 0; i < dshowOrder.length; i++) {
+                if (dshowOrder[i].slug === 'orthopaedics') { at = i; break; }
             }
-            return found;
+            dshowOrder.splice(at, 0, scene);
+        });
+
+        /* Two image layers cover a video seek, and stand in when video cannot run. */
+        var dshowImgEls = [
+            document.getElementById('nhDshowImgA'),
+            document.getElementById('nhDshowImgB')
+        ].filter(Boolean);
+        var dshowImgIndex = 1;
+        var dshowImgUrl = '';
+
+        function dshowSetImage(url) {
+            if (!url || !dshowImgEls.length || url === dshowImgUrl) return;
+            dshowImgUrl = url;
+            var nextIdx = dshowImgIndex === 0 ? 1 : 0;
+            var next = dshowImgEls[nextIdx];
+            var prev = dshowImgEls[dshowImgIndex];
+            if (!next) { next = dshowImgEls[0]; nextIdx = 0; prev = null; }
+            next.src = url;
+            next.classList.add('is-active');
+            if (prev && prev !== next) prev.classList.remove('is-active');
+            dshowImgIndex = nextIdx;
         }
 
-        function dshowRender(scene) {
-            if (!scene || scene === dshowCurrent) return;
+        var dshowPreloaded = false;
+        function dshowPreloadImages() {
+            if (dshowPreloaded) return;
+            dshowPreloaded = true;
+            dshowScenes.forEach(function (scene) {
+                if (!scene.img) return;
+                var im = new Image();
+                im.src = scene.img;
+            });
+        }
+
+        var dshowCurrent = null;
+        var dshowPinned = null;
+        var dshowSeeking = false;
+        var dshowHoldTimer = null;
+        var dshowTimer = null;
+        var dshowTimerIndex = 0;
+
+        function dshowNumber(scene) {
+            for (var i = 0; i < dshowOrder.length; i++) {
+                if (dshowOrder[i] === scene) return i + 1;
+            }
+            return 1;
+        }
+
+        function dshowRender(scene, force) {
+            if (!scene) return;
+            if (!force && scene === dshowCurrent) return;
             dshowCurrent = scene;
+            dshowSetImage(scene.img);
             if (dshowName) dshowName.textContent = scene.name;
             if (dshowText) dshowText.textContent = scene.text;
-            if (dshowIndex) {
-                var pos = dshowOrder.indexOf(scene) + 1;
-                dshowIndex.textContent = ('0' + pos).slice(-2);
-            }
+            if (dshowIndex) dshowIndex.textContent = ('0' + dshowNumber(scene)).slice(-2);
             if (dshowCta) {
                 var isPharmacy = scene.slug === 'pharmacy';
                 dshowCta.setAttribute('href', isPharmacy ? '/pharmacy-login' : '#appointment');
@@ -935,25 +1004,39 @@
             scene.el.classList.add('is-active');
         }
 
+        function dshowSceneAt(t) {
+            var found = dshowVideoScenes.length ? dshowVideoScenes[0] : null;
+            for (var i = 0; i < dshowVideoScenes.length; i++) {
+                if (t >= dshowVideoScenes[i].start) found = dshowVideoScenes[i];
+            }
+            return found;
+        }
+
+        function dshowVideoReady() {
+            return !!(dshowVideo && !dshowVideo.error && dshowVideo.querySelector('source'));
+        }
+
+        function dshowHold() {
+            dshow.classList.add('is-hold');
+            if (dshowHoldTimer) window.clearTimeout(dshowHoldTimer);
+        }
+
+        function dshowReleaseHold() {
+            dshowSeeking = false;
+            if (dshowHoldTimer) {
+                window.clearTimeout(dshowHoldTimer);
+                dshowHoldTimer = null;
+            }
+            if (!dshowPinned) dshow.classList.remove('is-hold');
+        }
+
         function dshowSync() {
-            if (!dshowVideo || dshowVideo.error) return;
+            if (!dshowVideo || dshowVideo.error || dshowPinned || dshowSeeking) return;
+            /* The film is running: drop the still picture that covered a seek. */
+            if (!dshowVideo.paused && dshowVideo.currentTime > 0 && dshow.classList.contains('is-hold')) {
+                dshowReleaseHold();
+            }
             dshowRender(dshowSceneAt(dshowVideo.currentTime || 0));
-        }
-
-        function dshowStartInterval(index) {
-            dshowStopTimer();
-            dshowTimerIndex = index;
-            dshowTimer = window.setInterval(function () {
-                dshowTimerIndex = (dshowTimerIndex + 1) % dshowOrder.length;
-                dshowRender(dshowOrder[dshowTimerIndex]);
-            }, 2500);
-        }
-
-        function dshowStartTimer() {
-            if (dshowTimer || !dshowOrder.length) return;
-            dshowRender(dshowOrder[0]);
-            dshowRestartFill(dshowOrder[0]);
-            dshowStartInterval(0);
         }
 
         function dshowStopTimer() {
@@ -963,72 +1046,117 @@
             }
         }
 
-        function dshowSeek(t) {
-            if (!dshowVideo || dshowVideo.error) return;
-            if (dshowVideo.readyState >= 1) {
-                try { dshowVideo.currentTime = t; } catch (err) { /* ignore */ }
-            } else {
-                dshowPendingSeek = t;
-            }
+        function dshowStartInterval(index) {
+            dshowStopTimer();
+            if (!dshowOrder.length) return;
+            dshowTimerIndex = index;
+            dshowTimer = window.setInterval(function () {
+                dshowTimerIndex = (dshowTimerIndex + 1) % dshowOrder.length;
+                dshowRender(dshowOrder[dshowTimerIndex], true);
+            }, 2500);
+        }
+
+        function dshowStartTimer() {
+            if (dshowTimer || !dshowOrder.length) return;
+            dshowPreloadImages();
+            dshowRender(dshowOrder[0], true);
+            dshowStartInterval(0);
         }
 
         function dshowPlay() {
-            if (!dshowVideo || dshowVideo.error || !dshowVideo.querySelector('source')) {
+            if (!dshow || reduceMotion) return;
+            if (!dshowVideoReady()) {
                 dshow.classList.add('is-fallback');
                 dshowStartTimer();
                 return;
             }
+            if (dshowPinned) return;
             if (!dshowVideo.dataset.started) {
                 dshowVideo.dataset.started = '1';
-                dshowSeek(27.95);
+                try { dshowVideo.currentTime = dshowOrder[0].start + 0.2; } catch (err) { /* ignore */ }
             }
+            dshow.classList.remove('is-fallback');
+            dshowStopTimer();
+            dshowAttemptPlay();
+        }
+
+        function dshowAttemptPlay() {
             var attempt = dshowVideo.play();
             if (attempt && typeof attempt.catch === 'function') {
-                attempt.catch(function () {
-                    /* Autoplay blocked: cycle the captions without the video. */
-                    dshowStartTimer();
+                attempt.catch(function (err) {
+                    /* Only a blocked autoplay falls back; a pause or seek abort does not. */
+                    if (err && err.name === 'NotAllowedError') {
+                        dshow.classList.add('is-fallback');
+                        dshowStartTimer();
+                    }
                 });
             }
         }
 
+        function dshowSelect(scene) {
+            if (!scene) return;
+            dshowRender(scene, true);
+            dshowRestartFill(scene);
+            if (!dshowVideoReady()) {
+                dshow.classList.add('is-fallback');
+                dshowStartInterval(Math.max(0, dshowOrder.indexOf(scene)));
+                return;
+            }
+            /* No video part (dermatology): pause the film and keep the picture. */
+            if (scene.start === null) {
+                dshowPinned = scene;
+                dshow.classList.add('is-image');
+                dshowHold();
+                dshowStopTimer();
+                if (!dshowVideo.paused) dshowVideo.pause();
+                return;
+            }
+            dshowPinned = null;
+            dshow.classList.remove('is-image');
+            dshowSeeking = true;
+            dshowHold();
+            try { dshowVideo.currentTime = scene.start + 0.2; } catch (err) { /* ignore */ }
+            dshowHoldTimer = window.setTimeout(dshowReleaseHold, 1400);
+            if (dshowVideo.paused) dshowAttemptPlay();
+        }
+
+        dshowPreloadImages();
+
         if (reduceMotion) {
             dshow.classList.add('is-static');
-            dshowRender(dshowOrder[0] || dshowScenes[0]);
+            dshowRender(dshowOrder[0] || dshowScenes[0], true);
         } else if (!dshowVideo) {
             dshow.classList.add('is-fallback');
-            dshowRender(dshowOrder[0] || dshowScenes[0]);
-            if (dshow && 'IntersectionObserver' in window) {
-                var dshowObserver = new IntersectionObserver(function (entries) {
+            dshowRender(dshowOrder[0] || dshowScenes[0], true);
+            if ('IntersectionObserver' in window) {
+                var dshowStillObserver = new IntersectionObserver(function (entries) {
                     entries.forEach(function (entry) {
-                        if (entry.isIntersecting) {
-                            dshowStartTimer();
-                        } else {
-                            dshowStopTimer();
-                        }
+                        if (entry.isIntersecting) dshowStartTimer();
+                        else dshowStopTimer();
                     });
                 }, { threshold: 0.25 });
-                dshowObserver.observe(dshow);
+                dshowStillObserver.observe(dshow);
             } else {
                 dshowStartTimer();
             }
-        } else if (dshowVideo) {
-            dshowRender(dshowSceneAt(0));
-            dshowVideo.addEventListener('loadedmetadata', function () {
-                if (dshowPendingSeek !== null) {
-                    var target = dshowPendingSeek;
-                    dshowPendingSeek = null;
-                    try { dshowVideo.currentTime = target; } catch (err) { /* ignore */ }
-                }
-            });
+        } else {
+            dshowRender(dshowSceneAt(dshowOrder.length ? dshowOrder[0].start : 0), true);
             dshowVideo.addEventListener('timeupdate', dshowSync);
-            dshowVideo.addEventListener('seeked', dshowSync);
-            dshowVideo.addEventListener('play', function () {
+            dshowVideo.addEventListener('seeked', function () {
+                if (dshowSeeking) window.setTimeout(dshowReleaseHold, 140);
+            });
+            dshowVideo.addEventListener('playing', function () {
+                dshow.classList.remove('is-fallback');
                 dshowStopTimer();
-                dshow.classList.remove('is-paused');
+                if (dshowHoldTimer) {
+                    window.clearTimeout(dshowHoldTimer);
+                    dshowHoldTimer = null;
+                }
+                window.setTimeout(function () {
+                    if (!dshowSeeking) dshowReleaseHold();
+                }, 160);
             });
-            dshowVideo.addEventListener('pause', function () {
-                if (!dshowVideo.ended) dshow.classList.add('is-paused');
-            });
+            dshowVideo.addEventListener('play', dshowStopTimer);
             dshowVideo.addEventListener('error', function () {
                 dshow.classList.add('is-fallback');
                 dshowStartTimer();
@@ -1045,7 +1173,7 @@
                     entries.forEach(function (entry) {
                         if (entry.isIntersecting) {
                             dshowPlay();
-                        } else if (!dshowVideo.paused) {
+                        } else if (!dshowVideo.paused && !dshowPinned) {
                             dshowVideo.pause();
                         }
                     });
@@ -1058,22 +1186,11 @@
 
         dshowStepEls.forEach(function (btn) {
             btn.addEventListener('click', function () {
-                var start = parseFloat(btn.getAttribute('data-start')) || 0;
-                var scene = dshowSceneAt(start + 0.01);
-                dshowStopTimer();
-                dshowRender(scene);
-                dshowRestartFill(scene);
-                if (dshowVideo && !dshowVideo.error && dshowVideo.querySelector('source')) {
-                    dshowVideo.dataset.started = '1';
-                    dshowSeek(start);
-                    var attempt = dshowVideo.play();
-                    if (attempt && typeof attempt.catch === 'function') {
-                        attempt.catch(function () {});
-                    }
-                } else if (dshow && dshow.classList.contains('is-fallback')) {
-                    var fallbackIndex = dshowOrder.indexOf(scene);
-                    dshowStartInterval(fallbackIndex < 0 ? 0 : fallbackIndex);
+                var scene = null;
+                for (var i = 0; i < dshowScenes.length; i++) {
+                    if (dshowScenes[i].el === btn) { scene = dshowScenes[i]; break; }
                 }
+                dshowSelect(scene);
             });
         });
     }

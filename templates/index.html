@@ -7,7 +7,7 @@
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
     <meta name="theme-color" content="#065f46">
-    <title>SM Smart Hospital — Multispecialty Hospital</title>
+    <title>SM Smart Hospital</title>
     <meta name="csrf-token" content="{{ csrf_token }}">
     <meta name="description" content="SM Smart Hospital is a multispecialty hospital with cardiology, neurology, orthopaedics, paediatrics and more. Book an appointment, check in online and collect medicines at the hospital pharmacy.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,19 +16,40 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/healthcare.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css', v='3') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/login-success.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-booking.css', v='20261219e') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/button-theme.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/premium-refresh.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/motion-next.css', v='20') }}">
     <script src="{{ url_for('static', filename='vendor/lucide/lucide.min.js') }}" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
     <script src="{{ url_for('static', filename='js/login-success.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/home.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/home.js', v='7') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/motion-next.js', v='15') }}" defer></script>
 </head>
 
 <body class="nh-site">
+<!-- ================= UNIQUE ECG HEARTBEAT PRELOADER ================= -->
+<div class="nh-preloader" id="nhPreloader" role="status" aria-label="Loading SM Smart Hospital">
+    <div class="nh-preloader-inner">
+        <div class="nh-preloader-logo-wrap">
+            <img class="nh-preloader-logo" src="{{ url_for('static', filename='img/logo-smart-hospital.png') }}" alt="SM Smart Hospital">
+        </div>
+        <div class="nh-preloader-ecg" aria-hidden="true">
+            <svg viewBox="0 0 360 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path class="nh-pre-line" d="M0 32 H102 L116 32 L126 18 L138 46 L152 6 L166 58 L178 24 L188 32 H360" stroke="#10b981" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle class="nh-pre-dot" cx="0" cy="32" r="4" fill="#10b981"/>
+            </svg>
+        </div>
+        <div class="nh-preloader-meta">
+            <span class="nh-pre-bpm"><i data-lucide="heart-pulse" aria-hidden="true"></i> <b id="nhPreBpm">72</b> BPM</span>
+            <span class="nh-pre-sep" aria-hidden="true">•</span>
+            <span>SM Smart Hospital</span>
+        </div>
+    </div>
+</div>
 <div class="nh-scroll-progress" id="nhScrollProgress" aria-hidden="true"></div>
 
 <!-- ================= NAVIGATION ================= -->
@@ -77,7 +98,7 @@
                 </ul>
             </div>
 
-            <a href="#appointment" class="nh-btn nh-btn--primary nh-btn--nav">Book Appointment</a>
+            <a href="#appointment" class="nh-btn nh-btn--primary nh-btn--nav"><i data-lucide="calendar-days" aria-hidden="true"></i> Book Appointment</a>
 
             <button type="button" class="nh-nav-toggle" id="nhNavToggle" aria-label="Open menu" aria-controls="nhMobileMenu" aria-expanded="false">
                 <i data-lucide="menu" aria-hidden="true"></i>
@@ -85,6 +106,63 @@
         </div>
     </div>
 </nav>
+
+<!-- ================= SCROLLED LIVE MARQUEE (MATCHES CLEAN ROUNDED TICKER BAR) ================= -->
+<div class="nh-marquee nh-marquee--topbar" id="nhMarquee" aria-label="Important hospital updates" aria-hidden="true">
+    <div class="nh-ticker-bar">
+        <div class="nh-ticker-left">
+            <span class="nh-ticker-icon" aria-hidden="true"><i data-lucide="radio"></i></span>
+            <span class="nh-ticker-divider" aria-hidden="true"></span>
+            <span class="nh-ticker-label">Important:</span>
+        </div>
+
+        <div class="nh-ticker-viewport">
+            <div class="nh-marquee-track" id="nhMarqueeTrack">
+                <a href="#appointment" class="nh-ticker-link">Book your appointment easily online</a>
+                <span class="nh-ticker-dot" aria-hidden="true">&bull;</span>
+                <a href="#contact" class="nh-ticker-link">Our hospital is open 24/7 for your care</a>
+                <span class="nh-ticker-dot" aria-hidden="true">&bull;</span>
+                <a href="#doctors" class="nh-ticker-link">Expert doctors &amp; advanced facilities</a>
+                <span class="nh-ticker-dot" aria-hidden="true">&bull;</span>
+                <a href="/checkin" class="nh-ticker-link">Face recognition &amp; QR check-in available</a>
+                <span class="nh-ticker-dot" aria-hidden="true">&bull;</span>
+                <a href="/my-queue" class="nh-ticker-link">Track your live queue token online</a>
+                <span class="nh-ticker-dot" aria-hidden="true">&bull;</span>
+                <a href="/hospital" class="nh-ticker-link">Explore our interactive 3D hospital map</a>
+                <span class="nh-ticker-dot" aria-hidden="true">&bull;</span>
+
+                <a href="#appointment" class="nh-ticker-link" tabindex="-1" aria-hidden="true">Book your appointment easily online</a>
+                <span class="nh-ticker-dot" aria-hidden="true">&bull;</span>
+                <a href="#contact" class="nh-ticker-link" tabindex="-1" aria-hidden="true">Our hospital is open 24/7 for your care</a>
+                <span class="nh-ticker-dot" aria-hidden="true">&bull;</span>
+                <a href="#doctors" class="nh-ticker-link" tabindex="-1" aria-hidden="true">Expert doctors &amp; advanced facilities</a>
+                <span class="nh-ticker-dot" aria-hidden="true">&bull;</span>
+                <a href="/checkin" class="nh-ticker-link" tabindex="-1" aria-hidden="true">Face recognition &amp; QR check-in available</a>
+                <span class="nh-ticker-dot" aria-hidden="true">&bull;</span>
+                <a href="/my-queue" class="nh-ticker-link" tabindex="-1" aria-hidden="true">Track your live queue token online</a>
+                <span class="nh-ticker-dot" aria-hidden="true">&bull;</span>
+                <a href="/hospital" class="nh-ticker-link" tabindex="-1" aria-hidden="true">Explore our interactive 3D hospital map</a>
+                <span class="nh-ticker-dot" aria-hidden="true">&bull;</span>
+            </div>
+        </div>
+
+        <div class="nh-ticker-controls" role="group" aria-label="Ticker controls">
+            <button type="button" class="nh-ticker-btn" id="nhTickerPrev" aria-label="Previous update" title="Previous">
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="nh-ticker-btn" id="nhTickerToggle" aria-label="Pause ticker" aria-pressed="false" title="Pause / Play">
+                <i data-lucide="pause" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="nh-ticker-btn" id="nhTickerNext" aria-label="Next update" title="Next">
+                <i data-lucide="chevron-right" aria-hidden="true"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<button type="button" class="nh-back-top" id="nhBackTop" aria-label="Back to top" title="Back to top">
+    <i data-lucide="arrow-up" aria-hidden="true"></i>
+</button>
 
 <!-- ================= MOBILE NAVIGATION ================= -->
 <div class="nh-mobile-backdrop" id="nhMobileBackdrop" hidden></div>
@@ -144,22 +222,34 @@
 <!-- ================= HERO ================= -->
 <header class="nh-hero" id="home">
     <div class="nh-hero-media" aria-hidden="true">
-        <video id="nhHeroVideo" autoplay muted loop playsinline preload="metadata"
+        <video id="nhHeroVideo" autoplay muted loop playsinline preload="auto"
                poster="{{ url_for('static', filename='media/hero-poster-desktop.jpg') }}">
             <source src="{{ url_for('static', filename='media/hero-mobile.mp4') }}" type="video/mp4" media="(max-width: 820px)">
             <source src="{{ url_for('static', filename='media/hero-desktop.mp4') }}" type="video/mp4">
         </video>
     </div>
     <div class="nh-hero-scrim" aria-hidden="true"></div>
+    <div class="nh-hero-aurora" aria-hidden="true">
+        <span class="nh-aurora-orb nh-aurora-orb--1"></span>
+        <span class="nh-aurora-orb nh-aurora-orb--2"></span>
+    </div>
 
     <div class="nh-hero-inner">
         <div class="nh-hero-copy">
-            <p class="nh-hero-kicker">Multispecialty Hospital</p>
+            <div class="nh-live-pill">
+                <span class="nh-live-dot" aria-hidden="true"></span>
+                <span>Live Smart Queue &bull; 24/7 Emergency Care</span>
+            </div>
             <h1>Your health, <em>our priority</em></h1>
             <p>Book a consultation with our specialists, check in when you arrive, and follow your queue and prescriptions online.</p>
             <div class="nh-hero-actions">
                 <a href="#appointment" class="nh-btn nh-btn--primary"><i data-lucide="calendar-days" aria-hidden="true"></i> Book Appointment</a>
                 <a href="#doctors" class="nh-btn nh-btn--ghost"><i data-lucide="stethoscope" aria-hidden="true"></i> Meet our Doctors</a>
+            </div>
+            <div class="nh-hero-chips" aria-label="Hospital highlights">
+                <span class="nh-hero-chip"><i data-lucide="scan-face" aria-hidden="true"></i> Face &amp; QR Check-in</span>
+                <span class="nh-hero-chip"><i data-lucide="mic" aria-hidden="true"></i> Voice Booking</span>
+                <span class="nh-hero-chip"><i data-lucide="box" aria-hidden="true"></i> 3D Hospital Map</span>
             </div>
             <p class="nh-hero-signin">Already a patient? <a href="#" data-open-login="patient">Sign in to the patient portal</a></p>
         </div>
@@ -205,25 +295,72 @@
 
     <div class="nh-team-inner">
         <div class="nh-team-info">
-            <span class="nh-team-kicker" id="nhTeamDept">Specialist</span>
+            <span class="nh-team-kicker"><i data-lucide="award" aria-hidden="true"></i> <span id="nhTeamDept">Specialist</span></span>
             <h2 class="nh-team-name" id="nhTeamName">Our specialists</h2>
             <p class="nh-team-role" id="nhTeamSpec">Medical specialist</p>
             <p class="nh-team-bio" id="nhTeamBio">Meet our medical specialists and find the right doctor for your healthcare needs.</p>
 
-            <dl class="nh-team-facts">
-                <div><dt>Department</dt><dd id="nhTeamDeptValue">—</dd></div>
-                <div><dt>Consulting days</dt><dd id="nhTeamDays">—</dd></div>
-                <div><dt>Timings</dt><dd id="nhTeamTime">—</dd></div>
-            </dl>
+            <div class="nh-team-tiles">
+                <div class="nh-team-tile">
+                    <i data-lucide="calendar-days" aria-hidden="true"></i>
+                    <div>
+                        <small>Consulting Days</small>
+                        <strong id="nhTeamDays">—</strong>
+                    </div>
+                </div>
+                <div class="nh-team-tile">
+                    <i data-lucide="clock" aria-hidden="true"></i>
+                    <div>
+                        <small>Available Hours</small>
+                        <strong id="nhTeamTime">—</strong>
+                    </div>
+                </div>
+                <div class="nh-team-tile">
+                    <i data-lucide="building-2" aria-hidden="true"></i>
+                    <div>
+                        <small>Department</small>
+                        <strong id="nhTeamDeptValue">—</strong>
+                    </div>
+                </div>
+            </div>
 
-            <p class="nh-team-note">Qualifications and experience are confirmed by the hospital office.</p>
-
-            <button type="button" class="nh-team-book" id="nhTeamBook">
-                <i data-lucide="calendar-plus" aria-hidden="true"></i> Book Appointment
-            </button>
+            <div class="nh-team-actions">
+                <button type="button" class="nh-team-book" id="nhTeamBook">
+                    <i data-lucide="calendar-plus" aria-hidden="true"></i> Book Appointment
+                </button>
+                <a href="#departments" class="nh-team-ghost">
+                    <i data-lucide="layout-grid" aria-hidden="true"></i> Departments
+                </a>
+                <a href="/checkin" class="nh-team-ghost">
+                    <i data-lucide="qr-code" aria-hidden="true"></i> Check-In
+                </a>
+            </div>
         </div>
 
         <div class="nh-team-stage" id="nhTeamStage" role="group" aria-label="Choose a specialist">
+            <div class="nh-team-halo" aria-hidden="true"></div>
+            <div class="nh-team-pedestal" aria-hidden="true"></div>
+            <div class="nh-team-cross" aria-hidden="true"><i data-lucide="plus"></i></div>
+
+            <div class="nh-stage-float nh-stage-float--left" aria-hidden="true">
+                <span class="nh-stage-dot"></span>
+                <div>
+                    <strong>Accepting Visits</strong>
+                    <span id="nhTeamFloatTime">See schedule</span>
+                </div>
+            </div>
+            <div class="nh-stage-float nh-stage-float--right-top" aria-hidden="true">
+                <i data-lucide="stethoscope"></i>
+                <div>
+                    <strong id="nhTeamFloatDept">Specialist</strong>
+                    <span>SM Smart Hospital</span>
+                </div>
+            </div>
+            <div class="nh-stage-float nh-stage-float--right-bottom" aria-hidden="true">
+                <i data-lucide="badge-check"></i>
+                <span>Verified Consultant</span>
+            </div>
+
             {% for doctor in doctors[:8] %}
             {% set dept = doctor.department_name or doctor.specialization %}
             {% set photo = doctor_photo_url(doctor) %}
@@ -248,14 +385,36 @@
         </div>
     </div>
 
-    <aside class="nh-team-panel" aria-label="Doctor selection">
-        <div class="nh-team-progress" aria-hidden="true"><span id="nhTeamProgress"></span></div>
-        <div class="nh-team-nav">
-            <button type="button" id="nhTeamPrev" aria-label="Previous specialist"><i data-lucide="arrow-left" aria-hidden="true"></i></button>
-            <span class="nh-team-counter" id="nhTeamCounter">01 / {{ '%02d'|format(doctors[:8]|length) }}</span>
-            <button type="button" id="nhTeamNext" aria-label="Next specialist"><i data-lucide="arrow-right" aria-hidden="true"></i></button>
+    <div class="nh-team-dock" id="nhTeamDock" role="tablist" aria-label="Quick select specialist">
+        <div class="nh-team-dock-list">
+            {% for doctor in doctors[:8] %}
+            {% set short_name = doctor.name|replace('Dr. ', '')|replace('Dr ', '') %}
+            {% set photo = doctor_photo_url(doctor) %}
+            <button type="button" class="nh-team-dock-btn{{ ' is-active' if loop.first else '' }}" role="tab"
+                    data-index="{{ loop.index0 }}"
+                    aria-selected="{{ 'true' if loop.first else 'false' }}"
+                    aria-label="View {{ doctor.name }}"
+                    title="{{ doctor.name }}">
+                <span class="nh-dock-avatar">
+                    {% if photo %}
+                    <img src="{{ photo }}" alt="" loading="lazy" onerror="this.style.display='none'">
+                    {% endif %}
+                    <span>{{ short_name|trim|first|upper }}</span>
+                </span>
+                <span class="nh-dock-label">
+                    <strong>Dr. {{ short_name.split(' ')[0] }}</strong>
+                    <small>{{ (doctor.department_name or doctor.specialization or 'Specialist')[:15] }}</small>
+                </span>
+            </button>
+            {% endfor %}
         </div>
-    </aside>
+        <div class="nh-team-dock-nav" aria-label="Carousel navigation">
+            <button type="button" id="nhTeamPrev" aria-label="Previous specialist"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+            <span class="nh-team-counter" id="nhTeamCounter">01 / {{ '%02d'|format(doctors[:8]|length) }}</span>
+            <button type="button" id="nhTeamNext" aria-label="Next specialist"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+        </div>
+        <div class="nh-team-progress nh-team-progress--dock" aria-hidden="true"><span id="nhTeamProgress"></span></div>
+    </div>
 </section>
 {% endif %}
 
@@ -284,12 +443,11 @@
         ] %}
         {% set dshow_starts = {
             'cardiology': 0.45,
-            'imaging': 2.95,
-            'ophthalmology': 5.45,
+            'ent': 5.45,
             'general-medicine': 7.95,
-            'ent': 10.45,
+            'imaging': 10.45,
             'neurology': 12.95,
-            'dermatology': 15.45,
+            'ophthalmology': 15.45,
             'orthopaedics': 17.95,
             'paediatrics': 20.45,
             'pathology': 22.95,
@@ -297,17 +455,22 @@
             'billing': 27.95
         } %}
 
-        <div class="nh-dshow" id="nhDshow" aria-label="Department showcase">
+        <div class="nh-dshow is-hold" id="nhDshow" aria-label="Department showcase">
+            <video class="nh-dshow-video" id="nhDshowVideo" muted loop playsinline preload="metadata" poster="{{ url_for('static', filename='video/dept/cardiology.webp') }}" aria-hidden="true">
+                <source src="{{ url_for('static', filename='video/dept and special.webm') }}" type="video/webm">
+            </video>
+            <img class="nh-dshow-img is-active" id="nhDshowImgA" src="{{ url_for('static', filename='video/dept/cardiology.webp') }}" alt="" aria-hidden="true" decoding="async">
+            <img class="nh-dshow-img" id="nhDshowImgB" alt="" aria-hidden="true" decoding="async">
             <div class="nh-dshow-scrim" aria-hidden="true"></div>
             <div class="nh-dshow-copy" id="nhDshowCopy">
                 <span class="nh-dshow-kicker">Department <span id="nhDshowIndex">01</span> of 12</span>
-                <h3 id="nhDshowName">Billing</h3>
-                <p id="nhDshowText">Bills, insurance papers and receipts.</p>
+                <h3 id="nhDshowName">Cardiology</h3>
+                <p id="nhDshowText">Heart check-ups, ECG, chest pain and cardiac follow-up.</p>
                 <a class="nh-dshow-cta" id="nhDshowCta" href="#appointment">Book a consultation</a>
             </div>
             <div class="nh-dshow-steps" role="group" aria-label="Choose a department">
                 {% for slug, name, text in specialties %}
-                <button type="button" class="nh-dshow-step" data-start="{{ dshow_starts[slug] }}" data-slug="{{ slug }}" data-name="{{ name }}" data-text="{{ text }}" aria-label="Show {{ name }}"><span></span></button>
+                <button type="button" class="nh-dshow-step" data-start="{{ dshow_starts[slug] if slug in dshow_starts else '' }}" data-slug="{{ slug }}" data-name="{{ name }}" data-text="{{ text }}" data-img="{{ url_for('static', filename='video/dept/' ~ slug ~ '.webp') }}" aria-label="Show {{ name }}"><span></span></button>
                 {% endfor %}
             </div>
         </div>
@@ -322,6 +485,45 @@
             <span class="nh-kicker">Patient services</span>
             <h2>What you can do online</h2>
             <p>Use the same services that run at our reception desk.</p>
+        </div>
+
+        <!-- Interactive Hospital Symptom-to-Department Quick Triage -->
+        <div class="nh-triage" id="nhTriage" aria-label="Quick symptom triage">
+            <div class="nh-triage-head">
+                <div class="nh-triage-title">
+                    <span class="nh-triage-pulse" aria-hidden="true"><i data-lucide="activity"></i></span>
+                    <div>
+                        <strong>Quick Symptom Triage</strong>
+                        <span>Select a symptom to find the right department &amp; book immediately</span>
+                    </div>
+                </div>
+            </div>
+            <div class="nh-triage-chips" role="tablist" aria-label="Symptoms">
+                <button type="button" class="nh-triage-chip is-active" role="tab" aria-selected="true" data-dept="Cardiology" data-icon="heart-pulse" data-wait="~15 min" data-urgency="Priority" data-desc="Heart check-ups, ECG review, chest discomfort, blood pressure & cardiac follow-up." data-action="/appointments">Chest pain / Heart</button>
+                <button type="button" class="nh-triage-chip" role="tab" aria-selected="false" data-dept="General Medicine" data-icon="thermometer" data-wait="~10 min" data-urgency="Standard" data-desc="Fever, cold, viral infection, body ache, fatigue & routine adult consultations." data-action="/appointments">Fever &amp; Flu</button>
+                <button type="button" class="nh-triage-chip" role="tab" aria-selected="false" data-dept="Orthopaedics" data-icon="bone" data-wait="~20 min" data-urgency="Standard" data-desc="Bone fractures, knee/back pain, sports injuries & joint mobility care." data-action="/appointments">Joint / Back pain</button>
+                <button type="button" class="nh-triage-chip" role="tab" aria-selected="false" data-dept="Neurology" data-icon="brain" data-wait="~25 min" data-urgency="Priority" data-desc="Persistent headaches, migraines, dizziness, nerve tingling & spine care." data-action="/appointments">Headache / Migraine</button>
+                <button type="button" class="nh-triage-chip" role="tab" aria-selected="false" data-dept="Paediatrics" data-icon="baby" data-wait="~12 min" data-urgency="Standard" data-desc="Infant, child & teen care, vaccinations, growth checks & pediatric fever." data-action="/appointments">Child care</button>
+                <button type="button" class="nh-triage-chip" role="tab" aria-selected="false" data-dept="Dermatology" data-icon="sparkles" data-wait="~15 min" data-urgency="Standard" data-desc="Skin rashes, allergies, acne, hair & nail treatments for all ages." data-action="/appointments">Skin / Allergy</button>
+                <button type="button" class="nh-triage-chip" role="tab" aria-selected="false" data-dept="Ophthalmology" data-icon="eye" data-wait="~15 min" data-urgency="Standard" data-desc="Vision tests, eye redness, pressure checks & specialist eye procedures." data-action="/appointments">Eye &amp; Vision</button>
+                <button type="button" class="nh-triage-chip" role="tab" aria-selected="false" data-dept="Pathology Lab" data-icon="flask-conical" data-wait="~8 min" data-urgency="Fast-Track" data-desc="Blood tests, diagnostic sample collection & digital portal reports." data-action="/checkin">Lab / Blood test</button>
+            </div>
+            <div class="nh-triage-result" id="nhTriageResult" aria-live="polite">
+                <div class="nh-triage-rec">
+                    <span class="nh-triage-badge" id="nhTriageUrgency">Priority</span>
+                    <h3 id="nhTriageDept">Cardiology</h3>
+                    <p id="nhTriageDesc">Heart check-ups, ECG review, chest discomfort, blood pressure &amp; cardiac follow-up.</p>
+                </div>
+                <div class="nh-triage-meta">
+                    <div class="nh-triage-stat">
+                        <small>Typical wait</small>
+                        <strong id="nhTriageWait">~15 min</strong>
+                    </div>
+                    <a href="/appointments" class="nh-btn nh-btn--primary" id="nhTriageCta">
+                        <i data-lucide="calendar-plus" aria-hidden="true"></i> Book Cardiology
+                    </a>
+                </div>
+            </div>
         </div>
 
         <div class="nh-svc-grid">
@@ -448,8 +650,12 @@
 <!-- ================= APPOINTMENT ================= -->
 <section class="nh-section" id="appointment">
     <div class="nh-wrap nh-split">
-        <div class="nh-split-media">
+        <div class="nh-split-media nh-media-framed">
             <img src="{{ url_for('static', filename='media/care-consultation.jpg') }}" alt="Doctor speaking with a patient during a consultation" loading="lazy" width="1100" height="470">
+            <div class="nh-media-badge" aria-hidden="true">
+                <i data-lucide="qr-code"></i>
+                <div><strong>Instant QR Ticket</strong><span>Ready in 4 quick steps</span></div>
+            </div>
         </div>
         <div>
             <span class="nh-kicker">Appointments</span>
@@ -474,8 +680,12 @@
 <!-- ================= PHARMACY ================= -->
 <section class="nh-section nh-section--grey" id="pharmacy">
     <div class="nh-wrap nh-split nh-split--reverse">
-        <div class="nh-split-media">
+        <div class="nh-split-media nh-media-framed">
             <img src="{{ url_for('static', filename='video/pharmacy.jpg') }}" alt="Pharmacist handing medicine to a patient at the hospital pharmacy" loading="lazy" width="1100" height="800">
+            <div class="nh-media-badge" aria-hidden="true">
+                <i data-lucide="pill"></i>
+                <div><strong>Same-Visit Pickup</strong><span>Verified digital prescriptions</span></div>
+            </div>
         </div>
         <div>
             <span class="nh-kicker">Pharmacy</span>
@@ -497,8 +707,12 @@
 <!-- ================= PATIENT PORTAL ================= -->
 <section class="nh-section" id="about">
     <div class="nh-wrap nh-split">
-        <div class="nh-split-media">
+        <div class="nh-split-media nh-media-framed">
             <img src="{{ url_for('static', filename='media/care-team.jpg') }}" alt="Hospital staff preparing for a procedure" loading="lazy" width="1100" height="470">
+            <div class="nh-media-badge" aria-hidden="true">
+                <i data-lucide="scan-face"></i>
+                <div><strong>Face ID Portal</strong><span>One unified medical record</span></div>
+            </div>
         </div>
         <div>
             <span class="nh-kicker">Patient portal</span>
@@ -521,7 +735,10 @@
 <!-- ================= STATISTICS (REAL COUNTS ONLY) ================= -->
 {% set show_stats = stats and (stats.patients or stats.doctors or stats.departments or stats.appointments) %}
 {% if show_stats %}
-<section class="nh-stats" aria-label="Hospital at a glance">
+<section class="nh-stats nh-stats--cinematic" aria-label="Hospital at a glance">
+    <svg class="nh-ecg-line" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+        <path class="nh-ecg-path" d="M0,60 L220,60 L245,60 L260,32 L278,88 L298,14 L318,106 L336,52 L352,60 L580,60 L605,60 L620,34 L638,86 L658,18 L678,102 L696,54 L712,60 L960,60 L985,60 L1000,36 L1018,84 L1038,22 L1058,98 L1076,55 L1092,60 L1200,60" />
+    </svg>
     <div class="nh-wrap">
         <div class="nh-stats-grid">
             {% if stats.patients %}

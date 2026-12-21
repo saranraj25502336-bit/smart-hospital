@@ -26,6 +26,7 @@ task_progress.json
 .freebuff/
 
 # Local screenshots and scratch files
+.tmp_shot/
 sim-*.png
 map-3d-embed*.png
 _smoke_*.png

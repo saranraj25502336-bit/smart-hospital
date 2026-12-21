@@ -27,6 +27,9 @@ edge-tts>=7.0.0
 qrcode[pil]==8.2
 flask-socketio==5.5.1
 
+# Remote browser example (scripts/browserless_example.py)
+playwright==1.66.1
+
 # Testing
 pytest==8.4.1
 pytest-cov==6.0.0
