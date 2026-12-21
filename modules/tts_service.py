@@ -15,6 +15,7 @@
 # No API key is ever sent to the browser. Patient text is never logged.
 # ============================================
 
+import asyncio
 import base64
 import hashlib
 import logging
@@ -25,6 +26,11 @@ import time
 import requests
 
 from config import Config
+
+try:
+    import edge_tts as _edge_tts
+except ImportError:  # pragma: no cover - optional when offline without wheel
+    _edge_tts = None
 
 logger = logging.getLogger(__name__)
 
@@ -38,9 +44,15 @@ def detect_text_language(text):
 
 
 def clean_for_speech(text):
-    """Remove markdown and extra whitespace before synthesis."""
-    clean = re.sub(r'[*_`#>|]', ' ', str(text or ''))
+    """Remove markdown, HTML, code blocks, JSON, URLs, and extra whitespace before synthesis."""
+    clean = str(text or '')
+    clean = re.sub(r'```[\s\S]*?```', ' ', clean)
+    clean = re.sub(r'`[^`]*`', ' ', clean)
+    clean = re.sub(r'<[^>]+>', ' ', clean)
     clean = re.sub(r'\[(.*?)\]\(.*?\)', r'\1', clean)
+    clean = re.sub(r'https?://\S+', ' ', clean)
+    clean = re.sub(r'[*_`#>|]', ' ', clean)
+    clean = re.sub(r'[\u2022\u25CF\u25AA]', ', ', clean)
     clean = re.sub(r'\s+', ' ', clean).strip()
     limit = max(50, int(Config.TTS_MAX_CHARS))
     if len(clean) > limit:
@@ -61,13 +73,18 @@ class TTSService:
     # ------------------------------------------------------------------
     def configured_provider(self):
         wanted = (Config.TTS_PROVIDER or 'auto').lower()
+        if wanted == 'edge' and _edge_tts is not None:
+            return 'edge'
         if wanted == 'google' and Config.GOOGLE_TTS_API_KEY:
             return 'google'
         if wanted == 'elevenlabs' and Config.ELEVENLABS_API_KEY and Config.ELEVENLABS_VOICE_ID:
             return 'elevenlabs'
         if wanted == 'browser':
             return 'browser'
-        # auto (or a provider whose key is missing)
+        # auto: prefer FREE neural edge-tts (no API key, natural female TA/EN-IN voices),
+        # then any explicitly configured key, then browser fallback.
+        if _edge_tts is not None:
+            return 'edge'
         if Config.GOOGLE_TTS_API_KEY:
             return 'google'
         if Config.ELEVENLABS_API_KEY and Config.ELEVENLABS_VOICE_ID:
@@ -75,6 +92,12 @@ class TTSService:
         return 'browser'
 
     def voice_for(self, provider, lang):
+        if provider == 'edge':
+            return (
+                getattr(Config, 'EDGE_TTS_VOICE_TA', 'ta-IN-PallaviNeural')
+                if lang == 'ta'
+                else getattr(Config, 'EDGE_TTS_VOICE_EN', 'en-IN-NeerjaExpressiveNeural')
+            )
         if provider == 'google':
             return Config.GOOGLE_TTS_VOICE_TA if lang == 'ta' else Config.GOOGLE_TTS_VOICE_EN
         if provider == 'elevenlabs':
@@ -144,7 +167,9 @@ class TTSService:
             return result
 
         try:
-            if provider == 'google':
+            if provider == 'edge':
+                result = self._edge_tts_synth(spoken, language, voice)
+            elif provider == 'google':
                 result = self._google_tts(spoken, language, voice)
             else:
                 result = self._elevenlabs_tts(spoken, language, voice)
@@ -165,6 +190,50 @@ class TTSService:
     # ------------------------------------------------------------------
     # Providers
     # ------------------------------------------------------------------
+    def _edge_tts_synth(self, text, language, voice):
+        """Synthesize natural neural speech via FREE edge-tts (no API key required)."""
+        if _edge_tts is None:
+            return {'ok': False, 'provider': 'browser', 'reason': 'edge_not_installed', 'lang': language}
+        rate = getattr(Config, 'EDGE_TTS_RATE', '-4%') or '-4%'
+        pitch = getattr(Config, 'EDGE_TTS_PITCH', '+0Hz') or '+0Hz'
+        timeout = max(5, int(getattr(Config, 'TTS_TIMEOUT', 15) or 15))
+
+        async def _run():
+            comm = _edge_tts.Communicate(text, voice=voice, rate=rate, pitch=pitch)
+            chunks = []
+            async for ch in comm.stream():
+                if ch.get('type') == 'audio' and ch.get('data'):
+                    chunks.append(ch['data'])
+            return b''.join(chunks)
+
+        audio_bytes = None
+        fallback_voice = 'en-IN-NeerjaNeural' if language == 'en' else voice
+        for candidate in (voice, fallback_voice):
+            try:
+                audio_bytes = asyncio.run(asyncio.wait_for(_run(), timeout=timeout))
+                if audio_bytes:
+                    voice = candidate
+                    break
+            except Exception as exc:
+                logger.warning('edge-tts %s failed (lang=%s): %s', candidate, language, type(exc).__name__)
+                if candidate == fallback_voice:
+                    return {'ok': False, 'provider': 'edge', 'voice': voice,
+                            'reason': type(exc).__name__, 'lang': language}
+                voice = fallback_voice
+
+        if not audio_bytes:
+            return {'ok': False, 'provider': 'edge', 'voice': voice,
+                    'reason': 'empty_audio', 'lang': language}
+        audio_b64 = base64.b64encode(audio_bytes).decode('ascii')
+        return {
+            'ok': True,
+            'provider': 'edge',
+            'voice': voice,
+            'mime': 'audio/mpeg',
+            'audio_b64': audio_b64,
+            'lang': language,
+        }
+
     def _google_tts(self, text, language, voice):
         lang_code = 'ta-IN' if language == 'ta' else 'en-IN'
         url = 'https://texttospeech.googleapis.com/v1/text:synthesize'

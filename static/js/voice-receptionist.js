@@ -36,7 +36,9 @@
         tamilVoiceWarned: false,
         csrfToken: '',
         voices: [],
-        sending: false
+        sending: false,
+        turnId: 0,
+        chunkTimer: null
     };
 
     /* ---------- Helpers ---------- */
@@ -224,10 +226,50 @@
         return { voice: sameLang[0], exactLang: true, female: false };
     }
 
-    /* ---------- Audio / TTS Playback & Interruption ---------- */
+    /* ---------- Audio / TTS Playback, Chunking & Interruption ---------- */
+    function cleanTextForSpeech(text) {
+        return String(text || '')
+            .replace(/```[\s\S]*?```/g, ' ')
+            .replace(/`[^`]*`/g, ' ')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\[(.*?)\]\(.*?\)/g, '$1')
+            .replace(/https?:\/\/\S+/g, ' ')
+            .replace(/[*_`#>|]/g, ' ')
+            .replace(/[\u2022\u25CF\u25AA]/g, ', ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function splitIntoSentenceChunks(text) {
+        var clean = cleanTextForSpeech(text);
+        if (!clean) return [];
+        var raw = clean.match(/[^.!?\u0964]+[.!?\u0964]*/g) || [clean];
+        var chunks = [];
+        for (var i = 0; i < raw.length; i++) {
+            var s = raw[i].trim();
+            if (!s) continue;
+            if (s.length > 220) {
+                var parts = s.split(/,\s+/);
+                for (var j = 0; j < parts.length; j++) {
+                    if (parts[j].trim()) chunks.push(parts[j].trim());
+                }
+            } else {
+                chunks.push(s);
+            }
+        }
+        return chunks;
+    }
+
     function stopSpeaking() {
+        state.turnId += 1;
+        if (state.chunkTimer) {
+            clearTimeout(state.chunkTimer);
+            state.chunkTimer = null;
+        }
         if (state.activeAudio) {
             try {
+                state.activeAudio.onended = null;
+                state.activeAudio.onerror = null;
                 state.activeAudio.pause();
                 state.activeAudio.src = '';
             } catch (e) {}
@@ -244,46 +286,60 @@
             return;
         }
         stopSpeaking();
+        // Prevent microphone from hearing the receptionist's own voice
+        stopRecognition();
 
-        // 1) Server-synthesized audio if configured (Google TTS / ElevenLabs)
+        var myTurnId = state.turnId;
+        function safeDone() {
+            if (myTurnId !== state.turnId) return;
+            // Brief tail guard so speaker echo doesn't trigger false recognition
+            state.chunkTimer = setTimeout(function () {
+                if (myTurnId === state.turnId && typeof onDone === 'function') onDone();
+            }, 180);
+        }
+
+        // 1) Free neural server TTS (edge-tts: ta-IN-PallaviNeural / en-IN-NeerjaExpressiveNeural)
         if (ttsPayload && ttsPayload.ok && ttsPayload.audio_b64) {
             try {
                 var mime = ttsPayload.mime || 'audio/mpeg';
                 var audio = new Audio('data:' + mime + ';base64,' + ttsPayload.audio_b64);
                 state.activeAudio = audio;
-                setVoiceState(STATES.SPEAKING, 'Tap orb to interrupt');
+                var voiceLabel = ttsPayload.voice
+                    ? ttsPayload.voice.replace('Neural', '').replace('Expressive', '').split('-').pop()
+                    : 'Neural';
+                setVoiceState(STATES.SPEAKING, 'Speaking (' + voiceLabel + ') · Tap orb to interrupt');
                 audio.onended = function () {
-                    state.activeAudio = null;
-                    if (typeof onDone === 'function') onDone();
+                    if (state.activeAudio === audio) state.activeAudio = null;
+                    safeDone();
                 };
                 audio.onerror = function () {
-                    state.activeAudio = null;
-                    speakBrowserTTS(text, langCode, onDone);
+                    if (state.activeAudio === audio) state.activeAudio = null;
+                    if (myTurnId === state.turnId) speakBrowserTTS(text, langCode, myTurnId, safeDone);
                 };
                 audio.play().catch(function () {
-                    state.activeAudio = null;
-                    speakBrowserTTS(text, langCode, onDone);
+                    if (state.activeAudio === audio) state.activeAudio = null;
+                    if (myTurnId === state.turnId) speakBrowserTTS(text, langCode, myTurnId, safeDone);
                 });
                 return;
             } catch (e) {}
         }
 
-        // 2) Browser SpeechSynthesis with dynamic female voice preference
-        speakBrowserTTS(text, langCode, onDone);
+        // 2) Browser SpeechSynthesis fallback with sentence chunking & calm pauses
+        speakBrowserTTS(text, langCode, myTurnId, safeDone);
     }
 
-    function speakBrowserTTS(text, langCode, onDone) {
-        if (!window.speechSynthesis) {
+    function speakBrowserTTS(text, langCode, myTurnId, onDone) {
+        if (!window.speechSynthesis || myTurnId !== state.turnId) {
             if (typeof onDone === 'function') onDone();
             return;
         }
-        var clean = String(text || '').replace(/[*_`#>|]/g, ' ').replace(/\s+/g, ' ').trim();
-        if (!clean) {
+        var chunks = splitIntoSentenceChunks(text);
+        if (!chunks.length) {
             if (typeof onDone === 'function') onDone();
             return;
         }
 
-        var chosenLang = langCode || detectScript(clean);
+        var chosenLang = langCode || detectScript(chunks[0]);
         var pick = selectPreferredFemaleVoice(chosenLang);
 
         if (chosenLang === 'ta' && !pick.exactLang) {
@@ -292,34 +348,47 @@
                 toast('info', 'Tamil voice is not installed in this browser. Responses are shown in chat text.');
             }
             setVoiceState(STATES.SPEAKING, 'Tamil voice unavailable on device — text shown');
-            setTimeout(function () {
-                if (typeof onDone === 'function') onDone();
+            state.chunkTimer = setTimeout(function () {
+                if (myTurnId === state.turnId && typeof onDone === 'function') onDone();
             }, 900);
             return;
         }
 
-        var utter = new SpeechSynthesisUtterance(clean);
-        if (pick.voice) utter.voice = pick.voice;
-        utter.lang = (pick.voice && pick.voice.lang) || speechLocale(chosenLang);
-        utter.rate = 0.96;
-        utter.pitch = 1.03;
-        utter.volume = 1.0;
-
         setVoiceState(STATES.SPEAKING, 'Tap orb to interrupt');
-        var finished = false;
-        function finish() {
-            if (finished) return;
-            finished = true;
-            if (typeof onDone === 'function') onDone();
-        }
-        utter.onend = finish;
-        utter.onerror = finish;
+        var idx = 0;
+        function speakNext() {
+            if (myTurnId !== state.turnId || state.muted || !state.active) return;
+            if (idx >= chunks.length) {
+                if (typeof onDone === 'function') onDone();
+                return;
+            }
+            var utter = new SpeechSynthesisUtterance(chunks[idx++]);
+            if (pick.voice) utter.voice = pick.voice;
+            utter.lang = (pick.voice && pick.voice.lang) || speechLocale(chosenLang);
+            // Natural calm hospital receptionist delivery (no exaggerated pitch)
+            utter.rate = 0.94;
+            utter.pitch = 1.0;
+            utter.volume = 1.0;
 
-        try {
-            window.speechSynthesis.speak(utter);
-        } catch (e) {
-            finish();
+            var doneOne = false;
+            function nextWithPause() {
+                if (doneOne || myTurnId !== state.turnId) return;
+                doneOne = true;
+                if (idx < chunks.length) {
+                    state.chunkTimer = setTimeout(speakNext, 180);
+                } else if (typeof onDone === 'function') {
+                    onDone();
+                }
+            }
+            utter.onend = nextWithPause;
+            utter.onerror = nextWithPause;
+            try {
+                window.speechSynthesis.speak(utter);
+            } catch (e) {
+                nextWithPause();
+            }
         }
+        speakNext();
     }
 
     /* ---------- Recognition lifecycle (prevents duplicate overlapping sessions) ---------- */

@@ -20,6 +20,9 @@ bcrypt==4.3.0
 redis==5.0.1
 tzdata==2025.2
 
+# Free neural TTS (Tamil + Indian English female receptionist voices, no API key)
+edge-tts>=7.0.0
+
 # Smart check-in / QR
 qrcode[pil]==8.2
 flask-socketio==5.5.1

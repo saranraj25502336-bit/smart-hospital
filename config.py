@@ -49,7 +49,7 @@ class Config:
     OPENROUTER_API_KEY = os.environ.get('OPENROUTER_API_KEY', '').strip()
 
     # Bilingual Patient Voice Receptionist (inside existing chatbot)
-    VOICE_PROVIDER = os.environ.get('VOICE_PROVIDER', 'browser').strip().lower()
+    VOICE_PROVIDER = os.environ.get('VOICE_PROVIDER', 'auto').strip().lower()
     VOICE_LANGUAGE_DEFAULT = os.environ.get('VOICE_LANGUAGE_DEFAULT', 'ta-IN').strip()
     VOICE_PREFERRED_GENDER = os.environ.get('VOICE_PREFERRED_GENDER', 'female').strip().lower()
     VOICE_SESSION_TIMEOUT = int(os.environ.get('VOICE_SESSION_TIMEOUT', '1800') or 1800)
@@ -112,12 +112,17 @@ class Config:
     VOICE_BOOKING_EXTRACT_MODEL = os.environ.get('VOICE_BOOKING_EXTRACT_MODEL', 'openai/gpt-oss-120b')
     VOICE_BOOKING_STATE_TTL = int(os.environ.get('VOICE_BOOKING_STATE_TTL', '1800') or 1800)
 
-    # Text to speech (server side). TTS_PROVIDER=auto picks google, then
-    # elevenlabs, then browser (device voice fallback on the receptionist PC).
+    # Text to speech (server side). TTS_PROVIDER=auto picks free edge-tts neural
+    # female voices (ta-IN-PallaviNeural / en-IN-NeerjaExpressiveNeural) with
+    # zero API keys required, then falls back to browser SpeechSynthesis.
     TTS_PROVIDER = os.environ.get('TTS_PROVIDER', 'auto').strip().lower()
     TTS_TIMEOUT = int(os.environ.get('TTS_TIMEOUT', '15') or 15)
     TTS_MAX_CHARS = int(os.environ.get('TTS_MAX_CHARS', '700') or 700)
     TTS_SPEAKING_RATE = float(os.environ.get('TTS_SPEAKING_RATE', '1.0') or 1.0)
+    EDGE_TTS_VOICE_TA = os.environ.get('EDGE_TTS_VOICE_TA', 'ta-IN-PallaviNeural').strip()
+    EDGE_TTS_VOICE_EN = os.environ.get('EDGE_TTS_VOICE_EN', 'en-IN-NeerjaExpressiveNeural').strip()
+    EDGE_TTS_RATE = os.environ.get('EDGE_TTS_RATE', '-4%').strip()
+    EDGE_TTS_PITCH = os.environ.get('EDGE_TTS_PITCH', '+0Hz').strip()
     GOOGLE_TTS_API_KEY = os.environ.get('GOOGLE_TTS_API_KEY', '').strip()
     GOOGLE_TTS_VOICE_TA = os.environ.get('GOOGLE_TTS_VOICE_TA', 'ta-IN-Standard-B').strip()
     GOOGLE_TTS_VOICE_EN = os.environ.get('GOOGLE_TTS_VOICE_EN', 'en-IN-Standard-B').strip()
