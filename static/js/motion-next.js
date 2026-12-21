@@ -21,19 +21,19 @@
             var bpmTimer = window.setInterval(function () {
                 bi = (bi + 1) % bpms.length;
                 bpmEl.textContent = String(bpms[bi]);
-            }, 340);
-            window.setTimeout(function () { window.clearInterval(bpmTimer); }, 1800);
+            }, 450);
+            window.setTimeout(function () { window.clearInterval(bpmTimer); }, 3100);
         }
         var dismissPreloader = function () {
             if (preloader.classList.contains('is-done')) return;
             preloader.classList.add('is-done');
             window.setTimeout(function () {
                 if (preloader.parentNode) preloader.parentNode.removeChild(preloader);
-            }, 650);
+            }, 750);
         };
-        var delayMs = reduceMotion ? 220 : 1750;
+        var delayMs = reduceMotion ? 220 : 3000;
         window.setTimeout(dismissPreloader, delayMs);
-        window.setTimeout(dismissPreloader, 3000);
+        window.setTimeout(dismissPreloader, 4500);
     }
 
     /* ---------- 0b. Interactive Symptom-to-Department Quick Triage ---------- */

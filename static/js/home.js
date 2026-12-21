@@ -471,8 +471,8 @@
             }
         }
 
-        /* Auto advance every 4 seconds, paused off screen, on hover or hidden tab. */
-        var AUTO_MS = 4000;
+        /* Auto advance every 2 seconds, paused off screen, on hover or hidden tab. */
+        var AUTO_MS = 2000;
         var autoTimer = null;
         var autoPaused = false;
         var inView = false;

@@ -14,20 +14,20 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;1,500&display=swap">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/healthcare.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css', v='3') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/login-success.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-booking.css', v='20261219e') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/button-theme.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/premium-refresh.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/motion-next.css', v='20') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/motion-next.css', v='23') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css', v='2') }}">
     <script src="{{ url_for('static', filename='vendor/lucide/lucide.min.js') }}" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
     <script src="{{ url_for('static', filename='js/login-success.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/home.js', v='7') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/motion-next.js', v='15') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/home.js', v='8') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/motion-next.js', v='16') }}" defer></script>
 </head>
 
 <body class="nh-site">
@@ -247,9 +247,9 @@
                 <a href="#doctors" class="nh-btn nh-btn--ghost"><i data-lucide="stethoscope" aria-hidden="true"></i> Meet our Doctors</a>
             </div>
             <div class="nh-hero-chips" aria-label="Hospital highlights">
-                <span class="nh-hero-chip"><i data-lucide="scan-face" aria-hidden="true"></i> Face &amp; QR Check-in</span>
-                <span class="nh-hero-chip"><i data-lucide="mic" aria-hidden="true"></i> Voice Booking</span>
-                <span class="nh-hero-chip"><i data-lucide="box" aria-hidden="true"></i> 3D Hospital Map</span>
+                <a class="nh-hero-chip" href="/checkin"><i data-lucide="scan-face" aria-hidden="true"></i> Face &amp; QR Check-in</a>
+                <button type="button" class="nh-hero-chip" onclick="if (window.MediCareVoice && typeof window.MediCareVoice.start === 'function') { window.MediCareVoice.start(); } else { var b = document.getElementById('vbOpenBtn'); if (b) { b.click(); } else { toggleChatbot(); } }"><i data-lucide="mic" aria-hidden="true"></i> Voice Booking</button>
+                <a class="nh-hero-chip" href="/hospital"><i data-lucide="box" aria-hidden="true"></i> 3D Hospital Map</a>
             </div>
             <p class="nh-hero-signin">Already a patient? <a href="#" data-open-login="patient">Sign in to the patient portal</a></p>
         </div>
@@ -589,6 +589,20 @@
                 <p>Ask health questions in your own language, in text or voice.</p>
                 <button type="button" class="nh-svc-link" onclick="toggleChatbot()">Ask a question <i data-lucide="arrow-right" aria-hidden="true"></i></button>
             </article>
+
+            <article class="nh-svc">
+                <span class="nh-svc-icon"><i data-lucide="mic" aria-hidden="true"></i></span>
+                <h3>Voice Booking</h3>
+                <p>Book appointments hands-free by speaking in Tamil or English.</p>
+                <button type="button" class="nh-svc-link" onclick="if (window.MediCareVoice && typeof window.MediCareVoice.start === 'function') { window.MediCareVoice.start(); } else { var b = document.getElementById('vbOpenBtn'); if (b) { b.click(); } else { toggleChatbot(); } }">Start voice booking <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+            </article>
+
+            <article class="nh-svc">
+                <span class="nh-svc-icon"><i data-lucide="box" aria-hidden="true"></i></span>
+                <h3>3D Hospital Map</h3>
+                <p>Explore floors, rooms and directions in our interactive 3D map.</p>
+                <a class="nh-svc-link" href="/hospital">Open 3D map <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+            </article>
         </div>
     </div>
 </section>
@@ -872,6 +886,9 @@
                     <li><a href="/register">Patient registration</a></li>
                     <li><a href="#" data-open-login="patient">Patient login</a></li>
                     <li><a href="#appointment">Book appointment</a></li>
+                    <li><a href="/checkin">Face &amp; QR check-in</a></li>
+                    <li><a href="/my-queue">Live queue</a></li>
+                    <li><a href="/hospital">3D hospital map</a></li>
                     <li><a href="#packages">Health packages</a></li>
                     <li><a href="#faq">FAQ</a></li>
                     <li><a href="/pharmacy-login">Pharmacy</a></li>

@@ -16,11 +16,11 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
     {% block head_extra %}{% endblock %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/healthcare.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/button-theme.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/premium-refresh.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/motion-next.css', v='2') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/motion-next.css', v='22') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css', v='2') }}">
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
     <script src="{{ url_for('static', filename='js/motion-next.js', v='2') }}" defer></script>
 </head>
@@ -49,7 +49,6 @@
         <li><a href="/pharmacy" class="{{ 'active' if path.startswith('/pharmacy') else '' }}"><i class="fas fa-prescription-bottle-medical"></i> Pharmacy</a></li>
         <li><a href="/admin/pharmacists" class="{{ 'active' if path == '/admin/pharmacists' else '' }}"><i class="fas fa-user-nurse"></i> Pharmacists</a></li>
         <li><a href="/calls" class="{{ 'active' if path == '/calls' else '' }}"><i class="fas fa-phone"></i> Call Log</a></li>
-        <li><a href="/simulation" class="{{ 'active' if path == '/simulation' else '' }}"><i class="fas fa-cube"></i> Simulation</a></li>
         <li><a href="/hospital" class="{{ 'active' if path == '/hospital' else '' }}"><i class="fas fa-hospital"></i> 3D Hospital</a></li>
         <li><a href="/" class=""><i class="fas fa-globe"></i> Public Site</a></li>
         {% elif role == 'pharmacist' %}

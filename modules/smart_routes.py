@@ -764,8 +764,8 @@ def hospital_3d_model():
 
 @smart_bp.route('/simulation')
 def simulation_page():
-    """3D hospital simulation dashboard (staff / admin / kiosk)."""
-    return render_template('simulation.html')
+    """Redirect legacy /simulation route to the 3D Hospital experience."""
+    return redirect('/hospital')
 
 
 @smart_bp.route('/api/simulation/state')
