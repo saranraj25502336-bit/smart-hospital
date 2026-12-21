@@ -1,0 +1,74 @@
+{# Shared chatbot widget: included on every page (base layout + standalone pages). #}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/chatbot-widget.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/voice-receptionist.css') }}">
+<div class="chatbot-widget" id="chatbotWidget">
+    <div class="chatbot-panel" id="chatbotPanel">
+        <div class="chatbot-header">
+            <i class="fas fa-robot" aria-hidden="true"></i>
+            <div class="chatbot-header-title">
+                <div style="font-weight: 600;">SM Smart Hospital Assistant</div>
+                <div style="font-size: 0.7rem; opacity: 0.8;">Multilingual &middot; Voice supported</div>
+            </div>
+            <div class="chatbot-header-tools">
+                <select id="chatbotLang" class="chatbot-lang-select" title="Select language" aria-label="Select language" onchange="onLangChange()">
+                    <option value="">Auto</option>
+                    <option>English</option>
+                    <option>हिन्दी (Hindi)</option>
+                    <option>தமிழ் (Tamil)</option>
+                    <option>తెలుగు (Telugu)</option>
+                    <option>বাংলা (Bengali)</option>
+                    <option>मराठी (Marathi)</option>
+                    <option>ગુજરાતી (Gujarati)</option>
+                    <option>اردو (Urdu)</option>
+                    <option>ਪੰਜਾਬੀ (Punjabi)</option>
+                    <option>മലയാളം (Malayalam)</option>
+                    <option>ಕನ್ನಡ (Kannada)</option>
+                    <option>Español (Spanish)</option>
+                    <option>Français (French)</option>
+                    <option>Deutsch (German)</option>
+                    <option>العربية (Arabic)</option>
+                    <option>Português (Portuguese)</option>
+                    <option>Русский (Russian)</option>
+                    <option>中文 (Chinese)</option>
+                    <option>日本語 (Japanese)</option>
+                    <option>한국어 (Korean)</option>
+                </select>
+                <button type="button" class="tts-toggle-btn" id="ttsToggleBtn" title="Voice replies ON (click to mute)" aria-label="Toggle voice replies" onclick="toggleTTS()"><i class="fas fa-volume-up" aria-hidden="true"></i></button>
+                <button type="button" class="tts-toggle-btn chatbot-close-btn" title="Close chat" aria-label="Close chat" onclick="toggleChatbot()"><i class="fas fa-times" aria-hidden="true"></i></button>
+            </div>
+        </div>
+        <div class="chatbot-speech-bar">
+            <label>Voice
+                <select id="chatbotVoice" class="chatbot-voice-select" title="Choose voice" aria-label="Choose voice"></select>
+            </label>
+            <label>Speed
+                <select id="chatbotRate" title="Choose speaking speed" aria-label="Choose speaking speed">
+                    <option value="0.6">Very slow</option>
+                    <option value="0.8" selected>Slow</option>
+                    <option value="1">Normal</option>
+                    <option value="1.2">Fast</option>
+                </select>
+            </label>
+        </div>
+        <div class="chatbot-messages" id="chatbotMessages">
+            <div class="message bot">
+                <div class="message-content">Hello! I'm your SM Smart Hospital assistant. Ask me about appointments, departments, timings or hospital services in your language.</div>
+            </div>
+        </div>
+        <div class="chatbot-suggestions">
+            <button type="button" class="suggestion-chip chip-symptom" onclick="sendSuggestion('I have fever and headache')"><i class="fas fa-thermometer-half" aria-hidden="true"></i> Fever</button>
+            <button type="button" class="suggestion-chip chip-symptom" onclick="sendSuggestion('I have cough and cold')"><i class="fas fa-head-side-cough" aria-hidden="true"></i> Cough</button>
+            <button type="button" class="suggestion-chip chip-hospital" onclick="sendSuggestion('How to book appointment?')"><i class="fas fa-calendar" aria-hidden="true"></i> Appointment</button>
+            <button type="button" class="suggestion-chip chip-hospital" onclick="sendSuggestion('What are your working hours?')"><i class="fas fa-clock" aria-hidden="true"></i> Hours</button>
+        </div>
+        <div class="chatbot-input">
+            <input type="text" id="chatbotInput" placeholder="Type your message..." aria-label="Type your message" onkeypress="if(event.key==='Enter')sendMessage()">
+            <button type="button" class="mic-btn" id="micBtn" onclick="toggleMic()" title="Start Voice" aria-label="Start Voice"><i class="fas fa-microphone" aria-hidden="true"></i></button>
+            <button type="button" onclick="sendMessage()" aria-label="Send"><i class="fas fa-paper-plane" aria-hidden="true"></i></button>
+        </div>
+    </div>
+    <button type="button" class="chatbot-toggle" onclick="toggleChatbot()" title="Chat with hospital assistant" aria-label="Open chat"><i class="fas fa-comment-medical" aria-hidden="true"></i></button>
+</div>
+<script src="{{ url_for('static', filename='js/chatbot.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='js/voice-receptionist.js') }}?v=2"></script>

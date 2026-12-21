@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1b6ec2">
 <meta name="description" content="Live SM Smart Hospital Hospital hospital simulation of queues, beds, staff and patient flow.">
     <title>Hospital Simulation | SM Smart Hospital Hospital</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/simulation.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/button-theme.css') }}">
@@ -147,9 +147,10 @@
     </footer>
 </div>
 
-<script src="{{ url_for('static', filename='vendor/three/three.min.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/three/OrbitControls.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/three/GLTFLoader.js') }}"></script>
-<script src="{{ url_for('static', filename='js/hospital-sim.js') }}"></script>
+<script defer src="{{ url_for('static', filename='vendor/three/three.min.js') }}"></script>
+<script defer src="{{ url_for('static', filename='vendor/three/OrbitControls.js') }}"></script>
+<script defer src="{{ url_for('static', filename='vendor/three/GLTFLoader.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/hospital-sim.js') }}?v=3"></script>
+{% include '_chatbot_widget.html' %}
 </body>
 </html>

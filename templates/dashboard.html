@@ -377,84 +377,7 @@
                 </div>
             </div>
 
-    <!-- Chatbot Widget -->
-    <div class="chatbot-widget">
-        <div class="chatbot-panel" id="chatbotPanel">
-            <div class="chatbot-header">
-                <i class="fas fa-robot"></i>
-                <div class="chatbot-header-title">
-                    <div style="font-weight: 600;">SM Smart Hospital Assistant</div>
-                    <div style="font-size: 0.7rem; opacity: 0.8;">Multilingual - Voice supported</div>
-                </div>
-                <div class="chatbot-header-tools">
-                    <select id="chatbotLang" class="chatbot-lang-select" title="Select language" onchange="onLangChange()">
-                        <option value="">Auto</option>
-                        <option>English</option>
-                        <option>हिन्दी (Hindi)</option>
-                        <option>தமிழ் (Tamil)</option>
-                        <option>తెలుగు (Telugu)</option>
-                        <option>বাংলা (Bengali)</option>
-                        <option>मराठी (Marathi)</option>
-                        <option>ગુજરાતી (Gujarati)</option>
-                        <option>اردو (Urdu)</option>
-                        <option>ਪੰਜਾਬੀ (Punjabi)</option>
-                        <option>മലയാളം (Malayalam)</option>
-                        <option>ಕನ್ನಡ (Kannada)</option>
-                        <option>Español (Spanish)</option>
-                        <option>Français (French)</option>
-                        <option>Deutsch (German)</option>
-                        <option>العربية (Arabic)</option>
-                        <option>Português (Portuguese)</option>
-                        <option>Русский (Russian)</option>
-                        <option>中文 (Chinese)</option>
-                        <option>日本語 (Japanese)</option>
-                        <option>한국어 (Korean)</option>
-                    </select>
-                    <button class="tts-toggle-btn" id="ttsToggleBtn" title="Voice replies ON (click to mute)" onclick="toggleTTS()"><i class="fas fa-volume-up"></i></button>
-                    <button type="button" class="tts-toggle-btn chatbot-close-btn" title="Close chat" onclick="toggleChatbot()"><i class="fas fa-times"></i></button>
-                </div>
-            </div>
-            <div class="chatbot-speech-bar">
-                <label>Voice
-                    <select id="chatbotVoice" class="chatbot-voice-select" title="Choose voice"></select>
-                </label>
-                <label>Speed
-                    <select id="chatbotRate" title="Choose speaking speed">
-                        <option value="0.6">Very slow</option>
-                        <option value="0.8" selected>Slow</option>
-                        <option value="1">Normal</option>
-                        <option value="1.2">Fast</option>
-                    </select>
-                </label>
-            </div>
-            <div class="chatbot-messages" id="chatbotMessages">
-                <div class="message bot">
-                    <div class="message-content">
-                        Hello {{ patient.name }}! I'm your personal health assistant. How can I help you today?
-                    </div>
-                </div>
-            </div>
-            <div class="chatbot-suggestions">
-                <button class="suggestion-chip chip-symptom" onclick="sendSuggestion('I have fever')">
-                    <i class="fas fa-thermometer-half"></i> Fever
-                </button>
-                <button class="suggestion-chip chip-symptom" onclick="sendSuggestion('I have headache')">
-                    <i class="fas fa-head-side-cough"></i> Headache
-                </button>
-                <button class="suggestion-chip chip-hospital" onclick="sendSuggestion('Book appointment')">
-                    <i class="fas fa-calendar"></i> Appointment
-                </button>
-            </div>
-            <div class="chatbot-input">
-                <input type="text" id="chatbotInput" placeholder="Type your message..." onkeypress="if(event.key==='Enter')sendMessage()">
-                <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Start Voice" aria-label="Start Voice"><i class="fas fa-microphone"></i></button>
-                <button onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button>
-            </div>
-        </div>
-        <button class="chatbot-toggle" onclick="toggleChatbot()">
-            <i class="fas fa-comment-medical"></i>
-        </button>
-    </div>
+    <!-- Shared chatbot widget is included by base.html (visible on every page). -->
 
     <!-- Toast Container -->
     <div class="toast-container" id="toastContainer"></div>
@@ -486,9 +409,7 @@
 {% endblock %}
 
     {% block scripts %}
-    <link rel="stylesheet" href="/static/css/voice-receptionist.css">
-    <script src="/static/js/chatbot.js"></script>
-    <script src="/static/js/voice-receptionist.js"></script>
+    {# chatbot.js and voice-receptionist.js come from _chatbot_widget.html via base.html #}
     <script>
         var SELF_CSRF = {{ csrf_token|tojson }};
         var selfStream = null;

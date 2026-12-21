@@ -202,6 +202,34 @@
         return true;
     }
 
+    // Load room GLB kits two at a time, after the first frame is on screen, so
+    // the page paints quickly and the network is not flooded.
+    var modelQueue = [];
+    var modelActive = 0;
+    var modelQueueStarted = false;
+
+    function enqueueModel(task) {
+        modelQueue.push(task);
+        if (modelQueueStarted) pumpModelQueue();
+    }
+
+    function pumpModelQueue() {
+        while (modelActive < 2 && modelQueue.length) {
+            var task = modelQueue.shift();
+            modelActive++;
+            task(function () {
+                modelActive--;
+                pumpModelQueue();
+            });
+        }
+    }
+
+    function startModelQueue() {
+        if (modelQueueStarted) return;
+        modelQueueStarted = true;
+        setTimeout(pumpModelQueue, 250);
+    }
+
     function loadModel(url, onReady, onFail) {
         if (!modelLoader) { if (onFail) onFail(); return; }
         if (modelCache[url]) { onReady(modelCache[url]); return; }
@@ -220,17 +248,26 @@
         var cz = (a.z + b.z) / 2;
         var w = Math.max(1.5, (b.x - a.x) * 0.86);
         var d = Math.max(1.5, (b.z - a.z) * 0.86);
-        loadModel(url, function (source) {
-            var root = source.clone(true);
-            pruneShell(root);
-            if (!fitModel(root, cx, cz, w, d, 2.6)) { fallback(); return; }
-            root.traverse(function (o) {
-                // Props only receive shadows: cheaper on integrated graphics.
-                if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; }
-            });
-            scene.add(root);
-            modelStats.loaded++;
-        }, fallback);
+        enqueueModel(function (done) {
+            loadModel(url, function (source) {
+                var root = source.clone(true);
+                pruneShell(root);
+                if (!fitModel(root, cx, cz, w, d, 2.6)) { fallback(); done(); return; }
+                root.traverse(function (o) {
+                    // Props only receive shadows: cheaper on integrated graphics.
+                    if (o.isMesh) {
+                        o.castShadow = false;
+                        o.receiveShadow = true;
+                        o.updateMatrix();
+                        o.matrixAutoUpdate = false;
+                    }
+                });
+                root.updateMatrixWorld(true);
+                scene.add(root);
+                modelStats.loaded++;
+                done();
+            }, function () { fallback(); done(); });
+        });
     }
 
     /* ------------------------------------------------------------------ */
@@ -259,11 +296,12 @@
     }
 
     function signTexture(text, sub) {
-        // High-resolution plate so room names stay sharp when the camera is far away.
+        // Half-resolution plate: still sharp on screen and 4x lighter to upload.
         var canvas = document.createElement('canvas');
-        canvas.width = 1024;
-        canvas.height = 256;
+        canvas.width = 512;
+        canvas.height = 128;
         var ctx = canvas.getContext('2d');
+        ctx.scale(0.5, 0.5);
 
         var grad = ctx.createLinearGradient(0, 0, 0, 256);
         grad.addColorStop(0, '#1b4384');
@@ -302,7 +340,7 @@
         }
 
         var tex = new THREE.CanvasTexture(canvas);
-        tex.anisotropy = 8;
+        tex.anisotropy = 2;
         tex.minFilter = THREE.LinearFilter;
         return tex;
     }
@@ -324,8 +362,9 @@
     function floorTexture(kind) {
         var size = 512;
         var canvas = document.createElement('canvas');
-        canvas.width = canvas.height = size;
+        canvas.width = canvas.height = 256;
         var ctx = canvas.getContext('2d');
+        ctx.scale(0.5, 0.5);
         var corridor = kind === 'corridor';
         var tile = corridor ? 128 : 128;
         var base = corridor ? '#c9d5e6' : '#e8eef7';
@@ -1061,7 +1100,7 @@
             amb.rotation.y = Math.PI / 2;
             scene.add(amb);
         }
-        loadModel(MODEL_ROOT + '02_exterior/hospital_ambulance.glb', function (source) {
+        loadModel('/static/models/new/car-kit-ambulance.glb', function (source) {
             var root = source.clone(true);
             var holder = new THREE.Group();
             holder.add(root);
@@ -1488,6 +1527,12 @@
 
         // Height varies by a few centimetres from person to person.
         group.scale.setScalar(options.height || (0.93 + Math.random() * 0.13));
+
+        // Static shadow map: people never cast shadows, so the depth pass is
+        // not redrawn for every frame of animation.
+        group.traverse(function (o) {
+            if (o.isMesh) o.castShadow = false;
+        });
 
         return {
             group: group, hips: hips, spine: spine, headPivot: headPivot,
@@ -2677,6 +2722,7 @@
     }
 
     function loadState() {
+        if (document.hidden) return;
         fetch('/api/simulation/state', { credentials: 'same-origin', cache: 'no-store' })
             .then(function (r) { return r.json(); })
             .then(function (payload) {
@@ -2684,6 +2730,7 @@
                 connectionOk = true;
                 var first = !stateData;
                 stateData = payload;
+                if (first) lowFrameBudgetReset();
                 if (!selectedDept) selectedDept = payload.departments.length ? payload.departments[0].department_id : null;
 
                 // The map page links its 2D selection to this 3D view.
@@ -2696,6 +2743,8 @@
 
                 if (first) {
                     buildBuilding();
+                    renderer.shadowMap.needsUpdate = true;
+                    startModelQueue();
                     highlightDept();
                     if (loading) loading.classList.add('is-hidden');
                     if (requestedView === 'lobby') {
@@ -2729,11 +2778,18 @@
     /* ------------------------------------------------------------------ */
 
     function initScene() {
-        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+        var rawDpr = window.devicePixelRatio || 1;
+        // Antialiasing on a 1x screen is cheap; on HiDPI screens the extra
+        // pixels already smooth the image and cost too much on weak GPUs.
+        renderer = new THREE.WebGLRenderer({ antialias: rawDpr <= 1, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(rawDpr, 1.0));
         renderer.setSize(host.clientWidth || 800, host.clientHeight || 500);
         renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.shadowMap.type = THREE.PCFShadowMap;
+        // The building is static, so the shadow map is drawn once (and after a
+        // quality change) instead of on every animation frame.
+        renderer.shadowMap.autoUpdate = false;
+        renderer.shadowMap.needsUpdate = true;
         if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
         host.appendChild(renderer.domElement);
 
@@ -2919,9 +2975,41 @@
         controls.target.z = Math.max(-160, Math.min(160, controls.target.z));
     }
 
+    var perfFrames = 0, perfTime = 0, autoLow = false, autoLowLevel = 1;
+
+    function lowFrameBudgetReset() {
+        perfFrames = 0;
+        perfTime = 0;
+    }
+
+    // If the device cannot keep up, drop resolution and shadows automatically.
+    function watchFrameRate(rawDt) {
+        if (autoLow) return;
+        perfFrames++;
+        perfTime += rawDt;
+        if (perfTime < 2.5) return;
+        var fps = perfFrames / perfTime;
+        perfFrames = 0;
+        perfTime = 0;
+        if (fps >= 28) { autoLowLevel = 1; return; }
+        if (autoLowLevel >= 1) {
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 0.75));
+            autoLowLevel = 2;
+        } else {
+            renderer.shadowMap.enabled = false;
+            if (sunLight) sunLight.castShadow = false;
+            autoLow = true;
+        }
+    }
+
+    var frameNo = 0;
+
     function tick() {
         requestAnimationFrame(tick);
-        var dt = Math.min(clock.getDelta(), 0.05);
+        var rawDt = clock.getDelta();
+        if (document.hidden) return; // do not render a hidden tab
+        var dt = Math.min(rawDt, 0.05);
+        frameNo++;
 
         if (cameraAnim) {
             cameraAnim.t = Math.min(1, cameraAnim.t + dt * 1.6);
@@ -2950,7 +3038,11 @@
                 if (ch.fading) {
                     if (fadeCharacter(ch, dt)) characters.splice(i, 1);
                 } else {
-                    animateCharacter(ch, dt);
+                    // Distant visitors animate at half speed to save CPU.
+                    if (frameNo % 2 === 0 || ch.curve || ch.reaction ||
+                        ch.rig.group.position.distanceToSquared(camera.position) < 9000) {
+                        animateCharacter(ch, dt);
+                    }
                 }
             }
             updateStaff(dt);
@@ -2960,6 +3052,7 @@
         updateOrbit(dt);
         controls.update();
         renderer.render(scene, camera);
+        watchFrameRate(rawDt);
     }
 
     function bindUI() {
@@ -3078,14 +3171,20 @@
 
     function applyQuality(level) {
         var dpr = window.devicePixelRatio || 1;
-        renderer.setPixelRatio(level === 'high' ? Math.min(dpr, 2)
-                            : level === 'low' ? 0.8 : Math.min(dpr, 1.25));
+        autoLow = false;
+        autoLowLevel = 1;
+        lowFrameBudgetReset();
+        renderer.setPixelRatio(level === 'high' ? Math.min(dpr, 1.5)
+                            : level === 'low' ? 0.7 : Math.min(dpr, 1.0));
         renderer.shadowMap.enabled = level !== 'low';
+        renderer.shadowMap.type = THREE.PCFShadowMap;
+        renderer.shadowMap.needsUpdate = true;
         if (sunLight) {
             sunLight.castShadow = level !== 'low';
             var size = level === 'high' ? 2048 : 1024;
             sunLight.shadow.mapSize.width = size;
             sunLight.shadow.mapSize.height = size;
+            sunLight.shadow.camera.updateProjectionMatrix();
             if (sunLight.shadow.map) {
                 sunLight.shadow.map.dispose();
                 sunLight.shadow.map = null;

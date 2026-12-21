@@ -14,7 +14,7 @@ services:
     # 8 threads serve static models/pages concurrently without queueing;
     # 120s timeout lets the Hugging Face Space wake up without Gunicorn
     # killing the worker (502).
-    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 120 --access-logfile -
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 16 --timeout 120 --keep-alive 5 --access-logfile -
     healthCheckPath: /healthz
     autoDeploy: true
     envVars:

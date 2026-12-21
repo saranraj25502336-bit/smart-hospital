@@ -29,7 +29,7 @@ class Config:
     DB_USER = os.environ.get('DB_USER', 'root')
     DB_PASSWORD = os.environ.get('DB_PASSWORD', '')
     DB_NAME = os.environ.get('DB_NAME', 'hospital_management')
-    DB_POOL_SIZE = int(os.environ.get('DB_POOL_SIZE', 5))
+    DB_POOL_SIZE = int(os.environ.get('DB_POOL_SIZE', 10))
 
     # Paths
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))

@@ -1751,8 +1751,10 @@ async function boot() {
     });
 
     loadingText.textContent = 'Loading hospital model…';
-    // Warm the character cache in parallel with the hospital shell download.
-    characterLoader.preloadAll().catch(() => {});
+    // Only the player model is needed at start. Loading all ~30 character GLBs
+    // here flooded the single worker and delayed the first screen (502 on slow
+    // links), so the rest are warmed in the background after the game opens.
+    characterLoader.preloadRole('player').catch(() => {});
     await env.load(MODEL_URL, data, (p) => {
       loadingText.textContent = 'Loading hospital model… ' + Math.round(p * 100) + '%';
     });
@@ -1902,6 +1904,8 @@ async function boot() {
     state.ready = true;
     window.__game.ready = true;
     if (autoStart) startGame();
+    // Quietly warm the remaining character models after the game is on screen.
+    setTimeout(() => { characterLoader.preloadAll().catch(() => {}); }, 6000);
   } catch (err) {
     console.error('Game failed to start', err);
     window.__game.error = String(err && err.message ? err.message : err);

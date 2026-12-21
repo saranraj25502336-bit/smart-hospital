@@ -158,7 +158,48 @@
   .pp-foot { margin-top:24px; padding-top:16px; border-top:1px solid #e2e8f0; font-size:11.5px; line-height:1.5; color:#475569; }
   .pp-foot svg { width:14px; height:14px; flex-shrink:0; margin-top:1px; color:#64748b; }
   .pp-label { display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:8px; text-align:left; }
-  .pp-hidden-cam { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; left:-9999px; }
+  /* ---------- face camera preview ---------- */
+  .pp-cam {
+    position: relative;
+    width: 100%;
+    max-width: 300px;
+    margin: 14px auto 6px;
+    aspect-ratio: 4 / 3;
+    background: #0b1a2c;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 6px 18px rgba(15,23,42,.16);
+  }
+  .pp-cam[hidden] { display: none; }
+  .pp-cam video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    display: block;
+  }
+  .pp-cam-frame {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 55%; height: 72%;
+    transform: translate(-50%, -50%);
+    border: 2px dashed rgba(255,255,255,.85);
+    border-radius: 50%;
+    box-shadow: 0 0 0 999px rgba(10,26,44,.22);
+    pointer-events: none;
+  }
+  .pp-cam-close {
+    position: absolute; top: 8px; right: 8px;
+    width: 30px; height: 30px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(15,23,42,.7); color: #fff;
+    border: 0; border-radius: 50%; cursor: pointer;
+    font-size: 14px; line-height: 1;
+  }
+  .pp-cam-close:hover { background: rgba(15,23,42,.9); }
+  .pp-status { min-height: 18px; margin: 2px 0 4px; font-size: 12.5px; font-weight: 600; color: #0b5a54; text-align: center; }
+  .pp-status:empty { display: none; }
   /* ---------- reduced motion tweaks ---------- */
   @media (prefers-reduced-motion: reduce) {
     .panel { transition:none; }
@@ -204,6 +245,13 @@
       </button>
       <p class="pp-caption">Instant camera verification — no password needed</p>
 
+      <div class="pp-cam" id="camWrap" hidden>
+        <video id="cam" autoplay playsinline muted></video>
+        <div class="pp-cam-frame" aria-hidden="true"></div>
+        <button type="button" class="pp-cam-close" id="camClose" aria-label="Close camera" title="Close camera" onclick="cancelFace()">&#10005;</button>
+      </div>
+      <p class="pp-status" id="faceStatus" role="status" aria-live="polite"></p>
+
       <div class="pp-or">OR</div>
 
       <form id="manualForm" onsubmit="manualSignIn(event)" novalidate>
@@ -238,7 +286,6 @@
     </div>
   </div>
 
-  <video id="cam" class="pp-hidden-cam" autoplay playsinline muted></video>
   <canvas id="cv" style="display:none;"></canvas>
 
   <script src="{{ url_for('static', filename='js/login-success.js') }}"></script>
@@ -276,12 +323,11 @@
       }
     });
 
-    /* ---------- face sign-in (unchanged logic) ---------- */
+    /* ---------- face sign-in with visible camera preview ---------- */
     var stream = null;
     var faceBusy = false;
     var msgEl = document.getElementById('msg');
-    var statusEl = document.getElementById('faceStatus') || { textContent: '' };
-    var statusDefault = statusEl ? statusEl.textContent : '';
+    var statusEl = document.getElementById('faceStatus');
 
     function showMsg(text, ok) {
       if (msgEl) {
@@ -293,7 +339,7 @@
       if (msgEl) msgEl.textContent = '';
     }
     function setStatus(text) {
-      if (statusEl) statusEl.textContent = text;
+      if (statusEl) statusEl.textContent = text || '';
     }
     function wait(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
 
@@ -307,11 +353,44 @@
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         return Promise.reject(new Error('no-camera'));
       }
-      return navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 360 }, audio: false })
-        .then(function(s) { stream = s; var v = document.getElementById('cam'); v.srcObject = s; return v.play().catch(function(){}).then(function(){return s; }); });
+      var wrap = document.getElementById('camWrap');
+      if (wrap) wrap.hidden = false;
+      return navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } },
+        audio: false
+      }).then(function(s) {
+        stream = s;
+        var v = document.getElementById('cam');
+        v.srcObject = s;
+        return v.play().catch(function(){}).then(function(){ return s; });
+      });
     }
+
+    function hideCam() {
+      var wrap = document.getElementById('camWrap');
+      if (wrap) wrap.hidden = true;
+    }
+
     function stopCam() {
-      if (stream) { stream.getTracks().forEach(function(t) { t.stop(); }); stream = null; }
+      if (stream) {
+        stream.getTracks().forEach(function(t) { t.stop(); });
+        stream = null;
+      }
+      var v = document.getElementById('cam');
+      if (v) v.srcObject = null;
+      hideCam();
+    }
+
+    /* Resolve when the camera has produced at least one frame. */
+    function waitForFrame(v) {
+      return new Promise(function(resolve, reject) {
+        var t0 = Date.now();
+        (function check() {
+          if (v.videoWidth > 0 && v.readyState >= 2) return resolve();
+          if (Date.now() - t0 > 5000) return reject(new Error('no-camera'));
+          setTimeout(check, 60);
+        })();
+      });
     }
 
     function faceSignIn() {
@@ -323,7 +402,10 @@
       setStatus('Starting camera…');
 
       startCam()
-        .then(function() { return wait(900); })
+        .then(function() {
+          var v = document.getElementById('cam');
+          return waitForFrame(v);
+        })
         .then(function() {
           setStatus('Hold still — checking your face…');
           var v = document.getElementById('cam');
@@ -332,11 +414,16 @@
           cv.width = v.videoWidth;
           cv.height = v.videoHeight;
           cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
-          var img = cv.toDataURL('image/jpeg', 0.9);
+          var img = cv.toDataURL('image/jpeg', 0.84);
+          var ctrl = window.AbortController ? new AbortController() : null;
+          var timer = ctrl ? setTimeout(function() { ctrl.abort(); }, 20000) : null;
           return fetch('/face-login', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ image: img })
-          }).then(function(r) { return r.json(); });
+            body: JSON.stringify({ image: img }),
+            signal: ctrl ? ctrl.signal : undefined
+          }).then(function(r) { return r.json(); }).finally(function() {
+            if (timer) clearTimeout(timer);
+          });
         })
         .then(function(d) {
           if (d && d.success) {
@@ -348,23 +435,48 @@
             return;
           }
           showMsg((d && d.message) || 'Face not recognised. Try again or use your Patient ID.', false);
-          setStatus(statusDefault);
+          setStatus('Not recognised. Face the camera and try again.');
           resetFace();
         })
-        .catch(function() {
-          showMsg('Camera not available. Use your Patient ID or email instead.', false);
-          setStatus(statusDefault);
+        .catch(function(err) {
+          stopCam();
+          var name = err && err.name;
+          if (name === 'NotAllowedError' || name === 'SecurityError') {
+            showMsg('Camera permission is blocked. Allow camera access in your browser, then try again.', false);
+          } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+            showMsg('No camera found on this device. Use your Patient ID or email instead.', false);
+          } else {
+            showMsg('Camera not available. Use your Patient ID or email instead.', false);
+          }
+          setStatus('');
           resetFace();
         });
     }
 
     function resetFace() {
       faceBusy = false;
-      document.getElementById('faceBtn').disabled = false;
+      var btn = document.getElementById('faceBtn');
+      if (btn) btn.disabled = false;
     }
+
+    function cancelFace() {
+      stopCam();
+      setStatus('');
+      clearMsg();
+      resetFace();
+    }
+
+    document.addEventListener('visibilitychange', function() {
+      if (document.hidden && stream) {
+        stopCam();
+        setStatus('');
+        resetFace();
+      }
+    });
 
     function manualSignIn(e) {
       if (e) e.preventDefault();
+      if (stream) cancelFace();
       var btn = document.getElementById('manualBtn');
       var raw = document.getElementById('pid').value.trim();
       clearMsg();
@@ -398,5 +510,6 @@
 
     window.addEventListener('pagehide', stopCam);
   </script>
+{% include '_chatbot_widget.html' %}
 </body>
 </html>

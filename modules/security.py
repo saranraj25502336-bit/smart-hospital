@@ -1,5 +1,6 @@
 ﻿# -*- coding: utf-8 -*-
 """Lightweight CSRF protection + security headers."""
+import gzip
 import secrets
 from functools import wraps
 from flask import session, jsonify, request, current_app
@@ -56,4 +57,52 @@ def add_security_headers(response):
             response.headers['Cache-Control'] = 'public, max-age=604800'
         else:
             response.headers['Cache-Control'] = 'public, max-age=86400'
+    _maybe_gzip(response)
     return response
+
+
+def _maybe_gzip(response):
+    """Compress large text responses when the browser accepts gzip.
+
+    Cuts the 3D page's JS/CSS/JSON over the wire (for example 128 KB of
+    simulation script to about 25 KB), so pages open faster and slow proxies
+    stop timing out with 502.
+    """
+    try:
+        if response.status_code != 200:
+            return
+        if request.method == 'HEAD':
+            return
+        if 'gzip' not in (request.headers.get('Accept-Encoding') or '').lower():
+            return
+        if 'Content-Encoding' in response.headers:
+            return
+        ctype = (response.headers.get('Content-Type') or '').lower()
+        if not any(t in ctype for t in (
+            'text/', 'application/javascript', 'application/json',
+            'application/xml', 'image/svg+xml',
+        )):
+            return
+        length = response.content_length
+        if length is not None and length < 1024:
+            return
+        if response.direct_passthrough:
+            response.direct_passthrough = False
+        data = response.get_data()
+        if len(data) < 1024:
+            return
+        # Skip tiny/random payloads that compression cannot shrink.
+        compressed = gzip.compress(data, compresslevel=6)
+        if len(compressed) >= len(data):
+            return
+        response.set_data(compressed)
+        response.headers['Content-Encoding'] = 'gzip'
+        response.headers['Content-Length'] = str(len(compressed))
+        vary = response.headers.get('Vary')
+        if vary:
+            if 'Accept-Encoding' not in vary:
+                response.headers['Vary'] = vary + ', Accept-Encoding'
+        else:
+            response.headers['Vary'] = 'Accept-Encoding'
+    except Exception:
+        return
