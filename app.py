@@ -97,12 +97,14 @@ from modules.smart_routes import smart_bp
 from modules.pharmacy import pharmacy_bp, get_patient_prescriptions
 from modules.call_routes import calls_bp
 from modules.voice_booking import voice_booking_bp
+from routes.voice_receptionist import voice_receptionist_bp
 from modules.security import add_security_headers, generate_csrf_token, csrf_required
 
 app.register_blueprint(smart_bp)
 app.register_blueprint(pharmacy_bp)
 app.register_blueprint(calls_bp)
 app.register_blueprint(voice_booking_bp)
+app.register_blueprint(voice_receptionist_bp)
 app.after_request(add_security_headers)
 
 
@@ -1370,19 +1372,24 @@ def get_selfcare_suggestions():
 # ============================================================================
 
 def _run_chatbot_turn(user_message, language=None):
-    """Run one chatbot turn using bounded per-session conversation history."""
-    history = list(session.get('chat_history') or [])
-    response = chatbot.get_response(user_message, language, history=history)
-    trimmed = [
-        {'role': m['role'], 'content': str(m['content'])[:600]}
-        for m in history[-8:]
-        if isinstance(m, dict) and 'role' in m and 'content' in m
-    ]
-    session['chat_history'] = [
-        {'role': m.get('role', 'user'), 'content': str(m.get('content', ''))[:400]}
-        for m in trimmed[-6:]
-    ]
-    return response
+    """Run one chatbot turn through the shared bilingual receptionist engine."""
+    from services.voice_receptionist import conversation_manager, receptionist_ai
+    from services.voice_receptionist.security_service import (
+        get_authenticated_patient_id,
+        get_authenticated_patient_name,
+    )
+    patient_id = get_authenticated_patient_id()
+    patient_name = get_authenticated_patient_name()
+    state = conversation_manager.get_or_create(patient_id=patient_id)
+    result = receptionist_ai.handle_turn(
+        user_message=user_message,
+        patient_id=patient_id,
+        patient_name=patient_name,
+        language_hint=language,
+        mode='text',
+        state=state,
+    )
+    return result.get('response') or "Sorry, I couldn't process that right now."
 
 
 @app.route('/chatbot', methods=['POST'])

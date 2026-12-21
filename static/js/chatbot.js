@@ -108,7 +108,7 @@
 
     function addMessage(text, sender, autoSpeak) {
         var container = document.getElementById('chatbotMessages');
-        if (!container) return;
+        if (!container) return null;
         var wrap = document.createElement('div');
         wrap.className = 'message ' + sender;
         var bubble = document.createElement('div');
@@ -130,6 +130,7 @@
         container.appendChild(wrap);
         container.scrollTop = container.scrollHeight;
         if (sender === 'bot' && autoSpeak && ttsEnabled) speakText(text);
+        return wrap;
     }
 
     function showTyping() {
@@ -149,14 +150,18 @@
         if (t) t.remove();
     }
 
-    /* ---------- Send text message ---------- */
+    /* ---------- Send text message (shared with Voice Receptionist) ---------- */
     function sendMessage() {
         var input = document.getElementById('chatbotInput');
         if (!input) return;
         var msg = input.value.trim();
         if (!msg) return;
-        addMessage(msg, 'user', false);
         input.value = '';
+        if (window.MediCareVoice && typeof window.MediCareVoice.sendText === 'function') {
+            window.MediCareVoice.sendText(msg);
+            return;
+        }
+        addMessage(msg, 'user', false);
         showTyping();
         fetch('/chatbot', {
             method: 'POST',
@@ -356,6 +361,10 @@
     }
 
     function toggleMic() {
+        if (window.MediCareVoice && typeof window.MediCareVoice.toggle === 'function') {
+            window.MediCareVoice.toggle();
+            return;
+        }
         if (isListening) { stopListening(); return; }
         startListening();
     }
@@ -481,4 +490,7 @@
     window.toggleTTS = toggleTTS;
     window.onLangChange = onLangChange;
     window.speakText = speakText;
+    window.addChatbotMessage = addMessage;
+    window.showChatbotTyping = showTyping;
+    window.removeChatbotTyping = removeTyping;
 })();

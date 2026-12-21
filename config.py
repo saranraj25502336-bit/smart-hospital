@@ -39,9 +39,20 @@ class Config:
     # Allowed uploads
     ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg'}
 
-    # AI Chatbot API keys
-    GROQ_API_KEY = os.environ.get('GROQ_API_KEY', '')
-    OPENROUTER_API_KEY = os.environ.get('OPENROUTER_API_KEY', '')
+    # AI Chatbot API keys & Voice Receptionist model (Gemini primary, Groq optional fallback)
+    GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '').strip()
+    GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-flash-lite-latest').strip() or 'gemini-flash-lite-latest'
+    GEMINI_TIMEOUT = int(os.environ.get('GEMINI_TIMEOUT', '25') or 25)
+    GROQ_API_KEY = os.environ.get('GROQ_API_KEY', '').strip()
+    GROQ_MODEL = os.environ.get('GROQ_MODEL', 'openai/gpt-oss-120b').strip() or 'openai/gpt-oss-120b'
+    GROQ_TIMEOUT = int(os.environ.get('GROQ_TIMEOUT', '25') or 25)
+    OPENROUTER_API_KEY = os.environ.get('OPENROUTER_API_KEY', '').strip()
+
+    # Bilingual Patient Voice Receptionist (inside existing chatbot)
+    VOICE_PROVIDER = os.environ.get('VOICE_PROVIDER', 'browser').strip().lower()
+    VOICE_LANGUAGE_DEFAULT = os.environ.get('VOICE_LANGUAGE_DEFAULT', 'ta-IN').strip()
+    VOICE_PREFERRED_GENDER = os.environ.get('VOICE_PREFERRED_GENDER', 'female').strip().lower()
+    VOICE_SESSION_TIMEOUT = int(os.environ.get('VOICE_SESSION_TIMEOUT', '1800') or 1800)
 
     # Doctor / Staff access (legacy access code). No default: set it in env.
     DOCTOR_ACCESS_CODE = os.environ.get('DOCTOR_ACCESS_CODE', '')

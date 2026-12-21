@@ -1,0 +1,750 @@
+/* ============================================================================
+   MediCare AI — ChatGPT-Style Start Voice Controller
+   Integrated directly inside the existing patient chatbot widget.
+
+   ONE CHATBOT + ONE AI ENGINE + ONE CONVERSATION + TEXT & VOICE MODES.
+   Turn-based voice interaction (no false full-duplex claim).
+   Centralized states:
+     IDLE | CONNECTING | LISTENING | PROCESSING | SPEAKING | INTERRUPTED | ERROR | ENDED
+   ============================================================================ */
+(function () {
+    'use strict';
+
+    var STATES = {
+        IDLE: 'IDLE',
+        CONNECTING: 'CONNECTING',
+        LISTENING: 'LISTENING',
+        PROCESSING: 'PROCESSING',
+        SPEAKING: 'SPEAKING',
+        INTERRUPTED: 'INTERRUPTED',
+        ERROR: 'ERROR',
+        ENDED: 'ENDED'
+    };
+
+    var state = {
+        voiceState: STATES.IDLE,
+        active: false,
+        muted: false,
+        micPaused: false,
+        showTranscript: true,
+        language: '',          // '' = auto, 'ta' = Tamil, 'en' = Indian English
+        recognition: null,
+        activeAudio: null,
+        mediaStream: null,
+        restartTimer: null,
+        privacyShown: false,
+        tamilVoiceWarned: false,
+        csrfToken: '',
+        voices: [],
+        sending: false
+    };
+
+    /* ---------- Helpers ---------- */
+    function getEl(id) { return document.getElementById(id); }
+
+    function getCsrfToken() {
+        if (state.csrfToken) return state.csrfToken;
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.content) return meta.content;
+        if (window.SELF_CSRF) return window.SELF_CSRF;
+        if (window.CSRF_TOKEN) return window.CSRF_TOKEN;
+        return '';
+    }
+
+    function selectedLangCode() {
+        var sel = getEl('chatbotLang');
+        var val = sel ? String(sel.value || '').toLowerCase() : '';
+        if (val.indexOf('tamil') !== -1 || val.indexOf('தமிழ்') !== -1 || val === 'ta') return 'ta';
+        if (val.indexOf('english') !== -1 || val === 'en') return 'en';
+        return state.language || '';
+    }
+
+    function speechLocale(code) {
+        if (code === 'ta') return 'ta-IN';
+        if (code === 'en') return 'en-IN';
+        // Default to Indian English if Auto, or Tamil if user previously spoke Tamil
+        return state.language === 'ta' ? 'ta-IN' : 'en-IN';
+    }
+
+    function detectScript(text) {
+        return /[\u0B80-\u0BFF]/.test(String(text || '')) ? 'ta' : 'en';
+    }
+
+    function hasSpeechRecognition() {
+        return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    }
+
+    function toast(type, msg) {
+        if (typeof window.showToast === 'function') {
+            window.showToast(type, msg);
+        }
+    }
+
+    /* ---------- Inject inline Voice Mode bar inside existing #chatbotPanel ---------- */
+    function ensureVoiceBar() {
+        var existing = getEl('vrVoiceBar');
+        if (existing) return existing;
+        var panel = getEl('chatbotPanel');
+        if (!panel) return null;
+
+        var bar = document.createElement('div');
+        bar.id = 'vrVoiceBar';
+        bar.className = 'vr-voice-bar';
+        bar.setAttribute('data-state', STATES.IDLE);
+        bar.setAttribute('role', 'region');
+        bar.setAttribute('aria-label', 'Voice receptionist controls');
+
+        bar.innerHTML =
+            '<div class="vr-voice-top">' +
+                '<div class="vr-status-group">' +
+                    '<button type="button" class="vr-orb" id="vrOrbBtn" title="Tap to interrupt / speak" aria-label="Voice status orb">' +
+                        '<i class="fas fa-microphone" id="vrOrbIcon"></i>' +
+                    '</button>' +
+                    '<div class="vr-status-text">' +
+                        '<span class="vr-status-label" id="vrStatusLabel">Ready</span>' +
+                        '<span class="vr-status-sub" id="vrStatusSub">Start Voice inside this chat</span>' +
+                    '</div>' +
+                    '<div class="vr-wave" aria-hidden="true"><span></span><span></span><span></span><span></span></div>' +
+                '</div>' +
+                '<div class="vr-controls">' +
+                    '<button type="button" class="vr-ctrl-btn" id="vrMicToggleBtn" title="Pause / Resume mic" aria-label="Pause or resume microphone"><i class="fas fa-microphone"></i></button>' +
+                    '<button type="button" class="vr-ctrl-btn" id="vrMuteBtn" title="Mute / Unmute voice reply" aria-label="Mute or unmute voice reply"><i class="fas fa-volume-up"></i></button>' +
+                    '<button type="button" class="vr-ctrl-btn" id="vrTranscriptBtn" title="Show / Hide live transcript" aria-label="Toggle live transcript"><i class="fas fa-closed-captioning"></i></button>' +
+                    '<button type="button" class="vr-ctrl-btn vr-end-btn" id="vrEndBtn" title="End Voice" aria-label="End voice mode"><i class="fas fa-phone-slash"></i> End</button>' +
+                '</div>' +
+            '</div>' +
+            '<div class="vr-transcript" id="vrTranscript" aria-live="polite"></div>' +
+            '<div class="vr-privacy-note" id="vrPrivacyNote" style="display:none;"></div>';
+
+        var inputEl = panel.querySelector('.chatbot-input');
+        if (inputEl && inputEl.parentNode === panel) {
+            panel.insertBefore(bar, inputEl);
+        } else {
+            panel.appendChild(bar);
+        }
+
+        getEl('vrOrbBtn').addEventListener('click', handleOrbClick);
+        getEl('vrMicToggleBtn').addEventListener('click', toggleMicPause);
+        getEl('vrMuteBtn').addEventListener('click', toggleMute);
+        getEl('vrTranscriptBtn').addEventListener('click', toggleTranscript);
+        getEl('vrEndBtn').addEventListener('click', endVoiceMode);
+        return bar;
+    }
+
+    function setVoiceState(newState, subtitle) {
+        state.voiceState = newState;
+        var bar = ensureVoiceBar();
+        if (!bar) return;
+        bar.setAttribute('data-state', newState);
+        bar.classList.toggle('is-active', state.active);
+
+        var labelEl = getEl('vrStatusLabel');
+        var subEl = getEl('vrStatusSub');
+        var orbIcon = getEl('vrOrbIcon');
+        var micBtn = getEl('micBtn');
+
+        var map = {
+            IDLE: ['Ready', 'Press mic to speak', 'fa-microphone'],
+            CONNECTING: ['Connecting...', 'Initializing voice receptionist', 'fa-spinner fa-spin'],
+            LISTENING: ['Listening...', 'Speak naturally in Tamil or English', 'fa-microphone'],
+            PROCESSING: ['Thinking...', 'Checking hospital details', 'fa-circle-notch fa-spin'],
+            SPEAKING: ['Speaking...', 'Tap orb to interrupt', 'fa-volume-up'],
+            INTERRUPTED: ['Interrupted', 'Listening to you now', 'fa-microphone'],
+            ERROR: ['Voice issue', 'You can keep typing below', 'fa-exclamation-triangle'],
+            ENDED: ['Voice ended', 'Conversation saved in chat', 'fa-microphone-slash']
+        };
+        var info = map[newState] || map.IDLE;
+        if (labelEl) labelEl.textContent = info[0];
+        if (subEl) subEl.textContent = subtitle || info[1];
+        if (orbIcon) orbIcon.className = 'fas ' + info[2];
+
+        if (micBtn) {
+            micBtn.classList.toggle('vr-active', state.active && !state.micPaused);
+            micBtn.classList.toggle('listening', newState === STATES.LISTENING);
+            micBtn.setAttribute('title', state.active ? 'Voice active (click to pause/end)' : 'Start Voice');
+            micBtn.setAttribute('aria-label', state.active ? 'Voice mode active' : 'Start Voice');
+        }
+    }
+
+    function setTranscriptText(text) {
+        var el = getEl('vrTranscript');
+        if (!el) return;
+        el.textContent = text || '';
+        el.classList.toggle('is-hidden', !state.showTranscript || !text);
+    }
+
+    /* ---------- Female Voice Selection (Tamil + Indian English) ---------- */
+    function loadVoices() {
+        if (window.speechSynthesis && typeof window.speechSynthesis.getVoices === 'function') {
+            state.voices = window.speechSynthesis.getVoices() || [];
+        }
+    }
+
+    if (window.speechSynthesis) {
+        loadVoices();
+        window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+    }
+
+    var FEMALE_HINTS = [
+        'female', 'woman', 'priya', 'pallavi', 'valluvar', 'heera', 'neerja',
+        'swara', 'kavya', 'divya', 'aditi', 'raveena', 'veena', 'kalpana',
+        'lekha', 'samantha', 'zira', 'susan', 'aria', 'jenny', 'sonia',
+        'libby', 'google हिन्दी', 'google uk english female', 'microsoft neerja',
+        'microsoft pallavi', 'microsoft heera'
+    ];
+
+    function isLikelyFemale(voice) {
+        var name = String(voice.name || '').toLowerCase();
+        return FEMALE_HINTS.some(function (hint) { return name.indexOf(hint) !== -1; });
+    }
+
+    function selectPreferredFemaleVoice(langCode) {
+        if (!state.voices.length) loadVoices();
+        var target = langCode === 'ta' ? 'ta' : 'en';
+        var preferredLocale = langCode === 'ta' ? 'ta-in' : 'en-in';
+
+        var sameLang = state.voices.filter(function (v) {
+            return String(v.lang || '').toLowerCase().indexOf(target) === 0;
+        });
+        if (!sameLang.length) return { voice: null, exactLang: false, female: false };
+
+        var exactFemale = sameLang.filter(function (v) {
+            return String(v.lang || '').toLowerCase().indexOf(preferredLocale) === 0 && isLikelyFemale(v);
+        });
+        if (exactFemale.length) return { voice: exactFemale[0], exactLang: true, female: true };
+
+        var anyFemale = sameLang.filter(isLikelyFemale);
+        if (anyFemale.length) return { voice: anyFemale[0], exactLang: true, female: true };
+
+        var exactAny = sameLang.filter(function (v) {
+            return String(v.lang || '').toLowerCase().indexOf(preferredLocale) === 0;
+        });
+        if (exactAny.length) return { voice: exactAny[0], exactLang: true, female: false };
+
+        return { voice: sameLang[0], exactLang: true, female: false };
+    }
+
+    /* ---------- Audio / TTS Playback & Interruption ---------- */
+    function stopSpeaking() {
+        if (state.activeAudio) {
+            try {
+                state.activeAudio.pause();
+                state.activeAudio.src = '';
+            } catch (e) {}
+            state.activeAudio = null;
+        }
+        if (window.speechSynthesis) {
+            try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+    }
+
+    function speakReply(text, langCode, ttsPayload, onDone) {
+        if (state.muted || !state.active) {
+            if (typeof onDone === 'function') onDone();
+            return;
+        }
+        stopSpeaking();
+
+        // 1) Server-synthesized audio if configured (Google TTS / ElevenLabs)
+        if (ttsPayload && ttsPayload.ok && ttsPayload.audio_b64) {
+            try {
+                var mime = ttsPayload.mime || 'audio/mpeg';
+                var audio = new Audio('data:' + mime + ';base64,' + ttsPayload.audio_b64);
+                state.activeAudio = audio;
+                setVoiceState(STATES.SPEAKING, 'Tap orb to interrupt');
+                audio.onended = function () {
+                    state.activeAudio = null;
+                    if (typeof onDone === 'function') onDone();
+                };
+                audio.onerror = function () {
+                    state.activeAudio = null;
+                    speakBrowserTTS(text, langCode, onDone);
+                };
+                audio.play().catch(function () {
+                    state.activeAudio = null;
+                    speakBrowserTTS(text, langCode, onDone);
+                });
+                return;
+            } catch (e) {}
+        }
+
+        // 2) Browser SpeechSynthesis with dynamic female voice preference
+        speakBrowserTTS(text, langCode, onDone);
+    }
+
+    function speakBrowserTTS(text, langCode, onDone) {
+        if (!window.speechSynthesis) {
+            if (typeof onDone === 'function') onDone();
+            return;
+        }
+        var clean = String(text || '').replace(/[*_`#>|]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!clean) {
+            if (typeof onDone === 'function') onDone();
+            return;
+        }
+
+        var chosenLang = langCode || detectScript(clean);
+        var pick = selectPreferredFemaleVoice(chosenLang);
+
+        if (chosenLang === 'ta' && !pick.exactLang) {
+            if (!state.tamilVoiceWarned) {
+                state.tamilVoiceWarned = true;
+                toast('info', 'Tamil voice is not installed in this browser. Responses are shown in chat text.');
+            }
+            setVoiceState(STATES.SPEAKING, 'Tamil voice unavailable on device — text shown');
+            setTimeout(function () {
+                if (typeof onDone === 'function') onDone();
+            }, 900);
+            return;
+        }
+
+        var utter = new SpeechSynthesisUtterance(clean);
+        if (pick.voice) utter.voice = pick.voice;
+        utter.lang = (pick.voice && pick.voice.lang) || speechLocale(chosenLang);
+        utter.rate = 0.96;
+        utter.pitch = 1.03;
+        utter.volume = 1.0;
+
+        setVoiceState(STATES.SPEAKING, 'Tap orb to interrupt');
+        var finished = false;
+        function finish() {
+            if (finished) return;
+            finished = true;
+            if (typeof onDone === 'function') onDone();
+        }
+        utter.onend = finish;
+        utter.onerror = finish;
+
+        try {
+            window.speechSynthesis.speak(utter);
+        } catch (e) {
+            finish();
+        }
+    }
+
+    /* ---------- Recognition lifecycle (prevents duplicate overlapping sessions) ---------- */
+    function stopRecognition() {
+        clearTimeout(state.restartTimer);
+        state.restartTimer = null;
+        if (state.recognition) {
+            try {
+                state.recognition.onresult = null;
+                state.recognition.onerror = null;
+                state.recognition.onend = null;
+                state.recognition.stop();
+            } catch (e) {}
+            state.recognition = null;
+        }
+    }
+
+    function releaseMicStream() {
+        if (state.mediaStream) {
+            try {
+                state.mediaStream.getTracks().forEach(function (t) { t.stop(); });
+            } catch (e) {}
+            state.mediaStream = null;
+        }
+    }
+
+    function startRecognitionTurn() {
+        if (!state.active || state.micPaused || state.sending) return;
+        stopRecognition();
+
+        if (!hasSpeechRecognition()) {
+            setVoiceState(STATES.ERROR, 'Speech recognition unavailable — please type below');
+            toast('info', 'Your browser does not support voice recognition. You can continue typing in chat.');
+            return;
+        }
+
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        var recog = new SR();
+        recog.continuous = false;
+        recog.interimResults = true;
+        recog.maxAlternatives = 1;
+        recog.lang = speechLocale(selectedLangCode());
+
+        var finalTranscript = '';
+
+        recog.onstart = function () {
+            if (state.active) {
+                setVoiceState(STATES.LISTENING, 'Listening (' + recog.lang + ')...');
+                setTranscriptText('');
+            }
+        };
+
+        recog.onresult = function (event) {
+            // Interrupt AI playback immediately if user starts speaking
+            if (state.voiceState === STATES.SPEAKING) {
+                stopSpeaking();
+                setVoiceState(STATES.INTERRUPTED);
+            }
+            var interim = '';
+            for (var i = event.resultIndex; i < event.results.length; i++) {
+                var piece = event.results[i][0].transcript;
+                if (event.results[i].isFinal) {
+                    finalTranscript += piece + ' ';
+                } else {
+                    interim += piece;
+                }
+            }
+            setTranscriptText((finalTranscript + interim).trim());
+        };
+
+        recog.onerror = function (event) {
+            var code = event && event.error;
+            if (code === 'not-allowed' || code === 'service-not-allowed') {
+                setVoiceState(STATES.ERROR, 'Microphone permission denied');
+                toast('error', 'Please allow microphone access in your browser to use voice mode.');
+                state.micPaused = true;
+                return;
+            }
+            if (code === 'audio-capture') {
+                setVoiceState(STATES.ERROR, 'No microphone detected');
+                toast('error', 'No microphone detected on this device.');
+                state.micPaused = true;
+                return;
+            }
+            if (code === 'network') {
+                setVoiceState(STATES.ERROR, 'Network error during speech recognition');
+                return;
+            }
+            if (code === 'no-speech') {
+                setVoiceState(STATES.LISTENING, 'Did not catch that — speak again');
+            }
+        };
+
+        recog.onend = function () {
+            state.recognition = null;
+            var spoken = finalTranscript.trim();
+            if (!state.active || state.micPaused) return;
+            if (spoken) {
+                sendVoiceTurn(spoken);
+            } else {
+                // Gentle auto-restart for turn-based conversation
+                state.restartTimer = setTimeout(function () {
+                    if (state.active && !state.micPaused && !state.sending) {
+                        startRecognitionTurn();
+                    }
+                }, 450);
+            }
+        };
+
+        state.recognition = recog;
+        try {
+            recog.start();
+        } catch (e) {
+            setVoiceState(STATES.ERROR, 'Could not start microphone');
+        }
+    }
+
+    /* ---------- Shared Conversation API Call ---------- */
+    function renderPendingConfirmation(containerEl, pendingAction) {
+        if (!containerEl || !pendingAction) return;
+        var summary = (state.language === 'ta' && pendingAction.summary_ta)
+            ? pendingAction.summary_ta
+            : (pendingAction.summary_en || 'Confirm this hospital action?');
+
+        var card = document.createElement('div');
+        card.className = 'vr-confirm-card';
+
+        var text = document.createElement('div');
+        text.className = 'vr-confirm-summary';
+        text.textContent = summary;
+        card.appendChild(text);
+
+        var actions = document.createElement('div');
+        actions.className = 'vr-confirm-actions';
+
+        var yesBtn = document.createElement('button');
+        yesBtn.type = 'button';
+        yesBtn.className = 'vr-confirm-btn is-primary';
+        yesBtn.textContent = state.language === 'ta' ? 'ஆம், உறுதி' : 'Yes, Confirm';
+
+        var noBtn = document.createElement('button');
+        noBtn.type = 'button';
+        noBtn.className = 'vr-confirm-btn is-secondary';
+        noBtn.textContent = state.language === 'ta' ? 'வேண்டாம்' : 'Cancel';
+
+        function disableBoth() {
+            yesBtn.disabled = true;
+            noBtn.disabled = true;
+        }
+
+        yesBtn.addEventListener('click', function () {
+            disableBoth();
+            sendSharedMessage(state.language === 'ta' ? 'ஆம், உறுதி' : 'Yes, confirm', state.active ? 'voice' : 'text');
+        });
+        noBtn.addEventListener('click', function () {
+            disableBoth();
+            sendSharedMessage(state.language === 'ta' ? 'வேண்டாம், ரத்து' : 'Cancel', state.active ? 'voice' : 'text');
+        });
+
+        actions.appendChild(yesBtn);
+        actions.appendChild(noBtn);
+        card.appendChild(actions);
+
+        var content = containerEl.querySelector('.message-content') || containerEl;
+        content.appendChild(card);
+    }
+
+    function sendVoiceTurn(transcript) {
+        sendSharedMessage(transcript, 'voice');
+    }
+
+    function sendSharedMessage(text, mode) {
+        var msg = String(text || '').trim();
+        if (!msg || state.sending) return;
+        state.sending = true;
+
+        var isVoice = mode === 'voice';
+        if (isVoice) {
+            stopRecognition();
+            setVoiceState(STATES.PROCESSING, 'Understanding your request...');
+        }
+
+        if (typeof window.addChatbotMessage === 'function') {
+            window.addChatbotMessage(msg, 'user', false);
+        }
+        if (typeof window.showChatbotTyping === 'function') {
+            window.showChatbotTyping();
+        }
+
+        var langSel = getEl('chatbotLang');
+        var langHint = langSel && langSel.value ? langSel.value : (state.language || null);
+
+        fetch('/api/voice/message', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': getCsrfToken()
+            },
+            body: JSON.stringify({
+                message: msg,
+                mode: isVoice ? 'voice' : 'text',
+                language: langHint
+            })
+        })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
+        .then(function (res) {
+            state.sending = false;
+            if (typeof window.removeChatbotTyping === 'function') window.removeChatbotTyping();
+            var d = res.data || {};
+            if (d.language) state.language = d.language;
+            var reply = d.response || d.message || "Sorry, I couldn't process that right now.";
+            var msgNode = null;
+            if (typeof window.addChatbotMessage === 'function') {
+                msgNode = window.addChatbotMessage(reply, 'bot', false);
+            }
+            var pending = d.conversation && d.conversation.pending_action;
+            if (msgNode && pending) {
+                renderPendingConfirmation(msgNode, pending);
+            }
+
+            if (isVoice && state.active) {
+                speakReply(reply, d.language, d.tts, function () {
+                    if (state.active && !state.micPaused) {
+                        startRecognitionTurn();
+                    }
+                });
+            } else if (!isVoice && d.tts && d.tts.ok) {
+                // Keep text mode quiet by default; user can click speaker button on bubble
+            }
+        })
+        .catch(function () {
+            state.sending = false;
+            if (typeof window.removeChatbotTyping === 'function') window.removeChatbotTyping();
+            var fallback = "Sorry, I couldn't reach the server right now. Please try again.";
+            if (typeof window.addChatbotMessage === 'function') {
+                window.addChatbotMessage(fallback, 'bot', false);
+            }
+            if (isVoice && state.active) {
+                setVoiceState(STATES.ERROR, 'Network interrupted — tap orb to retry');
+            }
+        });
+    }
+
+    /* ---------- Controls ---------- */
+    function handleOrbClick() {
+        if (!state.active) {
+            startVoiceMode();
+            return;
+        }
+        if (state.voiceState === STATES.SPEAKING) {
+            // Immediate user interruption
+            stopSpeaking();
+            state.micPaused = false;
+            setVoiceState(STATES.INTERRUPTED, 'Listening to your new request');
+            startRecognitionTurn();
+            return;
+        }
+        if (state.voiceState === STATES.ERROR || state.micPaused) {
+            state.micPaused = false;
+            startRecognitionTurn();
+            return;
+        }
+        stopRecognition();
+        startRecognitionTurn();
+    }
+
+    function toggleMicPause() {
+        if (!state.active) return;
+        state.micPaused = !state.micPaused;
+        var btn = getEl('vrMicToggleBtn');
+        if (btn) {
+            btn.classList.toggle('is-muted', state.micPaused);
+            btn.innerHTML = state.micPaused
+                ? '<i class="fas fa-microphone-slash"></i>'
+                : '<i class="fas fa-microphone"></i>';
+        }
+        if (state.micPaused) {
+            stopRecognition();
+            setVoiceState(STATES.IDLE, 'Microphone paused');
+        } else {
+            startRecognitionTurn();
+        }
+    }
+
+    function toggleMute() {
+        state.muted = !state.muted;
+        var btn = getEl('vrMuteBtn');
+        if (btn) {
+            btn.classList.toggle('is-muted', state.muted);
+            btn.innerHTML = state.muted
+                ? '<i class="fas fa-volume-mute"></i>'
+                : '<i class="fas fa-volume-up"></i>';
+        }
+        if (state.muted) stopSpeaking();
+    }
+
+    function toggleTranscript() {
+        state.showTranscript = !state.showTranscript;
+        var el = getEl('vrTranscript');
+        if (el) el.classList.toggle('is-hidden', !state.showTranscript || !el.textContent);
+    }
+
+    function startVoiceMode() {
+        var panel = getEl('chatbotPanel');
+        if (panel && !panel.classList.contains('open')) {
+            panel.classList.add('open');
+            document.body.classList.add('chatbot-open');
+        }
+
+        ensureVoiceBar();
+        state.active = true;
+        state.micPaused = false;
+        setVoiceState(STATES.CONNECTING, 'Checking your session...');
+
+        fetch('/api/voice/session/start', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': getCsrfToken()
+            },
+            body: JSON.stringify({ language: selectedLangCode() || null })
+        })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
+        .then(function (res) {
+            var d = res.data || {};
+            if (!res.ok || !d.success) {
+                state.active = false;
+                setVoiceState(STATES.IDLE);
+                var bar = getEl('vrVoiceBar');
+                if (bar) bar.classList.remove('is-active');
+                var msg = d.message || 'Please log in as a patient to start voice mode. You can continue typing below.';
+                if (typeof window.addChatbotMessage === 'function') {
+                    window.addChatbotMessage(msg, 'bot', false);
+                } else {
+                    toast('info', msg);
+                }
+                return;
+            }
+            if (d.csrf_token) state.csrfToken = d.csrf_token;
+            if (!state.privacyShown && d.privacy_notice) {
+                state.privacyShown = true;
+                var pn = getEl('vrPrivacyNote');
+                if (pn) {
+                    var lang = selectedLangCode() || 'en';
+                    pn.textContent = d.privacy_notice[lang] || d.privacy_notice.en;
+                    pn.style.display = 'block';
+                }
+            }
+            if (!hasSpeechRecognition()) {
+                setVoiceState(STATES.ERROR, 'Voice recognition unsupported — type below');
+                toast('info', 'Browser speech recognition is unavailable. Please continue typing in the chatbox.');
+                return;
+            }
+            // Request mic permission cleanly once before starting recognition
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                navigator.mediaDevices.getUserMedia({ audio: true })
+                    .then(function (stream) {
+                        state.mediaStream = stream;
+                        // Stop raw stream immediately so SpeechRecognition has exclusive mic access on mobile
+                        releaseMicStream();
+                        startRecognitionTurn();
+                    })
+                    .catch(function () {
+                        setVoiceState(STATES.ERROR, 'Microphone permission denied');
+                        toast('error', 'Please allow microphone permissions to use Start Voice.');
+                        state.micPaused = true;
+                    });
+            } else {
+                startRecognitionTurn();
+            }
+        })
+        .catch(function () {
+            state.active = false;
+            setVoiceState(STATES.ERROR, 'Unable to connect to voice service');
+            toast('error', 'Could not start voice mode right now. You can continue typing.');
+        });
+    }
+
+    function endVoiceMode() {
+        stopRecognition();
+        stopSpeaking();
+        releaseMicStream();
+        state.active = false;
+        state.micPaused = false;
+        state.sending = false;
+        setVoiceState(STATES.ENDED, 'Voice ended — chat preserved');
+        var bar = getEl('vrVoiceBar');
+        if (bar) bar.classList.remove('is-active');
+        setTranscriptText('');
+        fetch('/api/voice/session/end', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': getCsrfToken()
+            }
+        }).catch(function () {});
+    }
+
+    function toggleVoiceMode() {
+        if (state.active) {
+            endVoiceMode();
+        } else {
+            startVoiceMode();
+        }
+    }
+
+    /* Clean up on page unload so mic never stays locked */
+    window.addEventListener('beforeunload', function () {
+        stopRecognition();
+        stopSpeaking();
+        releaseMicStream();
+    });
+
+    /* ---------- Expose public API for chatbot.js & HTML ---------- */
+    window.MediCareVoice = {
+        STATES: STATES,
+        start: startVoiceMode,
+        end: endVoiceMode,
+        toggle: toggleVoiceMode,
+        sendText: function (text) { sendSharedMessage(text, 'text'); },
+        isActive: function () { return state.active; },
+        getState: function () { return state.voiceState; },
+        interrupt: function () {
+            stopSpeaking();
+            if (state.active && !state.micPaused) startRecognitionTurn();
+        }
+    };
+})();

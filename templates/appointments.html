@@ -388,7 +388,7 @@
             </div>
             <div class="chatbot-input">
                 <input type="text" id="chatbotInput" placeholder="Type your message..." onkeypress="if(event.key==='Enter')sendMessage()">
-                <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Voice input"><i class="fas fa-microphone"></i></button>
+                <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Start Voice" aria-label="Start Voice"><i class="fas fa-microphone"></i></button>
                 <button onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button>
             </div>
         </div>
@@ -760,7 +760,9 @@
             if (e.target === this) closeBookModal();
         });
     </script>
+    <link rel="stylesheet" href="/static/css/voice-receptionist.css">
     <script src="/static/js/chatbot.js"></script>
+    <script src="/static/js/voice-receptionist.js"></script>
     </body>
 
 </html>

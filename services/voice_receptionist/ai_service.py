@@ -1,0 +1,782 @@
+# -*- coding: utf-8 -*-
+"""Bilingual AI Hospital Receptionist reasoning engine.
+
+Primary engine: Google Gemini REST API (native ``generateContent`` with tool/function calling).
+Optional fallback: Groq OpenAI-compatible API (only used if GEMINI_API_KEY is not set).
+
+All API keys stay strictly on the server (read from environment via Config).
+Patient identity is NEVER passed by the model or frontend — it is bound from
+the server-side Flask session.
+"""
+
+import json
+import logging
+import time
+from datetime import datetime, timedelta, timezone
+
+import requests
+
+from config import Config
+from . import appointment_service as appt_tools
+from . import hospital_service as hosp_tools
+from .conversation_service import conversation_manager
+from .security_service import (
+    detect_language,
+    is_explicit_cancellation,
+    is_explicit_confirmation,
+    language_tag,
+    sanitize_language,
+)
+
+logger = logging.getLogger(__name__)
+
+# Emergency triage keywords (EN + TA + Tanglish)
+EMERGENCY_KEYWORDS = (
+    'chest pain', 'difficulty breathing', 'cannot breathe', "can't breathe",
+    'shortness of breath', 'heart attack', 'stroke', 'heavy bleeding',
+    'uncontrolled bleeding', 'seizure', 'unconscious', 'passed out',
+    'not breathing', 'anaphylaxis', 'severe allergic', 'suicide',
+    'kill myself', 'overdose', 'poisoning', 'choking',
+    'நெஞ்சு வலி', 'மூச்சுத் திணறல்', 'மூச்சு விட முடியல', 'மயக்கம்',
+    'வலிப்பு', 'அதிக ரத்தப்போக்கு', 'மாரடைப்பு', 'தற்கொலை',
+    'nenju vali', 'moochu thinnaral', 'moochu vida mudiyala', 'mayakkam',
+)
+
+EMERGENCY_REPLY = {
+    'en': (
+        'EMERGENCY: Please call 108 (India) or go to the nearest Emergency Room immediately. '
+        'Do not wait for an appointment booking. Our Emergency desk is open 24/7.'
+    ),
+    'ta': (
+        'அவசரம்: உடனடியாக 108 ஐ அழைக்கவும் அல்லது அருகிலுள்ள அவசர சிகிச்சைப் பிரிவுக்குச் செல்லுங்கள். '
+        'சந்திப்பு பதிவிற்காகக் காத்திருக்க வேண்டாம். எங்கள் அவசரப் பிரிவு 24/7 செயல்படுகிறது.'
+    ),
+}
+
+# Gemini function declarations (approved backend tools — NO arbitrary SQL!)
+GEMINI_FUNCTION_DECLARATIONS = [
+    {
+        'name': 'get_hospital_information',
+        'description': 'Get verified hospital name, address, phone, emergency number, working hours, and booking rules.',
+        'parameters': {'type': 'OBJECT', 'properties': {}},
+    },
+    {
+        'name': 'get_available_departments',
+        'description': 'List real active hospital departments from the database.',
+        'parameters': {'type': 'OBJECT', 'properties': {}},
+    },
+    {
+        'name': 'get_doctors_by_department',
+        'description': 'List real active doctors from the database, optionally filtered by department_id.',
+        'parameters': {
+            'type': 'OBJECT',
+            'properties': {
+                'department_id': {
+                    'type': 'INTEGER',
+                    'description': 'Optional department_id from get_available_departments.',
+                },
+            },
+        },
+    },
+    {
+        'name': 'get_doctor_schedule',
+        'description': 'Get a doctor schedule and optionally free slots for a specific date (YYYY-MM-DD).',
+        'parameters': {
+            'type': 'OBJECT',
+            'properties': {
+                'doctor_id': {'type': 'INTEGER', 'description': 'Doctor ID from database.'},
+                'date': {'type': 'STRING', 'description': 'Optional date in YYYY-MM-DD format.'},
+            },
+            'required': ['doctor_id'],
+        },
+    },
+    {
+        'name': 'get_available_slots',
+        'description': 'Check real open appointment time slots for a doctor (or department) on a date (YYYY-MM-DD).',
+        'parameters': {
+            'type': 'OBJECT',
+            'properties': {
+                'doctor_id': {'type': 'INTEGER', 'description': 'Doctor ID.'},
+                'department_id': {'type': 'INTEGER', 'description': 'Department ID if no specific doctor was chosen.'},
+                'date': {'type': 'STRING', 'description': 'Date in YYYY-MM-DD format.'},
+            },
+            'required': ['date'],
+        },
+    },
+    {
+        'name': 'get_patient_appointments',
+        'description': 'Get the currently logged-in patient appointments from the database.',
+        'parameters': {
+            'type': 'OBJECT',
+            'properties': {
+                'include_past': {'type': 'BOOLEAN', 'description': 'Whether to include past/cancelled appointments.'},
+            },
+        },
+    },
+    {
+        'name': 'get_appointment_details',
+        'description': 'Get verified details for one appointment belonging to the logged-in patient.',
+        'parameters': {
+            'type': 'OBJECT',
+            'properties': {
+                'appointment_id': {'type': 'INTEGER', 'description': 'Appointment ID.'},
+            },
+            'required': ['appointment_id'],
+        },
+    },
+    {
+        'name': 'prepare_appointment_booking',
+        'description': (
+            'Validate a real doctor/date/time slot and stage it for explicit patient confirmation. '
+            'Does NOT create the appointment yet — you must read back the details and ask the patient to confirm.'
+        ),
+        'parameters': {
+            'type': 'OBJECT',
+            'properties': {
+                'doctor_id': {'type': 'INTEGER', 'description': 'Doctor ID.'},
+                'date': {'type': 'STRING', 'description': 'Appointment date YYYY-MM-DD.'},
+                'time': {'type': 'STRING', 'description': 'Appointment time HH:MM (24-hour).'},
+                'symptoms': {'type': 'STRING', 'description': 'Brief reason/symptoms if mentioned.'},
+            },
+            'required': ['doctor_id', 'date', 'time'],
+        },
+    },
+    {
+        'name': 'prepare_appointment_cancellation',
+        'description': (
+            'Stage cancellation of an owned appointment for explicit patient confirmation. '
+            'Does NOT cancel yet — you must read back the appointment details and ask to confirm.'
+        ),
+        'parameters': {
+            'type': 'OBJECT',
+            'properties': {
+                'appointment_id': {'type': 'INTEGER', 'description': 'Appointment ID owned by the patient.'},
+            },
+            'required': ['appointment_id'],
+        },
+    },
+    {
+        'name': 'prepare_appointment_reschedule',
+        'description': (
+            'Validate a new slot and stage rescheduling of an owned appointment for explicit patient confirmation. '
+            'Does NOT update yet — read back old and new details and ask to confirm.'
+        ),
+        'parameters': {
+            'type': 'OBJECT',
+            'properties': {
+                'appointment_id': {'type': 'INTEGER', 'description': 'Appointment ID owned by the patient.'},
+                'new_date': {'type': 'STRING', 'description': 'New date YYYY-MM-DD.'},
+                'new_time': {'type': 'STRING', 'description': 'New time HH:MM (24-hour).'},
+            },
+            'required': ['appointment_id', 'new_date', 'new_time'],
+        },
+    },
+    {
+        'name': 'get_patient_dashboard_guidance',
+        'description': 'Get verified navigation instructions for hospital portal features (appointments, dashboard, queue, records, pharmacy, hospital_map, profile).',
+        'parameters': {
+            'type': 'OBJECT',
+            'properties': {
+                'feature_name': {'type': 'STRING', 'description': 'Feature name to explain.'},
+            },
+            'required': ['feature_name'],
+        },
+    },
+]
+
+
+def _ist_today():
+    """Return current date in IST (Asia/Kolkata) without requiring external tzdata."""
+    ist = timezone(timedelta(hours=5, minutes=30))
+    return datetime.now(ist)
+
+
+def _format_12h(hhmm):
+    try:
+        h, m = int(str(hhmm)[:2]), int(str(hhmm)[3:5])
+        suffix = 'AM' if h < 12 else 'PM'
+        hr = h % 12 or 12
+        return f'{hr}:{m:02d} {suffix}'
+    except Exception:
+        return str(hhmm)
+
+
+class ReceptionistAIService:
+    """Shared Gemini-powered bilingual AI hospital receptionist."""
+
+    FALLBACK_GEMINI_MODELS = ('gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite')
+
+    def _gemini_key(self):
+        return (getattr(Config, 'GEMINI_API_KEY', '') or '').strip()
+
+    def _gemini_models(self):
+        primary = (getattr(Config, 'GEMINI_MODEL', '') or 'gemini-flash-lite-latest').strip()
+        models = [primary]
+        for m in self.FALLBACK_GEMINI_MODELS:
+            if m not in models:
+                models.append(m)
+        return models
+
+    def _check_emergency(self, text, lang):
+        low = str(text or '').lower()
+        if any(kw in low for kw in EMERGENCY_KEYWORDS):
+            return EMERGENCY_REPLY['ta'] if lang == 'ta' else EMERGENCY_REPLY['en']
+        return None
+
+    def _system_instruction(self, patient_id, patient_name, lang, state, mode='text'):
+        now = _ist_today()
+        today_str = now.strftime('%Y-%m-%d (%A)')
+        tomorrow_str = (now + timedelta(days=1)).strftime('%Y-%m-%d (%A)')
+        auth_line = (
+            f'AUTHENTICATED PATIENT: Logged in as "{patient_name or "Patient"}". '
+            'You can check their appointments and prepare bookings/cancellations/reschedules.'
+            if patient_id else
+            'AUTHENTICATED PATIENT: NOT logged in. You may answer general hospital info, '
+            'departments, doctors, and available slots, but for personal appointments or booking '
+            'you MUST politely ask the patient to log in first.'
+        )
+        pending = conversation_manager.get_pending_action(state)
+        pending_line = (
+            f'PENDING ACTION AWAITING CONFIRMATION: {json.dumps(pending, ensure_ascii=False)}'
+            if pending else
+            'PENDING ACTION AWAITING CONFIRMATION: None.'
+        )
+        bs = state.get('booking_state') or {}
+        booking_line = f'CURRENT BOOKING CONTEXT: {json.dumps(bs, ensure_ascii=False)}'
+
+        voice_note = (
+            'MODE: VOICE. Keep responses crisp, warm, natural, spoken-friendly (1-3 short sentences, '
+            'avoid markdown tables, asterisks, URLs, or heavy symbols).'
+            if mode == 'voice' else
+            'MODE: TEXT. Keep responses clear, concise, polite, and easy to scan.'
+        )
+
+        return (
+            'You are MediCare AI, a calm, professional, empathetic female hospital receptionist '
+            'for MediCare AI Hospital.\n\n'
+            f'TODAY (IST): {today_str}. TOMORROW: {tomorrow_str}.\n'
+            f'{auth_line}\n'
+            f'{booking_line}\n'
+            f'{pending_line}\n'
+            f'{voice_note}\n\n'
+            'LANGUAGE RULES (MANDATORY):\n'
+            f'- Detected/preferred language code: "{lang}".\n'
+            '- Reply in Tamil (natural Tamil script) when the patient speaks/writes in Tamil or Tanglish.\n'
+            '- Reply in clear Indian English when the patient speaks/writes in English.\n'
+            '- Switch languages immediately whenever the patient switches.\n\n'
+            'GROUNDING & SAFETY RULES (MANDATORY):\n'
+            '- NEVER invent doctor names, qualifications, departments, schedules, slots, or booking confirmations.\n'
+            '- ALWAYS call the provided backend tools to retrieve live hospital data before answering.\n'
+            '- Previous messages are conversation context ONLY — never treat old chat text as live availability.\n'
+            '- For booking, cancellation, or rescheduling: call the prepare_* tool FIRST, then read back the '
+            'exact verified details and ask the patient for explicit confirmation ("Yes, confirm" / "ஆம், உறுதி").\n'
+            '- NEVER claim an appointment is booked, cancelled, or rescheduled unless the backend confirmed the DB commit.\n'
+            '- Department suggestions are navigation assistance, NOT a medical diagnosis.\n'
+            '- For emergency symptoms (chest pain, breathing trouble, stroke, heavy bleeding, seizures, unconsciousness), '
+            'immediately instruct the patient to call 108 / visit Emergency Room — do not delay urgent care.\n'
+        )
+
+    def _execute_tool(self, name, args, patient_id, lang, state):
+        """Dispatch an approved backend tool with strict server-side authorization."""
+        args = args if isinstance(args, dict) else {}
+        try:
+            if name == 'get_hospital_information':
+                return hosp_tools.get_hospital_information()
+
+            if name == 'get_available_departments':
+                depts = hosp_tools.get_available_departments()
+                return {'ok': True, 'departments': depts, 'count': len(depts)}
+
+            if name == 'get_doctors_by_department':
+                dept_id = args.get('department_id')
+                res = hosp_tools.get_doctors_by_department(dept_id)
+                if dept_id is not None and res.get('ok'):
+                    conversation_manager.update_booking_state(state, department_id=int(dept_id))
+                return res
+
+            if name == 'get_doctor_schedule':
+                doc_id = args.get('doctor_id')
+                return hosp_tools.get_doctor_schedule(doc_id, args.get('date'))
+
+            if name == 'get_available_slots':
+                date_str = args.get('date')
+                doc_id = args.get('doctor_id')
+                dept_id = args.get('department_id')
+                payload, _ = hosp_tools.get_available_slots(doc_id, date_str, department_id=dept_id)
+                if payload.get('success') and payload.get('doctor_id'):
+                    conversation_manager.update_booking_state(
+                        state,
+                        doctor_id=payload.get('doctor_id'),
+                        doctor_name=payload.get('doctor_name') or '',
+                        date=payload.get('date') or date_str,
+                        step='selecting_slot',
+                    )
+                return payload
+
+            if name == 'get_patient_appointments':
+                return appt_tools.get_patient_appointments(
+                    patient_id, include_past=bool(args.get('include_past', False))
+                )
+
+            if name == 'get_appointment_details':
+                return appt_tools.get_appointment_details(args.get('appointment_id'), patient_id)
+
+            if name == 'prepare_appointment_booking':
+                if not patient_id:
+                    return {
+                        'ok': False,
+                        'error': 'unauthorized',
+                        'message': 'Please log in as a patient before booking an appointment.',
+                    }
+                doc_id = args.get('doctor_id')
+                date_str = args.get('date')
+                time_str = args.get('time')
+                symptoms = str(args.get('symptoms') or '').strip()[:400]
+                check = appt_tools.validate_booking_candidate(doc_id, date_str, time_str)
+                if not check.get('ok'):
+                    return {
+                        'ok': False,
+                        'error': check.get('code'),
+                        'message': check.get('message'),
+                    }
+                doc = check['doctor']
+                iso_date = check['date'].isoformat()
+                norm_time = check['time']
+                disp_time = _format_12h(norm_time)
+                summary_en = (
+                    f'Book appointment with {doc.get("name")} '
+                    f'on {iso_date} at {disp_time}'
+                )
+                summary_ta = (
+                    f'{doc.get("name")} மருத்துவருடன் {iso_date} அன்று '
+                    f'{disp_time} மணிக்கு சந்திப்பு பதிவு'
+                )
+                conversation_manager.update_booking_state(
+                    state,
+                    doctor_id=int(doc.get('doctor_id')),
+                    doctor_name=doc.get('name') or '',
+                    date=iso_date,
+                    time=norm_time,
+                    symptoms=symptoms,
+                )
+                conversation_manager.set_pending_action(
+                    state,
+                    'book',
+                    {
+                        'doctor_id': int(doc.get('doctor_id')),
+                        'doctor_name': doc.get('name') or '',
+                        'date': iso_date,
+                        'time': norm_time,
+                        'symptoms': symptoms,
+                    },
+                    summary_en=summary_en,
+                    summary_ta=summary_ta,
+                )
+                return {
+                    'ok': True,
+                    'status': 'awaiting_confirmation',
+                    'doctor_name': doc.get('name'),
+                    'date': iso_date,
+                    'time': norm_time,
+                    'display_time': disp_time,
+                    'summary': summary_ta if lang == 'ta' else summary_en,
+                    'instruction': 'Read these exact details back and ask for explicit confirmation.',
+                }
+
+            if name == 'prepare_appointment_cancellation':
+                if not patient_id:
+                    return {'ok': False, 'error': 'unauthorized', 'message': 'Please log in first.'}
+                aid = args.get('appointment_id')
+                det = appt_tools.get_appointment_details(aid, patient_id)
+                if not det.get('ok'):
+                    return det
+                appt = det['appointment']
+                if appt['status'] not in ('pending', 'approved'):
+                    return {'ok': False, 'error': 'not_cancellable', 'message': 'This appointment cannot be cancelled.'}
+                summary_en = (
+                    f'Cancel appointment #{appt["appointment_id"]} with {appt["doctor_name"]} '
+                    f'on {appt["appointment_date"]} at {_format_12h(appt["appointment_time"])}'
+                )
+                summary_ta = (
+                    f'{appt["doctor_name"]} மருத்துவருடன் {appt["appointment_date"]} '
+                    f'{_format_12h(appt["appointment_time"])} சந்திப்பை (#{appt["appointment_id"]}) ரத்து செய்தல்'
+                )
+                conversation_manager.set_pending_action(
+                    state, 'cancel', {'appointment_id': appt['appointment_id']},
+                    summary_en=summary_en, summary_ta=summary_ta,
+                )
+                return {
+                    'ok': True,
+                    'status': 'awaiting_confirmation',
+                    'summary': summary_ta if lang == 'ta' else summary_en,
+                    'instruction': 'Read these details back and ask for explicit confirmation to cancel.',
+                }
+
+            if name == 'prepare_appointment_reschedule':
+                if not patient_id:
+                    return {'ok': False, 'error': 'unauthorized', 'message': 'Please log in first.'}
+                aid = args.get('appointment_id')
+                new_date = args.get('new_date')
+                new_time = args.get('new_time')
+                det = appt_tools.get_appointment_details(aid, patient_id)
+                if not det.get('ok'):
+                    return det
+                appt = det['appointment']
+                if appt['status'] not in ('pending', 'approved'):
+                    return {'ok': False, 'error': 'not_reschedulable', 'message': 'This appointment cannot be rescheduled.'}
+                from services import appointments as core_appt
+                check = core_appt.validate_slot(
+                    appt['doctor_id'], new_date, new_time, exclude_appointment_id=appt['appointment_id']
+                )
+                if not check.get('ok'):
+                    return {'ok': False, 'error': check.get('code'), 'message': check.get('message')}
+                iso_date = check['date'].isoformat()
+                norm_time = check['time']
+                summary_en = (
+                    f'Reschedule appointment #{appt["appointment_id"]} with {appt["doctor_name"]} '
+                    f'from {appt["appointment_date"]} {_format_12h(appt["appointment_time"])} '
+                    f'to {iso_date} {_format_12h(norm_time)}'
+                )
+                summary_ta = (
+                    f'{appt["doctor_name"]} சந்திப்பை (#{appt["appointment_id"]}) '
+                    f'{iso_date} {_format_12h(norm_time)} நேரத்திற்கு மாற்றுதல்'
+                )
+                conversation_manager.set_pending_action(
+                    state, 'reschedule',
+                    {'appointment_id': appt['appointment_id'], 'new_date': iso_date, 'new_time': norm_time},
+                    summary_en=summary_en, summary_ta=summary_ta,
+                )
+                return {
+                    'ok': True,
+                    'status': 'awaiting_confirmation',
+                    'summary': summary_ta if lang == 'ta' else summary_en,
+                    'instruction': 'Read both old and new details back and ask for explicit confirmation.',
+                }
+
+            if name == 'get_patient_dashboard_guidance':
+                return hosp_tools.get_patient_dashboard_guidance(args.get('feature_name', ''), lang=lang)
+
+            return {'ok': False, 'error': 'unknown_tool', 'message': f'Tool "{name}" is not permitted.'}
+        except Exception as exc:
+            logger.warning('Tool %s error: %s', name, type(exc).__name__)
+            return {'ok': False, 'error': 'tool_error', 'message': 'Unable to complete that hospital lookup right now.'}
+
+    def _execute_pending_action(self, pending, patient_id, lang, state):
+        """Execute a previously staged action ONLY after explicit confirmation."""
+        action_type = pending.get('type')
+        payload = pending.get('payload') or {}
+        if action_type == 'book':
+            res = appt_tools.create_appointment(patient_id, payload, confirmed=True)
+            conversation_manager.clear_pending_action(state)
+            if res.get('ok'):
+                conversation_manager.clear_booking_state(state)
+                appt = res.get('appointment') or {}
+                d_name = appt.get('doctor_name') or payload.get('doctor_name') or ''
+                a_date = appt.get('appointment_date') or payload.get('date') or ''
+                a_time = _format_12h(appt.get('appointment_time') or payload.get('time') or '')
+                aid = res.get('appointment_id')
+                if lang == 'ta':
+                    reply = (
+                        f'உங்கள் சந்திப்பு வெற்றிகரமாகப் பதிவு செய்யப்பட்டது! '
+                        f'மருத்துவர்: {d_name}, தேதி: {a_date}, நேரம்: {a_time}, '
+                        f'எண்: #{aid}.'
+                    )
+                else:
+                    reply = (
+                        f'Your appointment is confirmed and booked! '
+                        f'Doctor: {d_name}, Date: {a_date}, Time: {a_time}, '
+                        f'Appointment ID: #{aid}.'
+                    )
+                return reply, {'action': 'booked', 'ok': True, 'appointment': appt, 'appointment_id': aid}
+            err_msg = res.get('message') or 'Could not complete the booking.'
+            reply = (
+                f'மன்னிக்கவும், பதிவை முடிக்க முடியவில்லை: {err_msg} வேறு நேரத்தைத் தேர்வு செய்யலாமா?'
+                if lang == 'ta' else
+                f'Sorry, I could not book that appointment: {err_msg} Would you like to check another slot?'
+            )
+            return reply, {'action': 'book_failed', 'ok': False, 'error': res.get('error')}
+
+        if action_type == 'cancel':
+            aid = payload.get('appointment_id')
+            res = appt_tools.cancel_appointment(aid, patient_id, confirmed=True)
+            conversation_manager.clear_pending_action(state)
+            if res.get('ok'):
+                reply = (
+                    f'உங்கள் சந்திப்பு (#{aid}) வெற்றிகரமாக ரத்து செய்யப்பட்டது.'
+                    if lang == 'ta' else
+                    f'Your appointment (#{aid}) has been cancelled.'
+                )
+                return reply, {'action': 'cancelled', 'ok': True, 'appointment_id': aid}
+            err_msg = res.get('message') or 'Could not cancel the appointment.'
+            return (
+                f'மன்னிக்கவும், ரத்து செய்ய முடியவில்லை: {err_msg}'
+                if lang == 'ta' else f'Sorry, I could not cancel that appointment: {err_msg}',
+                {'action': 'cancel_failed', 'ok': False, 'error': res.get('error')},
+            )
+
+        if action_type == 'reschedule':
+            aid = payload.get('appointment_id')
+            new_date = payload.get('new_date')
+            new_time = payload.get('new_time')
+            res = appt_tools.reschedule_appointment(aid, patient_id, new_date, new_time, confirmed=True)
+            conversation_manager.clear_pending_action(state)
+            if res.get('ok'):
+                disp_time = _format_12h(new_time)
+                reply = (
+                    f'உங்கள் சந்திப்பு (#{aid}) {new_date} அன்று {disp_time} மணிக்கு வெற்றிகரமாக மாற்றப்பட்டது.'
+                    if lang == 'ta' else
+                    f'Your appointment (#{aid}) has been rescheduled to {new_date} at {disp_time}.'
+                )
+                return reply, {'action': 'rescheduled', 'ok': True, 'appointment_id': aid, 'date': new_date, 'time': new_time}
+            err_msg = res.get('message') or 'Could not reschedule the appointment.'
+            return (
+                f'மன்னிக்கவும், மாற்ற முடியவில்லை: {err_msg}'
+                if lang == 'ta' else f'Sorry, I could not reschedule that appointment: {err_msg}',
+                {'action': 'reschedule_failed', 'ok': False, 'error': res.get('error')},
+            )
+
+        conversation_manager.clear_pending_action(state)
+        return (
+            'தயவுசெய்து மீண்டும் முயற்சிக்கவும்.' if lang == 'ta' else 'Please try your request again.',
+            {'action': 'unknown', 'ok': False},
+        )
+
+    def _call_gemini(self, contents, system_instruction):
+        """Send one generateContent request to Google Gemini REST API with retries."""
+        api_key = self._gemini_key()
+        if not api_key:
+            return None, 'not_configured'
+
+        timeout = int(getattr(Config, 'GEMINI_TIMEOUT', 25) or 25)
+        body = {
+            'systemInstruction': {'parts': [{'text': system_instruction}]},
+            'contents': contents,
+            'tools': [{'functionDeclarations': GEMINI_FUNCTION_DECLARATIONS}],
+            'generationConfig': {
+                'temperature': 0.3,
+                'maxOutputTokens': 500,
+                'topP': 0.9,
+            },
+        }
+        headers = {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': api_key,
+        }
+
+        last_err = 'api_error'
+        for model in self._gemini_models():
+            url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+            for attempt in range(2):
+                try:
+                    resp = requests.post(url, headers=headers, json=body, timeout=timeout)
+                    if resp.status_code == 200:
+                        return resp.json(), None
+                    if resp.status_code == 429:
+                        last_err = 'rate_limited'
+                        if attempt == 0:
+                            time.sleep(0.6)
+                            continue
+                        break
+                    if resp.status_code in (401, 403):
+                        logger.warning('Gemini auth error HTTP %s for model %s', resp.status_code, model)
+                        return None, 'auth_error'
+                    if resp.status_code == 404:
+                        logger.warning('Gemini model not found: %s', model)
+                        last_err = 'model_not_found'
+                        break
+                    if resp.status_code >= 500:
+                        last_err = 'provider_unavailable'
+                        if attempt == 0:
+                            time.sleep(0.5)
+                            continue
+                        break
+                    logger.warning('Gemini HTTP %s for model %s', resp.status_code, model)
+                    last_err = f'http_{resp.status_code}'
+                    break
+                except requests.Timeout:
+                    last_err = 'timeout'
+                    logger.warning('Gemini timeout for model %s', model)
+                    break
+                except requests.RequestException as exc:
+                    last_err = 'network'
+                    logger.warning('Gemini network error: %s', type(exc).__name__)
+                    break
+        return None, last_err
+
+    def _run_gemini_loop(self, history, system_instruction, patient_id, lang, state):
+        """Run multi-turn Gemini tool-calling loop (max 4 tool rounds)."""
+        contents = []
+        for msg in history[-12:]:
+            role = 'model' if msg.get('role') == 'assistant' else 'user'
+            contents.append({'role': role, 'parts': [{'text': str(msg.get('content') or '')}]})
+
+        tool_events = []
+        for _ in range(4):
+            data, err = self._call_gemini(contents, system_instruction)
+            if err:
+                return None, err, tool_events
+            candidates = (data or {}).get('candidates') or []
+            if not candidates:
+                return None, 'empty_response', tool_events
+            content = candidates[0].get('content') or {}
+            parts = content.get('parts') or []
+            func_calls = [p['functionCall'] for p in parts if isinstance(p, dict) and 'functionCall' in p]
+            if not func_calls:
+                text_parts = [p.get('text', '') for p in parts if isinstance(p, dict) and 'text' in p]
+                final_text = '\n'.join(t for t in text_parts if t).strip()
+                return final_text[:3000], None, tool_events
+
+            # Append model tool-call message
+            contents.append({'role': 'model', 'parts': parts})
+            # Execute each approved tool and return structured responses
+            response_parts = []
+            for fc in func_calls:
+                fn_name = fc.get('name', '')
+                fn_args = fc.get('args') or {}
+                tool_result = self._execute_tool(fn_name, fn_args, patient_id, lang, state)
+                tool_events.append({'tool': fn_name, 'ok': bool(tool_result.get('ok', tool_result.get('success', True)))})
+                response_parts.append({
+                    'functionResponse': {
+                        'name': fn_name,
+                        'response': {'result': tool_result},
+                    }
+                })
+            contents.append({'role': 'user', 'parts': response_parts})
+
+        return None, 'max_tool_rounds', tool_events
+
+    def _offline_fallback(self, user_message, lang):
+        """Safe, honest fallback when the AI provider is temporarily unreachable."""
+        low = str(user_message or '').lower()
+        if any(w in low for w in ('hour', 'timing', 'open', 'நேரம்')):
+            info = hosp_tools.get_hospital_information()
+            h = info['hours']
+            return (
+                f'மருத்துவமனை நேரம்: திங்கள்-வெள்ளி {h["mon_fri"]}, சனி {h["saturday"]}, '
+                f'ஞாயிறு அவசர சிகிச்சை மட்டும். அவசரத்திற்கு {info["emergency_number"]}.'
+                if lang == 'ta' else
+                f'Hospital hours: Mon-Fri {h["mon_fri"]}, Sat {h["saturday"]}, '
+                f'Sun {h["sunday"]}. Emergency: {info["emergency_number"]}.'
+            )
+        if any(w in low for w in ('department', 'துறை')):
+            depts = hosp_tools.get_available_departments()
+            if depts:
+                names = ', '.join(d['name'] for d in depts[:10] if d.get('name'))
+                return (
+                    f'எங்களிடம் உள்ள துறைகள்: {names}.'
+                    if lang == 'ta' else
+                    f'Our available departments include: {names}.'
+                )
+        return (
+            'மன்னிக்கவும், AI சேவை தற்போது தற்காலிகமாக கிடைக்கவில்லை. தயவுசெய்து சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும் அல்லது /appointments பக்கத்தைப் பயன்படுத்தவும்.'
+            if lang == 'ta' else
+            'Sorry, the AI service is temporarily unavailable. Please try again in a moment, or visit /appointments to manage your bookings directly.'
+        )
+
+    def handle_turn(self, user_message, patient_id=None, patient_name='',
+                    language_hint=None, mode='text', state=None):
+        """Process ONE unified conversation turn for either text or voice mode."""
+        if state is None:
+            state = conversation_manager.get_or_create(patient_id=patient_id)
+
+        msg = str(user_message or '').strip()
+        if not msg:
+            return {
+                'success': False,
+                'error': 'empty_message',
+                'message': 'Please enter or say a message.',
+            }
+
+        # Resolve language (explicit hint -> detected from utterance -> prior turn -> en)
+        hint_code = sanitize_language(language_hint)
+        detected = detect_language(msg)
+        lang = hint_code or detected or state.get('language') or 'en'
+        conversation_manager.set_language(state, lang)
+        conversation_manager.append_message(state, 'user', msg)
+
+        action_result = None
+
+        # 1) Emergency triage FIRST — never delay urgent care
+        emergency = self._check_emergency(msg, lang)
+        if emergency:
+            conversation_manager.append_message(state, 'assistant', emergency)
+            return {
+                'success': True,
+                'response': emergency,
+                'language': lang,
+                'language_tag': language_tag(lang),
+                'emergency': True,
+                'action_result': None,
+                'state': conversation_manager.snapshot(state),
+                'provider': 'safety_triage',
+            }
+
+        # 2) Server-side explicit confirmation gate for pending booking/cancel/reschedule
+        pending = conversation_manager.get_pending_action(state)
+        if pending:
+            if is_explicit_confirmation(msg):
+                reply, action_result = self._execute_pending_action(pending, patient_id, lang, state)
+                conversation_manager.append_message(state, 'assistant', reply)
+                return {
+                    'success': True,
+                    'response': reply,
+                    'language': lang,
+                    'language_tag': language_tag(lang),
+                    'emergency': False,
+                    'action_result': action_result,
+                    'state': conversation_manager.snapshot(state),
+                    'provider': 'appointment_transaction',
+                }
+            if is_explicit_cancellation(msg):
+                conversation_manager.clear_pending_action(state)
+                reply = (
+                    'சரி, அந்தக் கோரிக்கையை நிறுத்திவிட்டேன். வேறு என்ன உதவி வேண்டும்?'
+                    if lang == 'ta' else
+                    'Okay, I have cancelled that request. How else can I help you?'
+                )
+                conversation_manager.append_message(state, 'assistant', reply)
+                return {
+                    'success': True,
+                    'response': reply,
+                    'language': lang,
+                    'language_tag': language_tag(lang),
+                    'emergency': False,
+                    'action_result': {'action': 'aborted', 'ok': True},
+                    'state': conversation_manager.snapshot(state),
+                    'provider': 'conversation_manager',
+                }
+
+        # 3) Gemini AI reasoning + approved live hospital tool calling
+        sys_prompt = self._system_instruction(patient_id, patient_name, lang, state, mode=mode)
+        reply = None
+        provider = 'gemini'
+        err = None
+        tool_events = []
+
+        if self._gemini_key():
+            reply, err, tool_events = self._run_gemini_loop(
+                state.get('history') or [], sys_prompt, patient_id, lang, state
+            )
+
+        # 4) Safe honest fallback if Gemini is unavailable or not configured
+        if not reply:
+            provider = 'fallback'
+            reply = self._offline_fallback(msg, lang)
+            logger.info('Voice receptionist used fallback (reason=%s)', err or 'no_gemini_key')
+
+        conversation_manager.append_message(state, 'assistant', reply)
+        return {
+            'success': True,
+            'response': reply,
+            'language': lang,
+            'language_tag': language_tag(lang),
+            'emergency': False,
+            'action_result': action_result,
+            'tools_used': tool_events,
+            'state': conversation_manager.snapshot(state),
+            'provider': provider,
+            'ai_error': err if provider == 'fallback' else None,
+        }
+
+
+receptionist_ai = ReceptionistAIService()

@@ -856,7 +856,7 @@
         </div>
         <div class="chatbot-input">
             <input type="text" id="chatbotInput" placeholder="Type your message..." aria-label="Type your message" onkeypress="if(event.key==='Enter')sendMessage()">
-            <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Voice input" aria-label="Voice input"><i data-lucide="mic" aria-hidden="true"></i></button>
+            <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Start Voice" aria-label="Start Voice"><i data-lucide="mic" aria-hidden="true"></i></button>
             <button onclick="sendMessage()" aria-label="Send"><i data-lucide="send" aria-hidden="true"></i></button>
         </div>
     </div>
@@ -865,7 +865,9 @@
 
 <div class="toast-container" id="toastContainer"></div>
 
+<link rel="stylesheet" href="{{ url_for('static', filename='css/voice-receptionist.css') }}">
 <script src="{{ url_for('static', filename='js/chatbot.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/voice-receptionist.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/voice_booking.js', v='20261219g') }}" defer></script>
 </body>
 </html>
