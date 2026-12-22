@@ -1630,6 +1630,63 @@ export class EnhancedNPCSystem {
     this.playerPos = new THREE.Vector3();
     this.initialized = false;
     this.spawnConfig = this._createSpawnConfig();
+
+    // Soft blob contact shadows keep characters visually planted on the tiled
+    // floor even when the shadow map is disabled on low-end machines.
+    this._shadowMesh = null;
+    this._shadowDummy = new THREE.Object3D();
+  }
+
+  _initContactShadows() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(10,20,22,0.95)');
+    grad.addColorStop(0.55, 'rgba(10,20,22,0.5)');
+    grad.addColorStop(1, 'rgba(10,20,22,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    const geo = new THREE.PlaneGeometry(1.2, 1.2);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, opacity: 0.52, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    const inst = new THREE.InstancedMesh(geo, mat, 128);
+    inst.name = 'NPC_CONTACT_SHADOWS';
+    inst.renderOrder = 1;
+    inst.frustumCulled = false;
+    inst.count = 0;
+    this.scene.add(inst);
+    this._shadowMesh = inst;
+  }
+
+  _updateContactShadows(playerPos) {
+    if (!this._shadowMesh) this._initContactShadows();
+    const inst = this._shadowMesh;
+    const d = this._shadowDummy;
+    let idx = 0;
+    const cap = inst.instanceMatrix.count;
+    const put = (x, z, s) => {
+      if (idx >= cap) return;
+      d.position.set(x, 0.012, z);
+      d.scale.set(s, 1, s);
+      d.updateMatrix();
+      inst.setMatrixAt(idx++, d.matrix);
+    };
+    if (playerPos) put(playerPos.x, playerPos.z, 0.82);
+    for (const npc of this.npcs) {
+      const root = npc.character && npc.character.root;
+      if (!root || !root.visible) continue;
+      const p = root.position;
+      const isChild = /child/i.test(npc.role || '') || (npc.character && npc.character.modelName && /Child/i.test(npc.character.modelName));
+      const s = npc.state === 'sitting' ? 0.66 : (isChild ? 0.5 : 0.74);
+      put(p.x, p.z, s);
+    }
+    inst.count = idx;
+    inst.instanceMatrix.needsUpdate = true;
   }
 
   async initialize() {
@@ -2291,6 +2348,9 @@ export class EnhancedNPCSystem {
         root.visible = showAll || (dx * dx + dz * dz) < maxDist2;
       }
     }
+
+    // Grounding shadows under the player + every visible character.
+    this._updateContactShadows(playerPos);
 
     // NPCs open room doors as they walk through them and let them swing shut
     this._updateDoors(dt, playerPos);

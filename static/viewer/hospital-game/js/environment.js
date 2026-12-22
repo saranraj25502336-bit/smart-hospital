@@ -43,6 +43,254 @@ function coloredGeo(srcGeo, color, matrix) {
   return g;
 }
 
+// --- procedural PBR surface textures ------------------------------------------
+// The hospital GLB ships without image textures, so surfaces look like flat
+// untextured plastic. These small canvas textures (generated once at load)
+// give floors real grout lines / gloss variation and add subtle grain to wood,
+// walls and fabric. They are shared across every mesh that uses the material.
+const TEXTURED_MAT_NAMES = new Set([
+  'ceramic_tile', 'lobby_floor', 'wood_laminate', 'painted_plaster', 'fabric', 'medical_upholstery',
+]);
+
+function seededRandom(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function makeCanvasTexture(size, draw, { srgb = true, anisotropy = 4 } = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  draw(canvas.getContext('2d'), size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  if ('colorSpace' in tex) tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.anisotropy = anisotropy;
+  return tex;
+}
+
+// World-space triplanar UVs (in metres) so tile size is consistent everywhere.
+function makeWorldUV(g) {
+  if (!g.attributes.normal) g.computeVertexNormals();
+  const pos = g.attributes.position;
+  const nor = g.attributes.normal;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const nx = Math.abs(nor.getX(i)), ny = Math.abs(nor.getY(i)), nz = Math.abs(nor.getZ(i));
+    let u, v;
+    if (ny >= nx && ny >= nz) { u = x; v = z; }        // floors / ceilings
+    else if (nx >= nz) { u = z; v = y; }               // walls facing X
+    else { u = x; v = y; }                             // walls facing Z
+    uv[i * 2] = u;
+    uv[i * 2 + 1] = v;
+  }
+  return new THREE.BufferAttribute(uv, 2);
+}
+
+// White glazed porcelain floor tiles: 2x2 tiles per texture with light grey
+// grout, per-tile tone variation, faint stone veining and bevelled edges.
+function makeTileTextureSet(seed, tileMeters, anisotropy) {
+  const SIZE = 512, N = 2, CELL = SIZE / N, GROUT = 5;
+  const rnd = seededRandom(seed);
+  const tones = [];
+  for (let i = 0; i < N * N; i++) tones.push({ v: rnd() });
+
+  const map = makeCanvasTexture(SIZE, (ctx) => {
+    ctx.fillStyle = '#798583';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    for (let ty = 0; ty < N; ty++) {
+      for (let tx = 0; tx < N; tx++) {
+        const t = tones[ty * N + tx];
+        const x = tx * CELL + GROUT / 2, y = ty * CELL + GROUT / 2;
+        const w = CELL - GROUT, h = CELL - GROUT;
+        const c = Math.round(235 + t.v * 6);
+        ctx.fillStyle = `rgb(${c - 2},${c},${c})`;
+        ctx.fillRect(x, y, w, h);
+
+        const tr = seededRandom(seed * 31 + ty * 7 + tx * 13 + 5);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        // Soft cloudy polishing marks
+        for (let k = 0; k < 5; k++) {
+          const gx = x + tr() * w, gy = y + tr() * h, rad = 30 + tr() * 75;
+          const grad = ctx.createRadialGradient(gx, gy, 0, gx, gy, rad);
+          const light = tr() > 0.45;
+          grad.addColorStop(0, light ? 'rgba(255,255,255,0.20)' : 'rgba(212,221,220,0.16)');
+          grad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(gx - rad, gy - rad, rad * 2, rad * 2);
+        }
+        // Faint marble veining
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          let px = x + tr() * w, py = y - 4;
+          ctx.moveTo(px, py);
+          while (py < y + h + 4) {
+            px += (tr() - 0.5) * 30;
+            py += 14 + tr() * 22;
+            ctx.lineTo(px, py);
+          }
+          ctx.strokeStyle = 'rgba(170,182,180,' + (0.24 + tr() * 0.16).toFixed(2) + ')';
+          ctx.lineWidth = 0.9 + tr() * 1.0;
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Micro-bevel: soft highlight on the top/left edge, shade bottom/right
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x + 1.5, y + h - 2);
+        ctx.lineTo(x + 1.5, y + 1.5);
+        ctx.lineTo(x + w - 2, y + 1.5);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(92,106,104,0.55)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x + w - 1.5, y + 2);
+        ctx.lineTo(x + w - 1.5, y + h - 1.5);
+        ctx.lineTo(x + 2, y + h - 1.5);
+        ctx.stroke();
+      }
+    }
+  }, { srgb: true, anisotropy });
+
+  // Roughness: tiles glossy (~0.13), grout matte (~0.88)
+  const roughnessMap = makeCanvasTexture(SIZE, (ctx) => {
+    ctx.fillStyle = '#e2e2e2';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    for (let ty = 0; ty < N; ty++) {
+      for (let tx = 0; tx < N; tx++) {
+        const x = tx * CELL + GROUT / 2, y = ty * CELL + GROUT / 2;
+        const w = CELL - GROUT, h = CELL - GROUT;
+        ctx.fillStyle = 'rgb(36,36,36)';
+        ctx.fillRect(x, y, w, h);
+        const tr = seededRandom(seed * 17 + ty * 5 + tx * 11 + 3);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        for (let k = 0; k < 7; k++) {
+          const gx = x + tr() * w, gy = y + tr() * h, rad = 16 + tr() * 46;
+          const grad = ctx.createRadialGradient(gx, gy, 0, gx, gy, rad);
+          grad.addColorStop(0, `rgba(96,96,96,${0.10 + tr() * 0.08})`);
+          grad.addColorStop(1, 'rgba(96,96,96,0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(gx - rad, gy - rad, rad * 2, rad * 2);
+        }
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(150,150,150,0.5)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+      }
+    }
+  }, { srgb: false, anisotropy: 2 });
+
+  // Bump: raised tile faces with a bevelled edge dropping into the grout
+  const bumpMap = makeCanvasTexture(SIZE, (ctx) => {
+    ctx.fillStyle = '#242424';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    for (let ty = 0; ty < N; ty++) {
+      for (let tx = 0; tx < N; tx++) {
+        const x = tx * CELL + GROUT / 2, y = ty * CELL + GROUT / 2;
+        const w = CELL - GROUT, h = CELL - GROUT;
+        ctx.fillStyle = '#8e8e8e';
+        ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+        ctx.fillStyle = '#c6c6c6';
+        ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
+        ctx.fillStyle = '#d6d6d6';
+        ctx.fillRect(x + 8, y + 8, w - 16, h - 16);
+      }
+    }
+  }, { srgb: false, anisotropy: 2 });
+
+  const repeat = 1 / (N * tileMeters);
+  for (const t of [map, roughnessMap, bumpMap]) t.repeat.set(repeat, repeat);
+  return { map, roughnessMap, bumpMap, tileMeters };
+}
+
+// Warm oak wood laminate with plank seams and fine grain.
+function makeWoodTextureSet(anisotropy) {
+  const SIZE = 256;
+  const map = makeCanvasTexture(SIZE, (ctx) => {
+    const rnd = seededRandom(101);
+    ctx.fillStyle = '#b48a5c';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    const planks = 4, pw = SIZE / planks;
+    for (let p = 0; p < planks; p++) {
+      const x = p * pw;
+      const tone = (rnd() - 0.5) * 26;
+      ctx.fillStyle = `rgb(${Math.round(180 + tone)},${Math.round(138 + tone * 0.8)},${Math.round(92 + tone * 0.6)})`;
+      ctx.fillRect(x + 1, 0, pw - 2, SIZE);
+      for (let k = 0; k < 11; k++) {
+        ctx.beginPath();
+        let gx = x + 4 + rnd() * (pw - 8), gy = 0;
+        ctx.moveTo(gx, gy);
+        while (gy < SIZE) {
+          gy += 12 + rnd() * 16;
+          gx += (rnd() - 0.5) * 4;
+          ctx.lineTo(gx, gy);
+        }
+        ctx.strokeStyle = `rgba(${Math.round(100 + rnd() * 30)},${Math.round(70 + rnd() * 20)},${Math.round(40 + rnd() * 15)},${(0.18 + rnd() * 0.16).toFixed(2)})`;
+        ctx.lineWidth = 0.8 + rnd();
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(84,58,34,0.55)';
+      ctx.fillRect(x, 0, 1.5, SIZE);
+    }
+  }, { srgb: true, anisotropy });
+  map.repeat.set(1 / 1.2, 1 / 1.2);
+  return { map };
+}
+
+// Clean satin wall paint with very soft roller mottling.
+function makePlasterTextureSet(anisotropy) {
+  const SIZE = 256;
+  const map = makeCanvasTexture(SIZE, (ctx) => {
+    const rnd = seededRandom(202);
+    ctx.fillStyle = '#edf1ee';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    for (let i = 0; i < 320; i++) {
+      const x = rnd() * SIZE, y = rnd() * SIZE, r = 8 + rnd() * 30;
+      const light = rnd() > 0.5;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, light ? 'rgba(255,255,255,0.08)' : 'rgba(205,212,209,0.06)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  }, { srgb: true, anisotropy });
+  map.repeat.set(1 / 2.6, 1 / 2.6);
+  return { map };
+}
+
+// Fine woven fabric / upholstery micro-pattern (tinted by the material colour).
+function makeWeaveTextureSet(anisotropy) {
+  const SIZE = 128;
+  const draw = (ctx) => {
+    ctx.fillStyle = '#ededed';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    for (let y = 0; y < SIZE; y += 4) {
+      ctx.fillStyle = (y / 4) % 2 ? 'rgba(180,180,180,0.55)' : 'rgba(255,255,255,0.6)';
+      ctx.fillRect(0, y, SIZE, 1.4);
+    }
+    for (let x = 0; x < SIZE; x += 4) {
+      ctx.fillStyle = (x / 4) % 2 ? 'rgba(165,165,165,0.45)' : 'rgba(255,255,255,0.5)';
+      ctx.fillRect(x, 0, 1.4, SIZE);
+    }
+  };
+  const map = makeCanvasTexture(SIZE, draw, { srgb: true, anisotropy });
+  const bumpMap = makeCanvasTexture(SIZE, draw, { srgb: false, anisotropy: 2 });
+  map.repeat.set(1 / 0.16, 1 / 0.16);
+  bumpMap.repeat.set(1 / 0.16, 1 / 0.16);
+  return { map, bumpMap };
+}
+
 export class Environment {
   constructor(scene, renderer) {
     this.scene = scene;
@@ -144,6 +392,10 @@ export class Environment {
       materialNames.add(mat.name || '');
       const g = geo.clone();
       g.applyMatrix4(obj.matrixWorld);
+      // Textured surfaces need world-space UVs (the source model has none).
+      if (TEXTURED_MAT_NAMES.has((mat.name || '').toLowerCase())) {
+        g.setAttribute('uv', makeWorldUV(g));
+      }
       if (!staticByMat.has(mat.uuid)) staticByMat.set(mat.uuid, { mat, geos: [] });
       staticByMat.get(mat.uuid).geos.push(g);
     }
@@ -347,6 +599,32 @@ export class Environment {
     this.ready = true;
   }
 
+  _getProceduralTextures() {
+    if (this._tex) return this._tex;
+    const maxAniso = (this.renderer && this.renderer.capabilities && this.renderer.capabilities.getMaxAnisotropy)
+      ? this.renderer.capabilities.getMaxAnisotropy() : 4;
+    const aniso = Math.min(8, Math.max(1, maxAniso));
+    this._tex = {
+      tileRoom: makeTileTextureSet(7, 0.8, aniso),      // 80 cm white porcelain (rooms/corridors)
+      tileLobby: makeTileTextureSet(23, 1.2, aniso),    // 120 cm large-format lobby tiles
+      wood: makeWoodTextureSet(aniso),
+      plaster: makePlasterTextureSet(aniso),
+      weave: makeWeaveTextureSet(aniso),
+    };
+    return this._tex;
+  }
+
+  _applyTileTextures(m, set) {
+    m.map = set.map;
+    m.roughnessMap = set.roughnessMap;
+    m.bumpMap = set.bumpMap;
+    m.bumpScale = 0.014;
+    m.color.set(0xffffff);
+    m.roughness = 1.0;      // driven by the roughness map (tiles glossy, grout matte)
+    m.metalness = 0.03;
+    m.envMapIntensity = 1.15;
+  }
+
   tuneMaterial(m) {
     if (!m) return;
     const n = (m.name || '').toLowerCase();
@@ -380,35 +658,41 @@ export class Environment {
       m.roughness = 0.32;
       m.envMapIntensity = 1.4;
     } else if (n === 'ceramic_tile') {
-      m.roughness = 0.16;
-      m.metalness = 0.04;
-      m.envMapIntensity = 1.25;
+      // Bright white glazed porcelain tiles with visible grout (rooms & corridors)
+      this._applyTileTextures(m, this._getProceduralTextures().tileRoom);
     } else if (n === 'lobby_floor') {
-      m.roughness = 0.18;
-      m.metalness = 0.05;
-      m.envMapIntensity = 1.32;
+      // Large-format polished white lobby tiles
+      this._applyTileTextures(m, this._getProceduralTextures().tileLobby);
     } else if (n === 'polished_concrete') {
-      m.roughness = 0.32;
+      m.color.set(0xc9cfcc);
+      m.roughness = 0.3;
       m.metalness = 0.06;
-      m.envMapIntensity = 1.0;
+      m.envMapIntensity = 1.1;
     } else if (n === 'wood_laminate') {
+      m.map = this._getProceduralTextures().wood.map;
+      m.color.set(0xffffff);
       m.roughness = 0.42;
       m.metalness = 0.02;
-      m.envMapIntensity = 0.85;
+      m.envMapIntensity = 0.9;
     } else if (n === 'medical_plastic') {
-      m.roughness = 0.34;
+      m.roughness = 0.26;
       m.metalness = 0.02;
-      m.envMapIntensity = 0.95;
+      m.envMapIntensity = 1.1;
     } else if (n === 'medical_upholstery') {
-      m.roughness = 0.52;
+      const w = this._getProceduralTextures().weave;
+      m.map = w.map;
+      m.bumpMap = w.bumpMap;
+      m.bumpScale = 0.004;
+      m.roughness = 0.58;
       m.metalness = 0.0;
       m.envMapIntensity = 0.7;
     } else if (n === 'painted_plaster') {
-      // Balanced neutral off-white wall tone
-      m.color.offsetHSL(0.01, 0.02, 0.01);
-      m.roughness = 0.82;
+      // Clean warm-white satin wall paint with faint roller texture
+      m.map = this._getProceduralTextures().plaster.map;
+      m.color.set(0xffffff);
+      m.roughness = 0.84;
       m.metalness = 0.0;
-      m.envMapIntensity = 0.55;
+      m.envMapIntensity = 0.6;
     } else if (n === 'wall_accent_public') {
       m.color.set('#55ab9e');
       m.roughness = 0.66;
@@ -435,6 +719,10 @@ export class Environment {
       m.metalness = 0.12;
       m.envMapIntensity = 0.9;
     } else if (n === 'fabric') {
+      const w = this._getProceduralTextures().weave;
+      m.map = w.map;
+      m.bumpMap = w.bumpMap;
+      m.bumpScale = 0.004;
       m.roughness = 0.94;
       m.metalness = 0.0;
       m.envMapIntensity = 0.32;

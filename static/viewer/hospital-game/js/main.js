@@ -1,17 +1,17 @@
 // SM Smart Hospital - Third-person hospital exploration game bootstrap.
 import * as THREE from 'three';
-import { Environment, meshoptReady } from './environment.js?v=10';
+import { Environment, meshoptReady } from './environment.js?v=12';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
 import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=18';
 import { WheelchairPair } from './wheelchair.js?v=5';
 import { WaitingPeople } from './waiting-people.js?v=4';
 import { InteractionSystem } from './interactions.js?v=7';
-import { EnhancedNPCSystem } from './npcs-enhanced.js?v=12';
+import { EnhancedNPCSystem } from './npcs-enhanced.js?v=14';
 import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=11';
 import { AmbientAudio } from './audio.js?v=5';
 import { InputController } from './input.js?v=6';
-import { HospitalProps } from './props.js?v=11';
+import { HospitalProps } from './props.js?v=12';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
@@ -33,7 +33,7 @@ const lowEndCpu = (navigator.hardwareConcurrency || 8) <= 4;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowEndCpu, powerPreference: 'high-performance' });
 renderer.setClearColor(0xdfeaee, 1);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 0.88;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -41,9 +41,9 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xdce8ec);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.08, 240);
 
-const hemi = new THREE.HemisphereLight(0xf5f9fa, 0x9ea8a5, 0.85);
+const hemi = new THREE.HemisphereLight(0xf5f9fa, 0x9ea8a5, 0.74);
 scene.add(hemi);
-const keyLight = new THREE.DirectionalLight(0xfff8ee, 1.82);
+const keyLight = new THREE.DirectionalLight(0xfff8ee, 1.62);
 keyLight.position.set(24, 36, 18);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);

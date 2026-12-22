@@ -251,8 +251,8 @@ function configureMesh(obj, castShadows = true) {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
       if (!m) continue;
-      if ('envMapIntensity' in m) m.envMapIntensity = 0.75;
-      if (m.map && 'anisotropy' in m.map) m.map.anisotropy = 2;
+      if ('envMapIntensity' in m) m.envMapIntensity = 0.95;
+      if (m.map && 'anisotropy' in m.map) m.map.anisotropy = 4;
     }
   });
 }
