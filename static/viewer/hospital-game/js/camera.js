@@ -133,13 +133,13 @@ function buildCinematicTour() {
   add([-21.05, 1.74, 15.3], cw, 0.22, 44);
 
   // --- Cross the lobby towards the east cafe ---
-  add([-18.3, 1.82, 15.0], [-11, 1.35, 15.2], 0.55, 52);
-  add([-13.0, 1.84, 15.0], [-6, 1.35, 13.8], 0.72, 52);
-  add([-7.0, 1.85, 14.8], [0, 1.4, 13.5], 0.82, 52);
-  add([-1.5, 1.85, 14.8], [5, 1.4, 13.8], 0.82, 52);
-  add([4.0, 1.85, 14.9], [10, 1.35, 14.2], 0.76, 52);
-  add([10.0, 1.85, 15.0], [16, 1.35, 14.0], 0.76, 52);
-  add([16.0, 1.85, 14.9], [21, 1.25, 15.2], 0.62, 50);
+  add([-18.3, 1.82, 15.0], [-11, 1.35, 13.8], 0.55, 52);
+  add([-13.0, 1.84, 14.0], [-6, 1.35, 13.55], 0.72, 52);
+  add([-7.0, 1.85, 13.55], [0, 1.4, 13.5], 0.82, 52);
+  add([-1.5, 1.85, 13.5], [5, 1.4, 13.6], 0.82, 52);
+  add([4.0, 1.85, 13.55], [10, 1.35, 13.7], 0.76, 52);
+  add([10.0, 1.85, 13.7], [16, 1.35, 14.0], 0.76, 52);
+  add([16.0, 1.85, 14.2], [21, 1.25, 15.2], 0.62, 50);
   add([19.5, 1.82, 15.15], [23.7, 1.1, 15.25], 0.42, 46);
 
   // --- East cafe: slow centred orbit around the four people talking ---
@@ -415,6 +415,11 @@ export class CinematicOverviewCamera {
     this._tourKeyU = [];
     this._cPos = new THREE.Vector3();
     this._cLook = new THREE.Vector3();
+    // Premium gimbal feel: banks gently into turns, breathes the lens and lifts
+    // slightly on the move (drone-orbit + dolly + crane mix).
+    this._cineRoll = 0;
+    this._cPrev = new THREE.Vector3();
+    this._cNext = new THREE.Vector3();
   }
 
   get preset() {
@@ -688,7 +693,9 @@ export class CinematicOverviewCamera {
     // Interactive wheel / button zoom adjusts the lens while keeping the
     // camera on its collision-free path.
     const shotFov = this._tourFovAt(this.tourU);
-    this.fov = THREE.MathUtils.clamp(shotFov * (1 + this._cineZoom * 0.55), 28, 82);
+    // Slow lens breathing (about +-0.8 deg) gives every shot a live, filmic feel.
+    const lensBreath = Math.sin(this.time * 0.31 + 0.4) * 0.8;
+    this.fov = THREE.MathUtils.clamp((shotFov + lensBreath) * (1 + this._cineZoom * 0.55), 28, 82);
     // Vary the speed with the planned shot: slow near each department sign,
     // faster on long walks. The user pace multiplier (W/S), the Shift boost
     // and the eased pause factor scale it, so pausing glides to a stop and
@@ -706,12 +713,28 @@ export class CinematicOverviewCamera {
     }
     // Map the arc-length progress back to the shared control-point parameter so
     // the camera position and its look target always belong to the same shot.
+    const wasSnapped = snap;
     const t = this._tourPos.getUtoTmapping(this.tourU);
     this._tourPos.getPoint(t, this._cPos);
     this._tourLook.getPoint(t, this._cLook);
-    // Gentle hand-held sway.
-    this._cPos.x += Math.sin(this.time * 0.7) * 0.03;
-    this._cPos.y += Math.sin(this.time * 1.15) * 0.022;
+
+    // Gimbal banking: read the turn between the tangent just behind and just
+    // ahead, then tilt the horizon into the curve (slow shots bank less).
+    const uPrev = (this.tourU + 0.997) % 1;
+    const uNext = (this.tourU + 0.006) % 1;
+    this._tourPos.getPoint(this._tourPos.getUtoTmapping(uPrev), this._cPrev);
+    this._tourPos.getPoint(this._tourPos.getUtoTmapping(uNext), this._cNext);
+    const v1x = this._cPos.x - this._cPrev.x, v1z = this._cPos.z - this._cPrev.z;
+    const v2x = this._cNext.x - this._cPos.x, v2z = this._cNext.z - this._cPos.z;
+    const turn = Math.atan2(v1x * v2z - v1z * v2x, v1x * v2x + v1z * v2z);
+    const speedEase = this._cineSpeedEase === undefined ? 1 : this._cineSpeedEase;
+    const bankTarget = THREE.MathUtils.clamp(turn * 0.17, -0.055, 0.055) * Math.min(1, 0.55 + speedEase * 0.45);
+    if (snap) this._cineRoll = bankTarget;
+    else this._cineRoll += (bankTarget - this._cineRoll) * (1 - Math.exp(-dt * 2.2));
+
+    // Gentle hand-held sway plus a slow crane breath.
+    this._cPos.x += Math.sin(this.time * 0.7) * 0.03 + Math.sin(this.time * 0.39) * 0.022;
+    this._cPos.y += Math.sin(this.time * 1.15) * 0.022 + Math.sin(this.time * 0.55) * 0.045;
     // Optional player look-around offset around the current look target.
     if (this._cineYaw || this._cinePitch) {
       const dx = this._cPos.x - this._cLook.x;
@@ -744,6 +767,8 @@ export class CinematicOverviewCamera {
     cam.updateProjectionMatrix();
     cam.up.set(0, 1, 0);
     cam.lookAt(this.smoothTarget);
+    // Subtle dutch roll after lookAt; 0.055 rad is about 3 degrees at most.
+    if (!wasSnapped || Math.abs(this._cineRoll) > 0.0002) cam.rotateZ(this._cineRoll);
     cam.updateMatrixWorld();
     cam.updateProjectionMatrix();
   }
@@ -811,6 +836,7 @@ export class CinematicOverviewCamera {
       cinePitch: +this._cinePitch.toFixed(3),
       cineZoom: +this._cineZoom.toFixed(3),
       tourPaused: this._tourPaused,
+      cineRollDeg: +(this._cineRoll * 180 / Math.PI).toFixed(2),
       speedMult: +this._cineSpeedMult.toFixed(2),
       target: this.target.toArray().map((v) => +v.toFixed(3)),
       position: this.pos.toArray().map((v) => +v.toFixed(3)),

@@ -108,6 +108,14 @@ const CHARACTER_MANIFEST = {
     'Medical_Male_04.glb',
     'Medical_Male_05.glb',
   ],
+  // Two facing chair pairs in the main hall. These four models are not used
+  // by the waiting chairs or lounge, so every lobby character is different.
+  opposite: [
+    'Medical_Female_03.glb',
+    'Medical_Male_01.glb',
+    'Male_Child_01.glb',
+    'Female_Child_02.glb',
+  ],
 };
 
 // Animation names we expect/look for in GLB files

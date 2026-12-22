@@ -100,9 +100,6 @@ const LAYOUT = [
     { x: -5.6, z: 19.2, ry: 0, scale: 0.72 },
     { x: 5.6, z: 19.2, ry: 0, scale: 0.72 },
   ] },
-  { file: 'chromatic-chaos-ComputerScreen_Open_Retro.glb', places: [
-    { x: 10.4, z: 13.6, ry: 0, scale: 0.45 },
-  ] },
   { file: 'retro-booth-Computer_Structure.glb', places: [
     { x: 19.8, z: 18.9, ry: 0, scale: 0.13 },
   ] },
@@ -130,8 +127,6 @@ const LAYOUT = [
   { file: 'crystal-crossroads-FlowerPot_Small_02.glb', places: [
     { x: -20.4, z: -16.8, ry: 0.4, scale: 0.8 },
     { x: 20.4, z: -16.8, ry: 1.4, scale: 0.8 },
-    { x: -3.4, z: -2.4, ry: 0.2, scale: 0.75 },
-    { x: 3.4, z: -2.4, ry: 1.0, scale: 0.75 },
   ] },
   { file: 'building-kit-barricade-doorway-b.glb', places: [
     { x: 12.2, z: -16.82, ry: HALF_PI, scale: 1.0 },
@@ -599,8 +594,8 @@ export class HospitalProps {
       [15.5, 12.5, 0, 1], [17.2, 12.5, 0, 0], [18.9, 12.5, 0, 1],
       // South lobby row near the entrance
       [9.6, 16.9, Math.PI, 1], [11.3, 16.9, Math.PI, 0], [13.0, 16.9, Math.PI, 1],
-      // Corridor B row (against corridor wall)
-      [-14.6, -2.55, Math.PI / 2, 0], [-12.9, -2.55, Math.PI / 2, 1],
+      // Corridor B row: along the wall, clear of the main walking lane
+      [-14.6, -3.48, 0, 0], [-12.9, -3.48, 0, 1],
     ];
 
     for (const [cx, cz, yaw, alt] of chairPositions) {

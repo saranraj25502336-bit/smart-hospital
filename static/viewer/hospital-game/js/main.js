@@ -3,15 +3,16 @@ import * as THREE from 'three';
 import { Environment, meshoptReady } from './environment.js?v=14';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
-import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=18';
+import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=20';
 import { WheelchairPair } from './wheelchair.js?v=5';
-import { WaitingPeople } from './waiting-people.js?v=4';
+import { WaitingPeople } from './waiting-people.js?v=5';
+import { HospitalDecor } from './decor.js?v=3';
 import { InteractionSystem } from './interactions.js?v=7';
-import { EnhancedNPCSystem } from './npcs-enhanced.js?v=15';
-import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=18';
+import { EnhancedNPCSystem } from './npcs-enhanced.js?v=16';
+import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=19';
 import { AmbientAudio } from './audio.js?v=5';
 import { InputController } from './input.js?v=6';
-import { HospitalProps } from './props.js?v=13';
+import { HospitalProps } from './props.js?v=15';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
@@ -123,6 +124,7 @@ let interactions = null;
 let audio = null;
 let input = null;
 let hospitalProps = null;
+let hospitalDecor = null;
 let wheelchair = null;
 let waitingPeople = null;
 let tpcClock = null;
@@ -1539,6 +1541,7 @@ function frame() {
   const dtRaw = tpcClock.getDelta();
   const dt = Math.min(dtRaw, 0.05);
   if (hospitalProps) hospitalProps.update(dt);
+  if (hospitalDecor) hospitalDecor.update(dt);
   // Let the entrance and room doors open automatically for the cinematic camera.
   if (env) {
     const cineFocus = (overview && overview.active && overview.presetName === 'cinematic')
@@ -1752,6 +1755,7 @@ window.__game = {
     updateOverviewUI();
   },
   snapOverview() { if (overview && overview.active) overview.snap(); },
+  renderOnce() { renderer.render(scene, camera); },
   overviewOrbit(dx, dy) { if (overview && overview.active) overview.orbit(dx, dy); },
   overviewPan(forward, right, dt = 0.2, sprint = false) { if (overview && overview.active) overview.pan(forward, right, dt, sprint); },
   overviewZoom(factor) { if (overview && overview.active) overview.zoomStep(factor); },
@@ -1780,6 +1784,7 @@ window.__game = {
   overviewCamera: null,
   env: null,
   props: null,
+  decor: null,
   npcsSystem: null,
   interactions: null,
   audio: null,
@@ -1811,6 +1816,14 @@ async function boot() {
     window.__game.props = hospitalProps;
     const propsPromise = hospitalProps.load().catch((err) => {
       console.warn('Main: Hospital props unavailable:', err);
+    });
+
+    // Wall posters, top-doctor boards, coloured lights, fans and the clear
+    // central walkway are built alongside the props (before the NPC nav grid).
+    hospitalDecor = new HospitalDecor(scene, env, renderer);
+    window.__game.decor = hospitalDecor;
+    const decorPromise = hospitalDecor.init().catch((err) => {
+      console.warn('Main: Hospital decor unavailable:', err);
     });
 
     loadingText.textContent = 'Loading hospital model…';
@@ -1845,7 +1858,10 @@ async function boot() {
     overview = new CinematicOverviewCamera(camera);
     window.__game.overviewCamera = overview;
 
-    await propsPromise;
+    await Promise.all([propsPromise, decorPromise]);
+    // The shell model is loaded now, so clear the centre-walkway benches from
+    // both the scene and the collision boxes before the NPC nav grid is built.
+    hospitalDecor.removeWalkwayFurniture();
 
     audio = new AmbientAudio();
     window.__game.audio = audio;
