@@ -1,13 +1,13 @@
 // SM Smart Hospital - Third-person hospital exploration game bootstrap.
 import * as THREE from 'three';
-import { Environment, meshoptReady } from './environment.js?v=14';
+import { Environment, meshoptReady } from './environment.js?v=16';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
-import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=20';
+import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=22';
 import { WheelchairPair } from './wheelchair.js?v=5';
-import { WaitingPeople } from './waiting-people.js?v=6';
-import { HospitalDecor } from './decor.js?v=5';
-import { InteractionSystem } from './interactions.js?v=7';
+import { WaitingPeople } from './waiting-people.js?v=8';
+import { HospitalDecor } from './decor.js?v=7';
+import { InteractionSystem } from './interactions.js?v=9';
 import { EnhancedNPCSystem } from './npcs-enhanced.js?v=16';
 import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=19';
 import { AmbientAudio } from './audio.js?v=5';
@@ -1527,7 +1527,11 @@ function simulate(dt, overrideMove) {
   const stepped = player.update(dt, move, tpc.yaw, boxes, npcCircles);
   if (stepped) audio.footstep(player.sprinting);
   env.update(dt, player.pos);
-  tpc.update(dt, player.pos, env.getBoxes());
+  const drive = {
+    forward: move.forward || 0, right: move.right || 0,
+    moving: !!player.moving, sprinting: !!player.sprinting,
+  };
+  tpc.update(dt, player.pos, env.getBoxes(), false, drive);
   if (enhancedNpcs) enhancedNpcs.update(dt, player.pos);
   interactions.update(dt, player.pos, tpc);
   if (!overrideMove && input.consumePress('interact')) {
@@ -1906,7 +1910,7 @@ async function boot() {
     };
     setupDepartments();
     setupMinimap();
-    interactions = new InteractionSystem(scene, data, env, ui, audio, tpc, enhancedNpcs);
+    interactions = new InteractionSystem(scene, data, env, ui, audio, tpc, enhancedNpcs, hospitalDecor);
     window.__game.interactions = interactions;
     window.__game.npcsSystem = enhancedNpcs;
 

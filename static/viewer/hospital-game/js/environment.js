@@ -940,9 +940,9 @@ export class Environment {
     const housingMat = new THREE.MeshStandardMaterial({ color: 0xdbe6e3, roughness: 0.45, metalness: 0.3 });
     const addStrip = (x, z, w, d) => {
       const hMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), housingMat);
-      hMesh.position.set(x, 3.68, z);
+      hMesh.position.set(x, 3.535, z);
       const lMesh = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.025, d - 0.08), stripMat);
-      lMesh.position.set(x, 3.65, z);
+      lMesh.position.set(x, 3.51, z);
       group.add(hMesh, lMesh);
     };
     // Warm recessed LED linear bars along Corridor A, Corridor B & central spine

@@ -325,6 +325,15 @@ export class HospitalDecor {
     this.steamCount = 0;
     this.nameplates = 0;
     this.steamSprites = [];
+    this.ceilingGroup = null;
+    this.ceilingPanels = 0;
+    this.cctv = [];
+    this.tvSpots = [];
+    this.tvLights = [];
+    this.tvChannel = 0;
+    this.tvTimer = 0;
+    this.tvTexture = null;
+    this.tvLed = null;
     this.ready = false;
   }
 
@@ -333,6 +342,10 @@ export class HospitalDecor {
     await this._buildWallArt();
     this._buildBanners();
     this._buildCeilingAndLights();
+    this._buildCeiling();
+    this._buildCeilingPanels();
+    this._buildCCTV();
+    this._buildTVs();
     this._buildTableDetails();
     this.scene.add(this.group);
     this.ready = true;
@@ -947,10 +960,249 @@ export class HospitalDecor {
     this.steamCount = this.steamSprites.length;
   }
 
+  // Solid tiled ceiling that closes the open top in walk view and cinematic
+  // tour. It hides the outside sky and trees; it is hidden only in the detached
+  // 3D / top overview cameras so those views still show the rooms.
+  _buildCeiling() {
+    const g = new THREE.Group();
+    g.name = 'DECOR_CEILING';
+    this.ceilingGroup = g;
+    this.group.add(g);
+    const tileTex = makeTexture(128, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#eef3f1'; ctx.fillRect(0, 0, w, h);
+      let seed = 19;
+      for (let i = 0; i < 70; i++) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        const x = seed % w; seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        const y = seed % h;
+        ctx.fillStyle = i % 2 ? 'rgba(190,205,200,0.35)' : 'rgba(255,255,255,0.5)';
+        ctx.fillRect(x, y, 2, 2);
+      }
+      ctx.strokeStyle = '#c3d0cc'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, w - 4, h - 4);
+    });
+    tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
+    tileTex.repeat.set(64, 44);
+    this.ceilingMat = new THREE.MeshStandardMaterial({
+      map: tileTex, color: 0xffffff, roughness: 0.9, metalness: 0,
+      emissive: 0xdde8e5, emissiveIntensity: 0.38,
+    });
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(68.3, 0.06, 48.4), this.ceilingMat);
+    slab.position.set(0, 3.59, -3);
+    slab.castShadow = false; slab.receiveShadow = true;
+    g.add(slab);
+    // Perimeter cove that closes the small gap above the outer walls.
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe2eae8, roughness: 0.65, metalness: 0.08 });
+    const trim = (w, d, x, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.29, d), trimMat);
+      m.position.set(x, 3.415, z); m.castShadow = false; g.add(m);
+    };
+    trim(68.3, 0.34, 0, -26.58);
+    trim(68.3, 0.34, 0, 20.53);
+    trim(0.34, 48.0, -33.73, -3);
+    trim(0.34, 48.0, 33.73, -3);
+  }
+
+  // Flush recessed LED ceiling panel lights in the lobby, spine and all rooms.
+  _buildCeilingPanels() {
+    const panels = [];
+    const add = (x, z, w, d, rot = 0) => panels.push({ x, z, w, d, rot });
+    for (const x of [-29, -19, -9, 9, 19, 29]) {
+      add(x, 19.5, 1.4, 0.62);
+      add(x, 10.35, 1.4, 0.62);
+    }
+    for (const z of [6.8, 3.2, -0.6, -6.2, -9.3, -12.4]) add(0, z, 0.62, 1.9);
+    const rooms = [[-26.25, -22], [-10.75, -22], [10.75, -22], [26.25, -22], [-26.25, -9], [-10.75, -9], [10.75, -9], [26.25, -9], [-26.25, 4], [-10.75, 4], [10.75, 4], [26.25, 4]];
+    for (const [cx, cz] of rooms) {
+      add(cx - 3.5, cz + 1.6, 1.5, 0.68);
+      add(cx + 3.5, cz - 1.6, 1.5, 0.68);
+    }
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const housing = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xcfd8d6, roughness: 0.5, metalness: 0.3 }), panels.length);
+    housing.name = 'DECOR_ceiling_panel_frames';
+    const light = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xfff8e8, toneMapped: false }), panels.length);
+    light.name = 'DECOR_ceiling_panel_lights';
+    const dummy = new THREE.Object3D();
+    panels.forEach((p, i) => {
+      dummy.position.set(p.x, 3.545, p.z); dummy.rotation.set(0, p.rot, 0);
+      dummy.scale.set(p.w + 0.10, 0.03, p.d + 0.10); dummy.updateMatrix();
+      housing.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(p.x, 3.524, p.z); dummy.scale.set(p.w, 0.012, p.d); dummy.updateMatrix();
+      light.setMatrixAt(i, dummy.matrix);
+    });
+    housing.instanceMatrix.needsUpdate = true; light.instanceMatrix.needsUpdate = true;
+    if (housing.computeBoundingSphere) housing.computeBoundingSphere();
+    if (light.computeBoundingSphere) light.computeBoundingSphere();
+    this.group.add(housing, light);
+    this.ceilingPanels = panels.length;
+  }
+
+  // Ceiling CCTV cameras that slowly sweep the lobby and corridors.
+  _buildCCTV() {
+    const mountMat = new THREE.MeshStandardMaterial({ color: 0x1f2933, roughness: 0.45, metalness: 0.6 });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.5 });
+    const lensMat = new THREE.MeshBasicMaterial({ color: 0x0b1220, toneMapped: false });
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0xff3b30, toneMapped: false });
+    const camGeo = new THREE.BoxGeometry(0.14, 0.12, 0.30);
+    const hoodGeo = new THREE.BoxGeometry(0.17, 0.022, 0.34);
+    const lensGeo = new THREE.CylinderGeometry(0.046, 0.046, 0.035, 14);
+    const ringGeo = new THREE.TorusGeometry(0.046, 0.008, 6, 16);
+    const stemGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.26, 8);
+    const plateGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.022, 12);
+    const jointGeo = new THREE.SphereGeometry(0.05, 8, 6);
+    const ledGeo = new THREE.SphereGeometry(0.011, 6, 4);
+    const spots = [
+      [-20, 10.15, 0, 0.5, 0], [20, 10.15, 0, 0.5, 1.7],
+      [-14.5, -16.35, 0, 0.45, 0.8], [14.5, -16.35, 0, 0.45, 2.4],
+      [-14.5, -3.55, 0, 0.45, 3.1], [14.5, -3.55, 0, 0.45, 4.2],
+    ];
+    for (const [x, z, yaw, swing, phase] of spots) {
+      const g = new THREE.Group(); g.position.set(x, 0, z);
+      const plate = new THREE.Mesh(plateGeo, mountMat); plate.position.y = 3.545; g.add(plate);
+      const stem = new THREE.Mesh(stemGeo, mountMat); stem.position.y = 3.405; g.add(stem);
+      const joint = new THREE.Mesh(jointGeo, mountMat); joint.position.y = 3.265; g.add(joint);
+      const head = new THREE.Group(); head.position.set(0, 3.24, 0); head.rotation.y = yaw;
+      const body = new THREE.Mesh(camGeo, bodyMat); body.position.y = -0.01; head.add(body);
+      const hood = new THREE.Mesh(hoodGeo, mountMat); hood.position.set(0, 0.055, 0); head.add(hood);
+      const lens = new THREE.Mesh(lensGeo, lensMat); lens.rotation.x = Math.PI / 2; lens.position.set(0, -0.01, 0.166); head.add(lens);
+      const ring = new THREE.Mesh(ringGeo, mountMat); ring.position.set(0, -0.01, 0.186); head.add(ring);
+      const led = new THREE.Mesh(ledGeo, ledMat); led.position.set(0.048, 0.03, 0.155); head.add(led);
+      g.add(head);
+      this.group.add(g);
+      this.cctv.push({ head, baseYaw: yaw, swing, phase });
+    }
+  }
+
+  // Two ceiling-hung lobby TVs with an animated health / OPD info channel.
+  // Press E near a TV to change the channel (see interactions.js).
+  _buildTVs() {
+    const c = document.createElement('canvas');
+    c.width = 640; c.height = 360;
+    this.tvCtx = c.getContext('2d');
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    this.tvTexture = tex;
+    const screenMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+    const bezelMat = new THREE.MeshStandardMaterial({ color: 0x0f1720, roughness: 0.35, metalness: 0.55 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.7 });
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, toneMapped: false });
+    this.tvLed = ledMat;
+    const screenGeo = new THREE.PlaneGeometry(1.38, 0.76);
+    const bezelGeo = new THREE.BoxGeometry(1.54, 0.88, 0.07);
+    const spots = [{ x: -17, z: 16.05, yaw: Math.PI }, { x: 17, z: 16.05, yaw: Math.PI }];
+    for (const s of spots) {
+      const g = new THREE.Group();
+      g.name = 'PROP_LobbyTV';
+      g.position.set(s.x, 2.62, s.z);
+      g.rotation.y = s.yaw;
+      const bezel = new THREE.Mesh(bezelGeo, bezelMat); g.add(bezel);
+      const screen = new THREE.Mesh(screenGeo, screenMat); screen.position.z = 0.039; g.add(screen);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), ledMat); led.position.set(0.70, -0.40, 0.046); g.add(led);
+      const mount = new THREE.Group(); mount.position.set(s.x, 0, s.z);
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 16), poleMat); plate.position.y = 3.545; mount.add(plate);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.50, 10), poleMat); pole.position.y = 3.29; mount.add(pole);
+      const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.10, 0.13), poleMat); clamp.position.y = 3.04; mount.add(clamp);
+      this.group.add(mount, g);
+      this.tvSpots.push({ x: s.x, z: s.z, y: 2.05 });
+      const pl = new THREE.PointLight(0xbfe3ff, 3.2, 6.5, 2);
+      pl.position.set(s.x, 2.55, s.z - 0.35);
+      this.scene.add(pl);
+      this.tvLights.push(pl);
+      this.pointLights.push(pl);
+    }
+    this.tvChannel = 0;
+    this._drawTv(0);
+  }
+
+  _drawTv(t) {
+    if (!this.tvCtx) return;
+    const ctx = this.tvCtx, w = 640, h = 360;
+    ctx.fillStyle = '#050a0f'; ctx.fillRect(0, 0, w, h);
+    if (this.tvChannel !== 2) {
+      const ch = this.tvChannel;
+      const pal = ch === 0 ? ['#0b3b63', '#0e7490'] : ['#3b1d6e', '#7c3aed'];
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, pal[0]); g.addColorStop(1, pal[1]);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.07)';
+      ctx.beginPath(); ctx.arc(w - 70, 70, 150, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(40, h, 120, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(4,15,25,0.45)'; ctx.fillRect(0, 0, w, 54);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 26px ' + FONT; ctx.fillText('SM SMART HOSPITAL', 24, 28);
+      const d = new Date();
+      const clock = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      ctx.font = 'bold 20px ' + FONT; ctx.textAlign = 'right';
+      ctx.fillText((ch === 0 ? 'HEALTH LIVE' : 'OPD INFO') + '  •  ' + clock, w - 22, 28);
+      const slide = Math.floor(t / 6) % 3;
+      if (ch === 0) {
+        const item = HEALTH[(slide * 2) % HEALTH.length];
+        ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff'; ctx.font = 'bold 44px ' + FONT;
+        ctx.fillText(item.title, 32, 108);
+        ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.font = '600 23px ' + FONT;
+        item.symptoms.slice(0, 2).forEach((s, i) => ctx.fillText('•  ' + s, 36, 162 + i * 38));
+        roundRect(ctx, w - 162, 92, 130, 130, 22); ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(w - 113, 118, 32, 80); ctx.fillRect(w - 137, 142, 80, 32);
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath(); ctx.arc(w - 60 - i * 20, 244, 5, 0, Math.PI * 2);
+          ctx.fillStyle = i === slide ? '#ffffff' : 'rgba(255,255,255,0.35)'; ctx.fill();
+        }
+      } else {
+        ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff'; ctx.font = 'bold 38px ' + FONT;
+        ctx.fillText('Today at the Hospital', 32, 100);
+        const rows = [['A-102', 'Cardiology  •  Room 3', 'Now'], ['B-217', 'Pharmacy  •  Counter 2', 'Next'], ['C-045', 'Billing  •  Desk 1', 'Next'], ['D-118', 'Imaging  •  X-Ray Room', 'Wait']];
+        ctx.font = '600 22px ' + FONT;
+        rows.forEach((r, i) => {
+          const y = 142 + i * 44;
+          ctx.fillStyle = 'rgba(255,255,255,0.12)'; roundRect(ctx, 26, y - 20, w - 52, 36, 10); ctx.fill();
+          ctx.fillStyle = '#fde68a'; ctx.textAlign = 'left'; ctx.fillText(r[0], 42, y);
+          ctx.fillStyle = '#ffffff'; ctx.fillText(r[1], 130, y);
+          ctx.textAlign = 'right'; ctx.fillStyle = '#a7f3d0'; ctx.fillText(r[2], w - 42, y);
+        });
+      }
+      ctx.fillStyle = 'rgba(2,10,18,0.72)'; ctx.fillRect(0, h - 48, w, 48);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, h - 48, w, 48); ctx.clip();
+      const tick = 'OPD 8 AM - 8 PM   •   Emergency 24 x 7   •   Free blood pressure check at Reception   •   Wash your hands   •   ';
+      ctx.font = 'bold 21px ' + FONT; ctx.fillStyle = '#e0f2fe'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(tick).width;
+      const tx = -(t * 70) % tw;
+      ctx.fillText(tick, tx, h - 24); ctx.fillText(tick, tx + tw, h - 24);
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(22, 332, 6, 0, Math.PI * 2);
+      ctx.fillStyle = Math.sin(t * 4) > 0 ? '#ef4444' : '#7f1d1d'; ctx.fill();
+    } else {
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, 'rgba(255,255,255,0.05)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,0.03)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.font = '600 18px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('TV off — press E near the TV to switch on', w / 2, h / 2);
+    }
+    if (this.tvTexture) this.tvTexture.needsUpdate = true;
+  }
+
+  cycleTv() {
+    this.tvChannel = (this.tvChannel + 1) % 3;
+    if (this.tvLed) this.tvLed.color.setHex(this.tvChannel === 2 ? 0x7f1d1d : 0x22c55e);
+    for (const l of this.tvLights) l.intensity = this.tvChannel === 2 ? 0.25 : 3.2;
+    this._drawTv(performance.now() * 0.001);
+    return ['Health Live', 'OPD Info', 'Off'][this.tvChannel];
+  }
+
   update(dt) {
     if (!Number.isFinite(dt) || dt <= 0) return;
     for (const f of this.fans) f.rotor.rotation.y += dt * f.speed;
     const t = performance.now() * 0.001;
+    // Ceiling is on in walk view and cinematic tour; hidden only in the
+    // detached 3D / top overview cameras so the rooms stay visible there.
+    const game = window.__game;
+    const ov = game && game.overviewCamera;
+    if (this.ceilingGroup) this.ceilingGroup.visible = !(ov && ov.active && ov.presetName !== 'cinematic');
+    if (this.ceilingMat) this.ceilingMat.emissiveIntensity = 0.37 + Math.sin(t * 0.7) * 0.025;
+    for (const c of this.cctv) {
+      c.head.rotation.y = c.baseYaw + Math.sin(t * 0.5 + c.phase) * c.swing;
+      c.head.rotation.x = 0.17 + Math.sin(t * 0.37 + c.phase) * 0.06;
+    }
+    this.tvTimer += dt;
+    if (this.tvTimer >= 0.2) { this.tvTimer = 0; this._drawTv(t); }
     for (const s of this.lightStrips) {
       s.mat.emissiveIntensity = s.base + Math.sin(t * 0.9 + s.phase) * 0.22;
     }
@@ -974,6 +1226,12 @@ export class HospitalDecor {
       steamWisps: this.steamCount,
       nameplates: this.nameplates,
       removedFurniture: this.removedFurniture,
+      ceilingPanels: this.ceilingPanels,
+      ceilingVisible: !!(this.ceilingGroup && this.ceilingGroup.visible),
+      cctvCameras: this.cctv.length,
+      tvs: this.tvSpots.length,
+      tvChannel: this.tvChannel,
+      tvOn: this.tvChannel !== 2,
       textures: this._tex ? { doctors: this._tex.docs.length, diseases: this._tex.diseases.length, health: this._tex.health.length } : null,
     };
   }

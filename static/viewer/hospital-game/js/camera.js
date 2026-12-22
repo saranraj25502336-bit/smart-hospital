@@ -260,6 +260,13 @@ export class ThirdPersonCamera {
     this.tmpRight = new THREE.Vector3();
     this.tmpDesired = new THREE.Vector3();
     this.tmpTarget = new THREE.Vector3();
+    this._lead = new THREE.Vector2();
+    this._lookHold = 0;
+    this._spaceK = 0;
+    this._fovKick = 0;
+    this._bobPhase = 0;
+    this._probeOrigin = new THREE.Vector3();
+    this._probeDir = new THREE.Vector3();
     this.initialized = false;
   }
 
@@ -281,6 +288,7 @@ export class ThirdPersonCamera {
     this.yaw -= dx * s;
     this.pitch += dy * s;
     this.pitch = THREE.MathUtils.clamp(this.pitch, this.mode.pitchMin, this.mode.pitchMax);
+    this._lookHold = 1.25;
   }
 
   setAngles(yaw, pitch) {
@@ -294,9 +302,42 @@ export class ThirdPersonCamera {
 
   resetZoom() { this.zoomFactor = 0; }
 
-  update(dt, playerPos, boxes, instant = false) {
+  update(dt, playerPos, boxes, instant = false, drive = null) {
     const mode = this.mode;
-    const baseDist = THREE.MathUtils.clamp(mode.dist * (1 + this.zoomFactor), mode.min, mode.max);
+    if (Number.isFinite(dt) && dt > 0) this._lookHold = Math.max(0, this._lookHold - dt);
+    // Automatic game-style walk camera: leads slightly ahead of the walk
+    // direction, tightens in narrow spaces, levels the pitch when the mouse is
+    // idle, kicks the lens on a sprint and adds a small walking bob.
+    let movingNow = false;
+    if (drive && Number.isFinite(dt) && dt > 0 && !instant) {
+      const mf = drive.forward || 0, mr = drive.right || 0;
+      const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+      const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+      let lx = fx * mf + rx * mr, lz = fz * mf + rz * mr;
+      const ll = Math.hypot(lx, lz);
+      movingNow = !!drive.moving && ll > 0.05;
+      if (movingNow) { lx /= ll; lz /= ll; }
+      this._lead.x = damp(this._lead.x, movingNow ? lx * 0.28 : 0, 4.2, dt);
+      this._lead.y = damp(this._lead.y, movingNow ? lz * 0.28 : 0, 4.2, dt);
+      this._probeOrigin.set(playerPos.x, 1.05, playerPos.z);
+      this._probeDir.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+      const hitR = rayBoxes(this._probeOrigin, this._probeDir, 1.6, boxes);
+      this._probeDir.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+      const hitL = rayBoxes(this._probeOrigin, this._probeDir, 1.6, boxes);
+      const tight = Math.min(hitL, hitR) < 1.15;
+      this._spaceK = damp(this._spaceK, tight ? -0.19 : 0, 2.2, dt);
+      this._fovKick = damp(this._fovKick, drive.sprinting ? 4.5 : movingNow ? 1.5 : 0, 5, dt);
+      if (movingNow && this._lookHold <= 0 && this.mode.id !== 'inspection') {
+        const wantPitch = 0.23 + (this.collided ? 0.08 : 0) + (tight ? 0.05 : 0);
+        this.pitch = damp(this.pitch, THREE.MathUtils.clamp(wantPitch, mode.pitchMin, mode.pitchMax), 1.7, dt);
+      }
+      if (movingNow) this._bobPhase += dt * (drive.sprinting ? 11.5 : 8.5);
+    } else if (Number.isFinite(dt) && dt > 0) {
+      this._lead.x = damp(this._lead.x, 0, 4, dt);
+      this._lead.y = damp(this._lead.y, 0, 4, dt);
+      this._fovKick = damp(this._fovKick, 0, 5, dt);
+    }
+    const baseDist = THREE.MathUtils.clamp(mode.dist * (1 + this.zoomFactor) * (1 + this._spaceK), mode.min, mode.max);
     const cosP = Math.cos(this.pitch);
     const sinP = Math.sin(this.pitch);
     // unit vector from target to camera
@@ -304,7 +345,7 @@ export class ThirdPersonCamera {
     // right vector for shoulder offset
     this.tmpRight.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
-    this.tmpTarget.set(playerPos.x, playerPos.y + mode.height, playerPos.z);
+    this.tmpTarget.set(playerPos.x + this._lead.x, playerPos.y + mode.height, playerPos.z + this._lead.y);
     // desired camera point (before collision)
     this.tmpDesired.copy(this.tmpTarget)
       .addScaledVector(this.tmpOffset, baseDist)
@@ -351,7 +392,10 @@ export class ThirdPersonCamera {
 
     const cam = this.camera;
     cam.position.copy(this.pos);
-    cam.fov = mode.fov;
+    if (drive && drive.moving && !instant) {
+      cam.position.y += Math.sin(this._bobPhase) * (drive.sprinting ? 0.022 : 0.013);
+    }
+    cam.fov = mode.fov + this._fovKick;
     cam.updateProjectionMatrix();
     // Look slightly ahead of the character (not straight down at the feet).
     this.tmpDir.set(-Math.sin(this.yaw), -Math.sin(this.pitch) * 0.25, -Math.cos(this.yaw));
@@ -374,6 +418,10 @@ export class ThirdPersonCamera {
       target: this.target.toArray().map((v) => +v.toFixed(3)),
       sensitivity: this.sensitivity,
       zoomFactor: this.zoomFactor,
+      autoFollow: true,
+      spaceAdjust: +this._spaceK.toFixed(3),
+      fovKick: +this._fovKick.toFixed(2),
+      lead: [+this._lead.x.toFixed(2), +this._lead.y.toFixed(2)],
     };
   }
 }

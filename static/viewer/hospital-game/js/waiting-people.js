@@ -33,10 +33,10 @@ const LOUNGE_SEATS = [
 // Two opposite-facing pairs in the main hall. Variant picks the manifest model:
 // 0 Medical_Female_03, 1 Medical_Male_01, 2 Male_Child_01, 3 Female_Child_02.
 const OPPOSITE_SEATS = [
-  { x: -8.35, z: 14.9, yaw: Math.PI / 2, variant: 0, pose: 'sit_talk', height: 1.75 }, // faces east
-  { x: -5.95, z: 14.9, yaw: -Math.PI / 2, variant: 2, pose: 'sit_phone', height: 1.2 }, // child faces west
-  { x: 5.95, z: 14.9, yaw: Math.PI / 2, variant: 3, pose: 'sit_read', height: 1.2 },   // child faces east
-  { x: 8.35, z: 14.9, yaw: -Math.PI / 2, variant: 1, pose: 'sit_talk', height: 1.75 }, // faces west
+  { x: -8.8, z: 14.9, yaw: Math.PI / 2, variant: 0, pose: 'sit_talk', height: 1.75 }, // faces east
+  { x: -5.5, z: 14.9, yaw: -Math.PI / 2, variant: 2, pose: 'sit_phone', height: 1.2 }, // child faces west
+  { x: 5.5, z: 14.9, yaw: Math.PI / 2, variant: 3, pose: 'sit_read', height: 1.2 },   // child faces east
+  { x: 8.8, z: 14.9, yaw: -Math.PI / 2, variant: 1, pose: 'sit_talk', height: 1.75 }, // faces west
 ];
 
 // Small coffee tables beside each pair (on the aisle side, between the chairs).

@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 
 export class InteractionSystem {
-  constructor(scene, data, env, ui, audio, camera, npcs) {
+  constructor(scene, data, env, ui, audio, camera, npcs, decor = null) {
     this.scene = scene;
     this.env = env;
     this.ui = ui;
     this.audio = audio;
     this.camera = camera;
     this.npcs = npcs;
+    this.decor = decor;
     this.items = [];
     this.current = null;
     this.time = 0;
@@ -23,6 +24,15 @@ export class InteractionSystem {
     // Equipment, info points and counters from game_data.json
     for (const it of data.interactables) {
       this.items.push(Object.assign({}, it));
+    }
+    // Lobby TVs can be switched on / off and change channel with E.
+    if (decor && decor.tvSpots) {
+      decor.tvSpots.forEach((spot, i) => {
+        this.items.push({
+          id: 'tv_lobby_' + i, type: 'tv', name: 'Lobby TV', prompt: 'Switch lobby TV channel',
+          x: spot.x, z: spot.z, y: spot.y || 2.05, radius: 2.8, color: '#6366f1',
+        });
+      });
     }
 
     // Shared floating interaction marker (billboard ring)
@@ -104,6 +114,12 @@ export class InteractionSystem {
       this.env.toggleDoor(door);
       this.audio.door(true);
       return 'door_opened';
+    }
+    if (it.type === 'tv') {
+      const channel = this.decor && this.decor.cycleTv ? this.decor.cycleTv() : 'TV';
+      this.audio.ui();
+      this.ui.toast('Lobby TV: ' + channel);
+      return 'tv_channel';
     }
     if (it.type === 'npc') {
       this.audio.ui();
