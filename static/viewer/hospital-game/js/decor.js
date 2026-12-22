@@ -319,6 +319,12 @@ export class HospitalDecor {
     this.pointLights = [];
     this.posters = [];
     this.removedFurniture = 0;
+    this.tableItems = 0;
+    this.mugs = 0;
+    this.hotMugs = 0;
+    this.steamCount = 0;
+    this.nameplates = 0;
+    this.steamSprites = [];
     this.ready = false;
   }
 
@@ -327,9 +333,11 @@ export class HospitalDecor {
     await this._buildWallArt();
     this._buildBanners();
     this._buildCeilingAndLights();
+    this._buildTableDetails();
     this.scene.add(this.group);
     this.ready = true;
-    console.log('[HospitalDecor] Wall art, banners, lights and ' + this.fans.length + ' fans ready');
+    console.log('[HospitalDecor] Wall art, banners, lights, ' + this.fans.length + ' fans and '
+      + this.tableItems + ' table details ready');
   }
 
   // Remove benches from the middle of the central spine and corridor B so the
@@ -641,12 +649,316 @@ export class HospitalDecor {
     }
   }
 
+  // Realistic tabletop details: coffee mugs, doctor files, name plates, pens,
+  // magazines, snacks, medicine bottles, laptops and desktop plants. Repeated
+  // items use instanced meshes so the whole set costs only a few draw calls.
+  _buildTableDetails() {
+    const specs = {};
+    const add = (cat, x, y, z, sx, sy, sz, color, ry = 0, rx = 0, rz = 0) => {
+      (specs[cat] || (specs[cat] = [])).push({ x, y, z, sx, sy, sz, color, ry, rx, rz });
+    };
+    const local = (ox, oz, ry, dx, dz) => ({
+      x: ox + dx * Math.cos(ry) + dz * Math.sin(ry),
+      z: oz - dx * Math.sin(ry) + dz * Math.cos(ry),
+    });
+    const hotMugs = [];
+
+    const addBox = (x, y, z, sx, sy, sz, color, ry = 0, rx = 0, rz = 0) =>
+      add('box', x, y, z, sx, sy, sz, color, ry, rx, rz);
+    const addMug = (x, y, z, ry = 0, color = 0xf8fafc, hot = false) => {
+      add('mug', x, y + 0.048, z, 1, 1, 1, color, ry);
+      add('coffee', x, y + 0.095, z, 1, 1, 1, 0x4a2c1d, ry);
+      add('handle', x + Math.cos(ry) * 0.05, y + 0.053, z - Math.sin(ry) * 0.05, 1, 1, 1, color, ry);
+      if (hot) hotMugs.push({ x, y, z });
+    };
+    const addFiles = (x, y, z, ry = 0, color = 0x3b82f6) => {
+      addBox(x, y + 0.012, z, 0.235, 0.024, 0.31, color, ry);
+      const p1 = local(x, z, ry, 0.012, 0.01);
+      addBox(p1.x, y + 0.029, p1.z, 0.205, 0.009, 0.285, 0xf7f4ea, ry + 0.045);
+      const p2 = local(x, z, ry, -0.018, -0.008);
+      addBox(p2.x, y + 0.024, p2.z, 0.21, 0.008, 0.28, 0xffffff, ry - 0.06);
+    };
+    const addMagazine = (x, y, z, ry = 0, color = 0x1d4ed8) => {
+      addBox(x, y + 0.008, z, 0.21, 0.014, 0.28, color, ry);
+      const s = local(x, z, ry, 0, 0.105);
+      addBox(s.x, y + 0.017, s.z, 0.17, 0.004, 0.035, 0xf8fafc, ry);
+      const s2 = local(x, z, ry, 0.03, -0.04);
+      addBox(s2.x, y + 0.017, s2.z, 0.12, 0.004, 0.018, 0xfde68a, ry);
+    };
+    const addPenCup = (x, y, z, color = 0x1f2937) => {
+      add('penCup', x, y + 0.048, z, 1, 1, 1, color);
+      const offs = [[-0.012, 0.01, 0.16, 0.14], [0.014, -0.008, -0.12, 0.1], [0.002, 0.015, 0.08, -0.18]];
+      const penCols = [0x2563eb, 0xdc2626, 0x111827];
+      offs.forEach((o, i) => add('pen', x + o[0], y + 0.082, z + o[1], 1, 1, 1, penCols[i], 0, o[2], o[3]));
+    };
+    const addPlate = (x, y, z, n = 3) => {
+      add('plate', x, y + 0.007, z, 1, 1, 1, 0xf8fafc);
+      const pts = [[0, 0], [0.032, 0.012], [-0.026, 0.02], [0.006, -0.03]];
+      for (let i = 0; i < n; i++) {
+        const p = pts[i % pts.length];
+        add('cookie', x + p[0], y + 0.02, z + p[1], 1, 1, 1, i === 1 ? 0x8b5a2b : 0xc89b5c, i * 0.7);
+      }
+    };
+    const addSucculent = (x, y, z, scale = 1) => {
+      add('pot', x, y + 0.028 * scale, z, scale, scale, scale, 0xbf7856);
+      const n = 6;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + 0.3;
+        add('leaf', x + Math.cos(a) * 0.018 * scale, y + (0.068 + (i % 2) * 0.015) * scale,
+          z + Math.sin(a) * 0.018 * scale,
+          0.021 * scale, (0.06 + (i % 3) * 0.012) * scale, 0.021 * scale,
+          i % 2 ? 0x4d9a5b : 0x3f8a4c, -a, 0.45 * Math.sin(a), 0.45 * Math.cos(a));
+      }
+    };
+    const addMedicine = (x, y, z, ry = 0) => {
+      const cols = [0xf97316, 0x0ea5e9];
+      for (let i = 0; i < 2; i++) {
+        const p = local(x, z, ry, -0.055 + i * 0.055, i ? 0.03 : -0.01);
+        add('bottle', p.x, y + 0.036, p.z, 1, 1, 1, cols[i]);
+        add('cap', p.x, y + 0.078, p.z, 1, 1, 1, 0xffffff);
+      }
+      const b = local(x, z, ry, 0.07, -0.045);
+      addBox(b.x, y + 0.028, b.z, 0.085, 0.056, 0.05, 0xffffff, ry + 0.2);
+      addBox(b.x, y + 0.04, b.z, 0.087, 0.012, 0.052, 0x34d399, ry + 0.2);
+    };
+    const addLaptop = (x, y, z, ry = 0) => {
+      addBox(x, y + 0.01, z, 0.32, 0.02, 0.22, 0x9aa5ad, ry);
+      addBox(x, y + 0.017, z, 0.28, 0.004, 0.13, 0x222831, ry);
+      const s = local(x, z, ry, 0, -0.1);
+      addBox(s.x, y + 0.125, s.z, 0.32, 0.21, 0.012, 0x4b5563, ry, -0.24, 0);
+      const sc = local(x, z, ry, 0, -0.106);
+      addBox(sc.x, y + 0.125, sc.z, 0.285, 0.175, 0.006, 0x93c5fd, ry, -0.24, 0);
+    };
+    const addTissueBox = (x, y, z, ry = 0, color = 0x5eead4) => {
+      addBox(x, y + 0.04, z, 0.22, 0.08, 0.12, color, ry);
+      addBox(x, y + 0.095, z, 0.12, 0.035, 0.035, 0xffffff, ry + 0.3, 0.2, 0.1);
+    };
+    const addCalculator = (x, y, z, ry = 0) => {
+      addBox(x, y + 0.013, z, 0.11, 0.026, 0.16, 0x374151, ry);
+      addBox(x, y + 0.027, z, 0.085, 0.004, 0.04, 0xa7f3d0, ry);
+      const p = local(x, z, ry, 0, 0.035);
+      addBox(p.x, y + 0.027, p.z, 0.075, 0.004, 0.045, 0x9ca3af, ry);
+    };
+    const addNameplate = (x, y, z, ry, title, sub, accent = '#0f766e') => {
+      const tex = makeTexture(256, 80, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#fffdf8'); g.addColorStop(1, '#f1e8d4');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#c9a85b'; ctx.lineWidth = 5; ctx.strokeRect(4, 4, w - 8, h - 8);
+        ctx.fillStyle = accent; ctx.fillRect(14, 14, 8, h - 28);
+        ctx.fillStyle = '#173042'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.font = 'bold 24px ' + FONT; ctx.fillText(title, 34, 30);
+        ctx.fillStyle = '#546b78'; ctx.font = '600 15px ' + FONT; ctx.fillText(sub, 34, 56);
+      });
+      const face = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.27, 0.085),
+        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.05 })
+      );
+      face.position.set(x, y + 0.055, z);
+      face.rotation.order = 'YXZ';
+      face.rotation.set(-0.28, ry, 0);
+      this.group.add(face);
+      const nx = Math.sin(ry) * 0.01, nz = Math.cos(ry) * 0.01;
+      addBox(x - nx, y + 0.052, z - nz, 0.285, 0.095, 0.018, 0x2b3238, ry, -0.28, 0);
+      this.nameplates++;
+    };
+
+    // ---- Reception counters: mugs, files, pen cups, tissues and name plates ----
+    for (const side of [-1, 1]) {
+      addMug(side * 6.12, 1.02, 11.62, 0, 0xf8fafc, true);
+      addFiles(side * 7.10, 1.02, 11.33, 0.08, side < 0 ? 0x2f6fb3 : 0x0f766e);
+      addPenCup(side * 6.86, 1.02, 11.31);
+      addTissueBox(side * 7.14, 1.02, 11.68, 0, 0x5eead4);
+      addNameplate(side * 6.40, 1.02, 11.73, 0, 'RECEPTION', 'Help Desk - OPD & Billing', '#0f766e');
+    }
+
+    // ---- Doctor desks in every department ----
+    const docFor = { GM: 4, CARD: 0, DERM: 5, OPHT: 7, ORTH: 2, PAED: 3, NEURO: 1, ENT: 6 };
+    const deskFolder = {
+      GM: 0x0f766e, CARD: 0x1d4ed8, DERM: 0xbe185d, OPHT: 0x15803d, ORTH: 0xb45309,
+      PAED: 0xdb2777, NEURO: 0x7c3aed, ENT: 0x0369a1, PHAR: 0x047857, PATH: 0x9333ea,
+      BILL: 0xc2410c, IMAG: 0x0e7490,
+    };
+    const doctorDesks = [
+      ['CARD', -8.35, -23.0, 0.78, 0], ['DERM', 13.15, -23.0, 0.78, 0],
+      ['OPHT', 28.65, -23.0, 0.78, 0], ['ORTH', -28.65, -8.0, 0.78, Math.PI],
+      ['PAED', -13.15, -8.0, 0.78, Math.PI], ['NEURO', 8.35, -8.0, 0.78, Math.PI],
+      ['ENT', 23.85, -8.0, 0.78, Math.PI], ['PHAR', -28.65, 5.0, 0.78, 0],
+      ['PATH', -14.55, 5.6, 0.78, 0], ['IMAG', 20.35, 4.5, 0.78, -Math.PI / 2],
+    ];
+    for (const [code, cx, cz, top, rot] of doctorDesks) {
+      const doc = DOCTORS[docFor[code]];
+      const P = (dx, dz) => local(cx, cz, rot, dx, dz);
+      let p = P(0.50, 0.10);
+      addMug(p.x, top, p.z, rot + 0.35, 0xf8fafc, true);
+      p = P(-0.46, 0.0);
+      addFiles(p.x, top, p.z, rot + 0.07, deskFolder[code]);
+      p = P(0.62, -0.14);
+      addPenCup(p.x, top, p.z);
+      p = P(-0.66, -0.15);
+      addSucculent(p.x, top, p.z, 0.85);
+      p = P(0, 0.285);
+      addNameplate(p.x, top, p.z, rot, doc ? doc.name : 'Doctor', doc ? doc.dept : '', doc ? doc.color : '#0f766e');
+      if (code === 'PHAR') {
+        p = P(0.27, 0.16); addMedicine(p.x, top, p.z, rot + 0.2);
+      } else if (code === 'PATH') {
+        p = P(0.14, 0.17); addMedicine(p.x, top, p.z, rot - 0.15);
+        p = P(-0.2, 0.18); add('bottle', p.x, top + 0.036, p.z, 1, 1, 1, 0xdc2626);
+        add('cap', p.x, top + 0.078, p.z, 1, 1, 1, 0xffffff);
+      } else if (code === 'IMAG') {
+        p = P(0.24, 0.17); addCalculator(p.x, top, p.z, rot);
+        p = P(-0.12, 0.16);
+        addBox(p.x, top + 0.008, p.z, 0.24, 0.014, 0.3, 0x111827, rot + 0.08);
+        addBox(p.x, top + 0.016, p.z, 0.2, 0.004, 0.24, 0x38bdf8, rot + 0.08);
+      } else if (code === 'PAED') {
+        p = P(0.28, 0.16); addBox(p.x, top + 0.022, p.z, 0.07, 0.044, 0.07, 0xfbbf24, rot + 0.3);
+        p = P(0.16, 0.19); addBox(p.x, top + 0.022, p.z, 0.07, 0.044, 0.07, 0xf472b6, rot - 0.2);
+      }
+    }
+    // Billing has two doctor desks; give both files, calculator, mug and plate.
+    for (const cx of [14.75, 7.55]) {
+      const cz = 6.4, top = 0.78;
+      addMug(cx + 0.50, top, cz + 0.10, 0.35, 0xf8fafc, true);
+      addFiles(cx - 0.46, top, cz, 0.07, deskFolder.BILL);
+      addFiles(cx - 0.40, top + 0.04, cz, -0.1, 0xf59e0b);
+      addPenCup(cx + 0.62, top, cz - 0.14);
+      addSucculent(cx - 0.66, top, cz - 0.15, 0.85);
+      addCalculator(cx + 0.24, top, cz + 0.17, 0.1);
+      addNameplate(cx, top, cz + 0.285, 0, 'BILLING DESK', 'Cash & Insurance', '#c2410c');
+    }
+    // GM desk drawer unit (smaller desk surface)
+    addMug(-28.25, 0.64, -22.42, 0.3, 0xf8fafc, true);
+    addPenCup(-28.50, 0.64, -22.39);
+    addNameplate(-28.38, 0.64, -22.30, 0, DOCTORS[4].name, 'General Medicine', DOCTORS[4].color);
+
+    // ---- West lounge round table (lamp stays in the centre) ----
+    addMug(-24.58, 0.68, 15.53, 0.6, 0xfef3c7, true);
+    addMug(-23.93, 0.68, 15.58, -0.5, 0xffffff);
+    addPlate(-24.55, 0.68, 14.84, 3);
+    addMagazine(-23.94, 0.68, 14.82, 0.35, 0x1e3a8a);
+
+    // ---- East cafe table ----
+    addMug(23.00, 0.58, 14.93, 0, 0xfef3c7, true);
+    addMug(24.76, 0.58, 14.93, 0, 0xffffff);
+    addMug(23.03, 0.58, 15.60, Math.PI, 0xffffff, true);
+    addMug(24.77, 0.58, 15.60, Math.PI, 0xbae6fd);
+    addLaptop(23.65, 0.58, 15.22, 0.10);
+    addPlate(24.38, 0.58, 15.28, 3);
+    addMagazine(23.27, 0.58, 15.14, -0.35, 0xbe185d);
+
+    // ---- Waiting-area coffee tables, side tables and round tables ----
+    for (const side of [-1, 1]) {
+      const x = side * 16.5, z = 13.6, y = 0.51;
+      addMug(x - 0.38, y, z + 0.05, 0.3, 0xf8fafc, true);
+      addMug(x + 0.38, y, z - 0.03, -0.3, 0xfde68a);
+      addMagazine(x, y, z + 0.02, Math.PI / 2, side < 0 ? 0x0f766e : 0x7c3aed);
+      addSucculent(x + side * 0.72, y, z - 0.05, 0.75);
+    }
+    for (const side of [-1, 1]) {
+      const x = side * 19.8, z = 15.8, y = 0.63;
+      addMug(x - 0.26, y, z + 0.18, 0.3, 0xf8fafc, true);
+      addSucculent(x + 0.28, y, z + 0.06, 0.8);
+      addMagazine(x + 0.02, y, z - 0.22, 0.6, side < 0 ? 0x15803d : 0xf97316);
+    }
+    for (const side of [-1, 1]) {
+      const x = side * 12.6, z = -15.5, y = 0.56;
+      addMug(x - 0.24, y, z + 0.16, 0.4, 0xfef3c7, true);
+      addMug(x + 0.24, y, z - 0.10, -0.4, 0xffffff);
+      addMagazine(x + 0.02, y, z + 0.22, 0.2, 0x0369a1);
+      addSucculent(x - 0.22, y, z - 0.22, 0.75);
+    }
+    for (const side of [-1, 1]) {
+      const x = side * 7.15, z = 15.52, y = 0.56;
+      addMug(x - 0.13, y, z - 0.07, 0.3, 0xfef3c7, true);
+      addMug(x + 0.13, y, z - 0.04, -0.3, 0xffffff);
+      addMagazine(x, y, z + 0.11, Math.PI / 2, side < 0 ? 0x3b82f6 : 0xdb2777);
+    }
+
+    // ---- Build the instanced meshes ----
+    const geo = {
+      box: new THREE.BoxGeometry(1, 1, 1),
+      mug: new THREE.CylinderGeometry(0.044, 0.038, 0.095, 12),
+      coffee: new THREE.CylinderGeometry(0.036, 0.036, 0.006, 12),
+      handle: new THREE.TorusGeometry(0.026, 0.007, 6, 10, Math.PI * 1.35),
+      penCup: new THREE.CylinderGeometry(0.036, 0.031, 0.095, 10),
+      pen: new THREE.CylinderGeometry(0.005, 0.005, 0.14, 6),
+      plate: new THREE.CylinderGeometry(0.085, 0.07, 0.012, 16),
+      cookie: new THREE.CylinderGeometry(0.022, 0.022, 0.012, 8),
+      bottle: new THREE.CylinderGeometry(0.021, 0.021, 0.07, 10),
+      cap: new THREE.CylinderGeometry(0.012, 0.012, 0.014, 8),
+      pot: new THREE.CylinderGeometry(0.036, 0.028, 0.055, 10),
+      leaf: new THREE.SphereGeometry(1, 6, 4),
+    };
+    const shadowCats = new Set(['box', 'mug', 'penCup', 'plate', 'bottle', 'pot']);
+    const dummy = new THREE.Object3D();
+    let total = 0;
+    for (const cat of Object.keys(geo)) {
+      const list = specs[cat];
+      if (!list || !list.length) continue;
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: cat === 'coffee' ? 0.35 : cat === 'plate' || cat === 'mug' || cat === 'cap' ? 0.32 : 0.62,
+        metalness: cat === 'penCup' || cat === 'pen' ? 0.45 : 0.03,
+      });
+      const mesh = new THREE.InstancedMesh(geo[cat], mat, list.length);
+      mesh.name = 'DETAIL_' + cat;
+      mesh.castShadow = shadowCats.has(cat);
+      mesh.receiveShadow = true;
+      const color = new THREE.Color();
+      list.forEach((s, i) => {
+        dummy.position.set(s.x, s.y, s.z);
+        dummy.rotation.set(s.rx, s.ry, s.rz, 'YXZ');
+        dummy.scale.set(s.sx, s.sy, s.sz);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        mesh.setColorAt(i, color.setHex(s.color));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      if (mesh.computeBoundingSphere) mesh.computeBoundingSphere();
+      this.group.add(mesh);
+      total += list.length;
+    }
+    this.tableItems = total;
+    this.mugs = (specs.mug || []).length;
+    this.hotMugs = hotMugs.length;
+
+    // ---- Soft animated steam above the hot coffee mugs ----
+    const sc = document.createElement('canvas');
+    sc.width = sc.height = 64;
+    const sctx = sc.getContext('2d');
+    const grad = sctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(255,255,255,0.85)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    sctx.fillStyle = grad;
+    sctx.fillRect(0, 0, 64, 64);
+    const steamTex = new THREE.CanvasTexture(sc);
+    if ('colorSpace' in steamTex) steamTex.colorSpace = THREE.SRGBColorSpace;
+    for (const m of hotMugs.slice(0, 12)) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: steamTex, transparent: true, opacity: 0.16, depthWrite: false,
+      }));
+      sp.position.set(m.x, m.y + 0.18, m.z);
+      sp.scale.set(0.09, 0.15, 1);
+      this.group.add(sp);
+      this.steamSprites.push({ sprite: sp, baseY: m.y + 0.17, phase: this.steamSprites.length * 1.37 });
+    }
+    this.steamCount = this.steamSprites.length;
+  }
+
   update(dt) {
     if (!Number.isFinite(dt) || dt <= 0) return;
     for (const f of this.fans) f.rotor.rotation.y += dt * f.speed;
     const t = performance.now() * 0.001;
     for (const s of this.lightStrips) {
       s.mat.emissiveIntensity = s.base + Math.sin(t * 0.9 + s.phase) * 0.22;
+    }
+    for (const s of this.steamSprites) {
+      const k = ((t * 0.5 + s.phase) % 1 + 1) % 1;
+      s.sprite.position.y = s.baseY + k * 0.15;
+      s.sprite.scale.set(0.06 + k * 0.07, 0.11 + k * 0.09, 1);
+      s.sprite.material.opacity = 0.2 * (1 - k) * (0.55 + 0.45 * Math.sin(t * 2.1 + s.phase));
     }
   }
 
@@ -656,6 +968,11 @@ export class HospitalDecor {
       posters: this.posters.length,
       fans: this.fans.length,
       pointLights: this.pointLights.length,
+      tableItems: this.tableItems,
+      mugs: this.mugs,
+      hotMugs: this.hotMugs,
+      steamWisps: this.steamCount,
+      nameplates: this.nameplates,
       removedFurniture: this.removedFurniture,
       textures: this._tex ? { doctors: this._tex.docs.length, diseases: this._tex.diseases.length, health: this._tex.health.length } : null,
     };

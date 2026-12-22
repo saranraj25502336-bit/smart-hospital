@@ -5,14 +5,14 @@ import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
 import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=20';
 import { WheelchairPair } from './wheelchair.js?v=5';
-import { WaitingPeople } from './waiting-people.js?v=5';
-import { HospitalDecor } from './decor.js?v=3';
+import { WaitingPeople } from './waiting-people.js?v=6';
+import { HospitalDecor } from './decor.js?v=5';
 import { InteractionSystem } from './interactions.js?v=7';
 import { EnhancedNPCSystem } from './npcs-enhanced.js?v=16';
 import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=19';
 import { AmbientAudio } from './audio.js?v=5';
 import { InputController } from './input.js?v=6';
-import { HospitalProps } from './props.js?v=15';
+import { HospitalProps } from './props.js?v=16';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';

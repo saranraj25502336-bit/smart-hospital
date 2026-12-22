@@ -21,7 +21,6 @@ export const PROP_FILES = [
   'ca-world-Shelf_04_a.glb',
   'car-kit-ambulance.glb',
   'christmas-Door.glb',
-  'chromatic-chaos-ComputerScreen_Open_Retro.glb',
   'crystal-crossroads-FlowerPot_Small_02.glb',
   'crystal-crossroads-Vase_Mid.glb',
   'furniture-bits-armchair_pillows.glb',
@@ -159,10 +158,10 @@ const LAYOUT = [
     { x: -6.8, z: 10.2, ry: 0, scale: 0.72, collide: false },
     { x: 6.8, z: 10.2, ry: 0, scale: 0.72, collide: false },
   ] },
-  // Reception desk phones (on counter top y = 1.02)
+  // Reception desk phones (on counter top y = 1.02, inside the desk edge)
   { file: 'wr_reception_phone.glb', places: [
-    { x: -5.4, z: 11.45, ry: PI, scale: 0.42, y: 1.02, collide: false },
-    { x: 5.4, z: 11.45, ry: PI, scale: 0.42, y: 1.02, collide: false },
+    { x: -6.42, z: 11.38, ry: PI, scale: 0.42, y: 1.02, collide: false },
+    { x: 6.42, z: 11.38, ry: PI, scale: 0.42, y: 1.02, collide: false },
   ] },
   // Waiting room chair clusters in west & east lobby wings
   { file: 'wr_waiting_chair.glb', places: [
@@ -604,15 +603,28 @@ export class HospitalProps {
       chair.position.set(cx, 0, cz);
       chair.rotation.y = yaw;
       const mat = alt ? fabric2 : fabric;
-      addBox(chair, 0.5, 0.08, 0.48, 0, 0.45, 0, mat);
-      addBox(chair, 0.5, 0.48, 0.07, 0, 0.71, -0.215, mat);
-      addBox(chair, 0.06, 0.45, 0.42, -0.25, 0.22, 0.01, steel);
-      addBox(chair, 0.06, 0.45, 0.42, 0.25, 0.22, 0.01, steel);
+      // Padded seat cushion, reclined back cushion and padded armrests so
+      // waiting patients sit comfortably.
+      addBox(chair, 0.56, 0.07, 0.52, 0, 0.40, 0, dark);
+      addBox(chair, 0.58, 0.10, 0.54, 0, 0.455, 0.01, mat);
+      const back = new THREE.Group();
+      back.position.set(0, 0.53, -0.25);
+      back.rotation.x = -0.12;
+      addBox(back, 0.56, 0.52, 0.09, 0, 0.25, 0, mat);
+      addBox(back, 0.60, 0.56, 0.03, 0, 0.25, -0.06, dark);
+      chair.add(back);
+      for (const side of [-1, 1]) {
+        addBox(chair, 0.07, 0.05, 0.44, side * 0.33, 0.65, 0.01, mat);
+        addBox(chair, 0.04, 0.22, 0.04, side * 0.33, 0.535, -0.17, steel);
+        addBox(chair, 0.035, 0.22, 0.035, side * 0.33, 0.535, 0.17, steel);
+        addBox(chair, 0.055, 0.35, 0.055, side * 0.25, 0.175, -0.2, steel);
+        addBox(chair, 0.055, 0.35, 0.055, side * 0.25, 0.175, 0.2, steel);
+      }
       group.add(chair);
-      env.extraSeats.push({ x: cx, z: cz, yaw, seatTop: 0.48, label: 'waiting_chair' });
+      env.extraSeats.push({ x: cx, z: cz, yaw, seatTop: 0.50, label: 'waiting_chair' });
       env.boxes.push({
-        minX: cx - 0.3, maxX: cx + 0.3, minZ: cz - 0.3, maxZ: cz + 0.3,
-        minY: 0, maxY: 0.95, type: 'furniture', name: 'PROP_WaitingChair',
+        minX: cx - 0.35, maxX: cx + 0.35, minZ: cz - 0.34, maxZ: cz + 0.34,
+        minY: 0, maxY: 1.05, type: 'furniture', name: 'PROP_WaitingChair',
       });
     }
     this.group.add(group);
