@@ -22,13 +22,13 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/premium-refresh.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/motion-next.css', v='30') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css', v='3') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/visual-refresh.css', v='3') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/visual-refresh.css', v='13') }}">
     <script src="{{ url_for('static', filename='vendor/lucide/lucide.min.js') }}" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
     <script src="{{ url_for('static', filename='js/login-success.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/home.js', v='8') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/motion-next.js', v='17') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/motion-next.js', v='22') }}" defer></script>
 </head>
 
 <body class="nh-site">
@@ -288,6 +288,7 @@
 
 <!-- ================= SPECIALISTS ================= -->
 {% if doctors %}
+<div class="nh-team-pin">
 <section class="nh-team" id="doctors" aria-labelledby="nhTeamName">
     <div class="nh-team-bg" aria-hidden="true">
         <img src="{{ url_for('static', filename='img/doctors/corridor.webp') }}" alt="" loading="lazy">
@@ -417,6 +418,7 @@
         </div>
     </div>
 </section>
+</div>
 {% endif %}
 
 <!-- ================= DEPARTMENTS ================= -->

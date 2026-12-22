@@ -119,6 +119,7 @@
     var progressBar = document.getElementById('nhScrollProgress');
     var navEl = document.getElementById('nhNav');
     var marqueeEl = document.getElementById('nhMarquee');
+    var doctorsSection = document.getElementById('doctors');
     var backTopBtn = document.getElementById('nhBackTop');
     var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nh-nav-links a[href^="#"]'));
     var spySections = navLinks.map(function (a) {
@@ -128,9 +129,46 @@
 
     function syncNavHeight() {
         if (!navEl) return;
-        var rect = navEl.getBoundingClientRect();
-        var h = Math.round(rect.bottom);
+        /* While the header is sliding away it is rotated, so its bounding box
+           is not the real height. Use the layout height in that state. */
+        var h = document.body.classList.contains('is-doctors-focus')
+            ? navEl.offsetHeight
+            : Math.round(navEl.getBoundingClientRect().bottom);
         if (h > 0) document.documentElement.style.setProperty('--nh-nav-h', h + 'px');
+    }
+
+    /* The header pair (navbar + marquee) splits away while the specialists
+       section sits under it: navbar slides left, marquee slides right.
+       They return with the same transition when the section moves out. */
+    var headerReturnTimer = null;
+    function syncDoctorsHeader() {
+        if (!doctorsSection) return;
+        var desktop = !window.matchMedia || window.matchMedia('(min-width: 961px)').matches;
+        var hide = false;
+        if (desktop) {
+            var pad = parseFloat(window.getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+            if (!(pad > 0)) pad = (navEl ? navEl.offsetHeight : 66) + 56;
+            var band = pad + 8;
+            var rect = doctorsSection.getBoundingClientRect();
+            /* Small hysteresis so a tiny scroll near the edge does not blink. */
+            var wasHidden = document.body.classList.contains('is-doctors-focus');
+            var topLine = wasHidden ? band + 90 : band;
+            hide = rect.top <= topLine && rect.bottom > band;
+        }
+        if (hide === document.body.classList.contains('is-doctors-focus')) return;
+
+        /* Mark the way back so the fancy spring return runs only then. */
+        if (!hide) {
+            document.body.classList.add('is-header-return');
+            window.clearTimeout(headerReturnTimer);
+            headerReturnTimer = window.setTimeout(function () {
+                document.body.classList.remove('is-header-return');
+            }, 1200);
+        } else {
+            window.clearTimeout(headerReturnTimer);
+            document.body.classList.remove('is-header-return');
+        }
+        document.body.classList.toggle('is-doctors-focus', hide);
     }
 
     /* Interactive ticker bar controls (prev / pause-play / next) */
@@ -174,6 +212,7 @@
         if (marqueeEl) marqueeEl.setAttribute('aria-hidden', stuck ? 'false' : 'true');
         if (backTopBtn) backTopBtn.classList.toggle('is-visible', y > 480);
 
+        syncDoctorsHeader();
         syncNavHeight();
 
         if (progressBar && !reduceMotion) {
@@ -203,15 +242,22 @@
 
     var scrollTicking = false;
     window.addEventListener('scroll', function () {
-        if (!scrollTicking) {
-            scrollTicking = true;
-            window.requestAnimationFrame(function () {
-                scrollTicking = false;
-                syncScrollUI();
-            });
+        if (scrollTicking) return;
+        scrollTicking = true;
+        var run = function () {
+            scrollTicking = false;
+            syncScrollUI();
+        };
+        /* rAF pauses in a hidden tab, so use a short timer there. */
+        if (window.requestAnimationFrame && !document.hidden) {
+            window.requestAnimationFrame(run);
+        } else {
+            window.setTimeout(run, 60);
         }
     }, { passive: true });
-    window.addEventListener('resize', syncNavHeight, { passive: true });
+    window.addEventListener('resize', function () {
+        syncScrollUI();
+    }, { passive: true });
     window.addEventListener('load', syncScrollUI);
     syncScrollUI();
 

@@ -169,7 +169,7 @@ body.nh-site .nh-nav .nh-btn--nav:hover {
 /* Sticky warm-white pill */
 body.nh-site .nh-nav.is-stuck .nh-nav-inner {
     background: rgba(247, 250, 249, 0.96) !important;
-    border: 1px solid rgba(35, 143, 131, 0.16) !important;
+    border: 0 !important;
     border-radius: 18px !important;
     box-shadow: 0 12px 32px rgba(18, 52, 59, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
     backdrop-filter: blur(16px) !important;
@@ -247,13 +247,13 @@ body.nh-site .nh-dd-menu a:focus-visible {
 /* ---------- 3. Marquee ticker bar ---------- */
 body.nh-site .nh-ticker-bar {
     background: rgba(247, 250, 249, 0.97);
-    border: 1px solid rgba(35, 143, 131, 0.16);
+    border: 0;
     border-radius: 14px;
     box-shadow: 0 12px 30px rgba(18, 52, 59, 0.10);
 }
 
 body.nh-site .nh-ticker-label {
-    color: var(--vr-teal-dark);
+    color: #C62828;
     letter-spacing: 0.01em;
 }
 
@@ -275,7 +275,8 @@ body.nh-site .nh-ticker-link:focus-visible {
 }
 
 body.nh-site .nh-ticker-dot {
-    color: #9DB6B1;
+    color: #4169E1;
+    font-weight: 700;
 }
 
 body.nh-site .nh-ticker-btn {
@@ -1214,6 +1215,196 @@ body.nh-site .chatbot-toggle {
     body.nh-site .nh-hero-card {
         background: rgba(250, 252, 251, 0.97);
         border-radius: 20px;
+    }
+}
+
+/* ---------- 19b. Doctor showcase: header pair splits away ----------
+   While the specialists section (id="doctors") sits under the fixed header,
+   the navbar and marquee slide out of the screen in opposite directions:
+   the navbar to the left, the marquee to the right. They come back from the
+   same sides with a springy settle once the section leaves the top.
+   Desktop only; phones keep their compact menu button. */
+@media (min-width: 961px) {
+    body.nh-site .nh-nav {
+        transform-origin: left center;
+        will-change: transform, opacity, filter;
+    }
+
+    body.nh-site .nh-marquee--topbar {
+        transform-origin: right center;
+        will-change: transform, opacity, filter;
+    }
+
+    /* Return motion (only right after leaving the doctors section): each bar
+       swings back in 3D from its own side, the blur clears, and a soft
+       overshoot settles it into place. The marquee follows the navbar by a
+       short beat. The normal sticky show/hide keeps its quick timing. */
+    body.nh-site.is-header-return .nh-nav {
+        transition:
+            padding 240ms ease,
+            background-color 240ms ease,
+            box-shadow 240ms ease,
+            transform 920ms cubic-bezier(0.16, 1.36, 0.3, 1),
+            opacity 420ms ease,
+            filter 480ms ease;
+    }
+
+    body.nh-site.is-header-return .nh-marquee--topbar {
+        transition:
+            opacity 360ms ease 80ms,
+            transform 920ms cubic-bezier(0.16, 1.36, 0.3, 1) 90ms,
+            filter 480ms ease 90ms,
+            visibility 300ms ease;
+    }
+
+    /* Exit: the pair peels off like two panels. The navbar slides left and
+       the marquee slides right. Each turns in 3D around its outer edge,
+       tilts a little and blurs out while it leaves. */
+    body.nh-site.is-doctors-focus .nh-nav {
+        transform: perspective(1400px) translate3d(calc(-100% - 64px), -10px, 0) rotate(-2.2deg) rotateY(-36deg) scale(0.97);
+        opacity: 0;
+        filter: blur(10px);
+        pointer-events: none;
+        transition:
+            padding 240ms ease,
+            background-color 240ms ease,
+            box-shadow 240ms ease,
+            transform 640ms cubic-bezier(0.62, 0, 0.78, 0.2),
+            opacity 380ms ease 190ms,
+            filter 520ms ease 110ms;
+    }
+
+    body.nh-site.is-doctors-focus .nh-marquee--topbar {
+        transform: perspective(1400px) translate3d(calc(100% + 64px), 10px, 0) rotate(2.2deg) rotateY(36deg) scale(0.97);
+        opacity: 0;
+        filter: blur(10px);
+        visibility: hidden;
+        pointer-events: none;
+        transition:
+            transform 640ms cubic-bezier(0.62, 0, 0.78, 0.2) 60ms,
+            opacity 380ms ease 230ms,
+            filter 520ms ease 160ms,
+            visibility 0s linear 720ms;
+    }
+
+    /* Reduced motion: no 3D swing, a short fade only. */
+    @media (prefers-reduced-motion: reduce) {
+        body.nh-site .nh-nav,
+        body.nh-site .nh-marquee--topbar,
+        body.nh-site.is-header-return .nh-nav,
+        body.nh-site.is-header-return .nh-marquee--topbar {
+            transition: opacity 160ms ease, visibility 160ms ease;
+        }
+
+        body.nh-site.is-doctors-focus .nh-nav,
+        body.nh-site.is-doctors-focus .nh-marquee--topbar {
+            transform: none;
+            filter: none;
+            transition: opacity 160ms ease, visibility 160ms ease;
+        }
+    }
+}
+
+/* ---------- 20. Specialists section fits one screen (desktop) ----------
+   The section keeps the full viewport height. The large top gap is cut
+   down and the bottom padding reserves room for the doctor dock, so the
+   info card, the 3D stage and the dock all sit in one screen.
+   Dock names use larger type so they are easy to read. */
+@media (min-width: 1101px) {
+    body.nh-site .nh-team {
+        min-height: 100vh;
+        min-height: 100svh;
+        height: auto;
+    }
+
+    body.nh-site .nh-team-inner {
+        min-height: 0 !important;
+        padding: clamp(22px, 4vh, 48px) 48px clamp(92px, 11.5vh, 108px) !important;
+        align-items: center;
+    }
+
+    body.nh-site .nh-team-stage {
+        min-height: 0 !important;
+    }
+
+    body.nh-site .nh-team-info {
+        padding: clamp(18px, 2.4vh, 26px) clamp(20px, 2vw, 28px);
+    }
+
+    body.nh-site .nh-team-dock {
+        bottom: 12px;
+        width: min(96vw, 1320px);
+        padding: 9px 12px 11px;
+        border-radius: 16px;
+        gap: 8px;
+    }
+
+    body.nh-site .nh-team-dock-list {
+        gap: 4px;
+    }
+
+    body.nh-site .nh-team-dock-btn {
+        gap: 7px;
+        padding: 5px 10px 5px 5px;
+        border-radius: 11px;
+    }
+
+    body.nh-site .nh-dock-avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 9px;
+        font-size: 0.9rem;
+    }
+
+    body.nh-site .nh-dock-label {
+        line-height: 1.2;
+    }
+
+    body.nh-site .nh-dock-label strong {
+        font-size: 0.86rem;
+        font-weight: 700;
+        letter-spacing: -0.005em;
+    }
+
+    body.nh-site .nh-dock-label small {
+        font-size: 0.7rem;
+        opacity: 0.85;
+    }
+
+    body.nh-site .nh-team-dock-nav {
+        gap: 6px;
+        padding-left: 10px;
+        margin-left: 2px;
+    }
+
+    body.nh-site .nh-team-dock-nav button {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+    }
+
+    body.nh-site .nh-team-dock-nav .nh-team-counter {
+        font-size: 0.84rem;
+    }
+}
+
+/* Short scroll lock for the specialists section (desktop, motion allowed).
+   A taller wrapper gives the sticky section 55% of a screen of extra
+   travel: the section holds in place while the page scrolls a little, then
+   the page moves on. This is pure CSS, so it never measures wrong on load
+   or reload, and the hero is never covered. */
+@media (min-width: 1101px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+    body.nh-site .nh-team-pin {
+        height: calc(100vh + 55vh);
+        height: calc(100svh + 55svh);
+    }
+
+    body.nh-site .nh-team-pin > .nh-team {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        height: 100svh;
+        min-height: 0;
     }
 }
 
