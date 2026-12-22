@@ -3,7 +3,7 @@
 // role-based animations, and GLB character integration.
 
 import * as THREE from 'three';
-import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=8';
+import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=13';
 import { damp, dampAngle } from './collision.js?v=5';
 import { createHuman } from './character.js?v=5';
 

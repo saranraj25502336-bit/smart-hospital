@@ -243,6 +243,30 @@ const LAYOUT = [
   ] },
 ];
 
+// Small woven-fabric texture so the procedural waiting chairs read as real
+// upholstery instead of flat coloured boxes.
+function makeFabricTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f0f0f0';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 4) {
+    ctx.fillStyle = (y / 4) % 2 ? 'rgba(170,170,170,0.55)' : 'rgba(255,255,255,0.6)';
+    ctx.fillRect(0, y, 128, 1.3);
+  }
+  for (let x = 0; x < 128; x += 4) {
+    ctx.fillStyle = (x / 4) % 2 ? 'rgba(160,160,160,0.45)' : 'rgba(255,255,255,0.5)';
+    ctx.fillRect(x, 0, 1.3, 128);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 function configureMesh(obj, castShadows = true) {
   obj.traverse((o) => {
     if (!o.isMesh) return;
@@ -550,8 +574,9 @@ export class HospitalProps {
   _addProceduralFurniture() {
     const env = this.env;
     env.extraSeats = env.extraSeats || [];
-    const fabric = new THREE.MeshStandardMaterial({ color: 0x2f7f8f, roughness: 0.75, metalness: 0.05 });
-    const fabric2 = new THREE.MeshStandardMaterial({ color: 0x3b6ea5, roughness: 0.75, metalness: 0.05 });
+    const weave = makeFabricTexture();
+    const fabric = new THREE.MeshStandardMaterial({ color: 0x2f7f8f, map: weave, roughness: 0.82, metalness: 0.04 });
+    const fabric2 = new THREE.MeshStandardMaterial({ color: 0x3b6ea5, map: weave, roughness: 0.82, metalness: 0.04 });
     const steel = new THREE.MeshStandardMaterial({ color: 0xc7ced3, roughness: 0.35, metalness: 0.75 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x2b3238, roughness: 0.6, metalness: 0.25 });
     const white = new THREE.MeshStandardMaterial({ color: 0xf2f5f6, roughness: 0.5, metalness: 0.05 });

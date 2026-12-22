@@ -269,6 +269,45 @@ function makePlasterTextureSet(anisotropy) {
   return { map };
 }
 
+// Architectural wall-protection accent band: matte painted panel with faint
+// vertical joints every metre and a darker shadow line at the bottom, so the
+// band reads as part of the wall instead of a flat coloured sticker.
+function makeAccentPanelTextureSet(anisotropy) {
+  const SIZE = 256;
+  const map = makeCanvasTexture(SIZE, (ctx) => {
+    const rnd = seededRandom(311);
+    ctx.fillStyle = '#f2f4f2';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    // Soft vertical tone variation between panels
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.22)' : 'rgba(198,206,203,0.16)';
+      ctx.fillRect(i * (SIZE / 4), 0, SIZE / 4, SIZE);
+    }
+    // Fine roller / paint texture
+    for (let i = 0; i < 260; i++) {
+      const x = rnd() * SIZE, y = rnd() * SIZE, r = 6 + rnd() * 22;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, rnd() > 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(190,198,195,0.08)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // Panel joints: recessed shadow + highlight
+    for (let i = 0; i <= 4; i++) {
+      const x = Math.round(i * (SIZE / 4)) % SIZE;
+      ctx.fillStyle = 'rgba(120,132,128,0.35)';
+      ctx.fillRect(x, 0, 1.5, SIZE);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillRect(x + 1.5, 0, 1, SIZE);
+    }
+    // Bottom shadow line (wall protection capping)
+    ctx.fillStyle = 'rgba(120,132,128,0.20)';
+    ctx.fillRect(0, SIZE - 10, SIZE, 10);
+  }, { srgb: true, anisotropy });
+  map.repeat.set(1 / 4, 1);   // one 4 m block of panels, joints every metre
+  return { map };
+}
+
 // Fine woven fabric / upholstery micro-pattern (tinted by the material colour).
 function makeWeaveTextureSet(anisotropy) {
   const SIZE = 128;
@@ -393,7 +432,8 @@ export class Environment {
       const g = geo.clone();
       g.applyMatrix4(obj.matrixWorld);
       // Textured surfaces need world-space UVs (the source model has none).
-      if (TEXTURED_MAT_NAMES.has((mat.name || '').toLowerCase())) {
+      const matName = (mat.name || '').toLowerCase();
+      if (TEXTURED_MAT_NAMES.has(matName) || matName.startsWith('wall_accent_')) {
         g.setAttribute('uv', makeWorldUV(g));
       }
       if (!staticByMat.has(mat.uuid)) staticByMat.set(mat.uuid, { mat, geos: [] });
@@ -610,6 +650,7 @@ export class Environment {
       wood: makeWoodTextureSet(aniso),
       plaster: makePlasterTextureSet(aniso),
       weave: makeWeaveTextureSet(aniso),
+      accent: makeAccentPanelTextureSet(aniso),
     };
     return this._tex;
   }
@@ -687,28 +728,33 @@ export class Environment {
       m.metalness = 0.0;
       m.envMapIntensity = 0.7;
     } else if (n === 'painted_plaster') {
-      // Clean warm-white satin wall paint with faint roller texture
+      // Warm greige satin wall paint with faint roller texture. Not pure white:
+      // keeps shading and stops the interior reading as a flat white void.
       m.map = this._getProceduralTextures().plaster.map;
-      m.color.set(0xffffff);
-      m.roughness = 0.84;
+      m.color.set('#e7e4db');
+      m.roughness = 0.86;
       m.metalness = 0.0;
-      m.envMapIntensity = 0.6;
+      m.envMapIntensity = 0.55;
     } else if (n === 'wall_accent_public') {
-      m.color.set('#55ab9e');
-      m.roughness = 0.66;
-      m.metalness = 0.02;
-      m.envMapIntensity = 0.72;
-    } else if (n === 'accent_public') {
-      m.color.set('#1f857b');
-      m.roughness = 0.58;
-      m.metalness = 0.03;
-      m.envMapIntensity = 0.78;
-    } else if (n.startsWith('wall_accent_')) {
-      // Mid-level saturation for clean, natural department walls
-      m.color.offsetHSL(0, 0.06, 0.0);
-      m.roughness = 0.66;
+      // Muted painted accent band with panel joints, matte and architectural.
+      m.color.set('#9dbcb4');
+      m.map = this._getProceduralTextures().accent.map;
+      m.roughness = 0.82;
       m.metalness = 0.01;
-      m.envMapIntensity = 0.68;
+      m.envMapIntensity = 0.5;
+    } else if (n === 'accent_public') {
+      m.color.set('#2c8a80');
+      m.roughness = 0.62;
+      m.metalness = 0.03;
+      m.envMapIntensity = 0.7;
+    } else if (n.startsWith('wall_accent_')) {
+      // Painted accent walls keep a subtle roller texture so they no longer
+      // read as flat colour stickers pasted on the plaster.
+      m.map = this._getProceduralTextures().plaster.map;
+      m.color.offsetHSL(0, 0.02, 0.04);
+      m.roughness = 0.84;
+      m.metalness = 0.01;
+      m.envMapIntensity = 0.5;
     } else if (n.startsWith('accent_')) {
       m.color.offsetHSL(0, 0.06, 0.0);
       m.roughness = 0.58;
@@ -744,51 +790,74 @@ export class Environment {
     canvas.height = h;
     const ctx = canvas.getContext('2d');
 
-    // Crisp architectural white plaque with deep teal frame
-    ctx.fillStyle = '#0f2f29';
-    ctx.fillRect(0, 0, w, h);
+    // Real hospital wayfinding: a deep department-coloured backlit panel with
+    // a brushed-metal bezel, glossy sheen and white lettering. This replaces
+    // the old flat white "sticker" plaque.
+    const accent = new THREE.Color(accentHex || '#0f766e');
+    const deep = accent.clone().multiplyScalar(0.72);
+    const mid = accent.clone().lerp(new THREE.Color(0xffffff), 0.2);
+    const light = accent.clone().lerp(new THREE.Color(0xffffff), 0.5);
+    const hex = (c) => '#' + c.getHexString();
 
-    ctx.fillStyle = '#f8faf9';
+    // Brushed-aluminium bezel
+    ctx.fillStyle = '#b9c4c2';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#8b9896';
+    ctx.fillRect(0, h - 4, w, 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillRect(0, 0, w, 2);
+
+    // Dark seam between bezel and panel
+    ctx.fillStyle = '#243330';
+    ctx.fillRect(3, 3, w - 6, h - 6);
+
+    // Department-coloured panel with a soft vertical gradient
+    const panel = ctx.createLinearGradient(0, 0, w * 0.35, h);
+    panel.addColorStop(0, hex(light));
+    panel.addColorStop(0.5, hex(mid));
+    panel.addColorStop(1, hex(deep));
+    ctx.fillStyle = panel;
     ctx.fillRect(6, 6, w - 12, h - 12);
 
-    // Vibrant department color bar on the left
-    const barW = 24;
-    ctx.fillStyle = accentHex || '#0f766e';
-    ctx.fillRect(6, 6, barW, h - 12);
-
-    // Subtle top accent stripe
-    ctx.fillStyle = accentHex || '#0f766e';
-    ctx.globalAlpha = 0.16;
-    ctx.fillRect(6 + barW, 6, w - 12 - barW, 42);
-    ctx.globalAlpha = 1.0;
+    // Glossy diagonal sheen + inner hairlines (backlit acrylic look)
+    const sheen = ctx.createLinearGradient(0, 0, w, h);
+    sheen.addColorStop(0, 'rgba(255,255,255,0.20)');
+    sheen.addColorStop(0.42, 'rgba(255,255,255,0.02)');
+    sheen.addColorStop(1, 'rgba(0,0,0,0.18)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(6, 6, w - 12, 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.fillRect(6, h - 8, w - 12, 2);
 
     // Subtitle / "WAY TO →"
-    ctx.fillStyle = '#0f766e';
-    ctx.font = 'bold ' + (opts.subSize || 24) + 'px "Segoe UI", Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.font = '600 ' + (opts.subSize || 24) + 'px "Segoe UI", Arial, sans-serif';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillText(subtitle || 'WAY TO', 44, 30);
+    ctx.fillText(subtitle || 'WAY TO', 34, 32);
 
     // Main department name
-    ctx.fillStyle = '#0c231f';
+    ctx.fillStyle = '#ffffff';
     let titleSize = opts.titleSize || 44;
     ctx.font = 'bold ' + titleSize + 'px "Segoe UI", Arial, sans-serif';
-    const maxTextW = w - 66 - (opts.arrow ? 62 : 0);
+    const maxTextW = w - 56 - (opts.arrow ? 66 : 0);
     while (ctx.measureText(title).width > maxTextW && titleSize > 22) {
       titleSize -= 2;
       ctx.font = 'bold ' + titleSize + 'px "Segoe UI", Arial, sans-serif';
     }
-    ctx.fillText(title, 44, h * 0.62);
+    ctx.fillText(title, 34, h * 0.62);
 
     // Optional directional arrow badge on the right
     if (opts.arrow) {
       const cx = w - 44;
       const cy = h * 0.56;
-      ctx.fillStyle = accentHex || '#0f766e';
+      ctx.fillStyle = 'rgba(255,255,255,0.94)';
       ctx.beginPath();
       ctx.arc(cx, cy, 24, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = hex(deep);
       ctx.font = 'bold 30px "Segoe UI", Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(opts.arrow, cx, cy + 2);
@@ -806,20 +875,31 @@ export class Environment {
     group.name = 'WALL_SIGNAGE_GROUP';
 
     const frameMat = new THREE.MeshStandardMaterial({
-      color: 0x163832,
-      roughness: 0.38,
-      metalness: 0.45,
+      color: 0xaeb9b7,
+      roughness: 0.3,
+      metalness: 0.82,
+      envMapIntensity: 1.35,
     });
     const addSign = (x, y, z, rotY, width, height, title, subtitle, accent, arrow) => {
       const tex = this._makeSignTexture(title, subtitle, accent, { arrow });
-      // MeshBasicMaterial is unlit: crisp readability in corridors and zero PBR shader cost on integrated GPUs.
-      const mat = new THREE.MeshBasicMaterial({ map: tex });
+      // Backlit acrylic face: lit by the scene, with a faint self-glow so the
+      // lettering stays readable in corridors without looking like a sticker.
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveMap: tex,
+        emissiveIntensity: 0.3,
+        roughness: 0.34,
+        metalness: 0.06,
+        envMapIntensity: 1.2,
+      });
       const sign = new THREE.Group();
       sign.position.set(x, y, z);
       sign.rotation.y = rotY;
-      const backing = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, height + 0.08, 0.035), frameMat);
+      // 6 cm deep extruded housing with a bevelled metal edge
+      const backing = new THREE.Mesh(new THREE.BoxGeometry(width + 0.09, height + 0.09, 0.06), frameMat);
       const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
-      face.position.z = 0.022;
+      face.position.z = 0.036;
       sign.add(backing, face);
       group.add(sign);
     };

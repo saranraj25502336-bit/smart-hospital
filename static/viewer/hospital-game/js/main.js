@@ -1,17 +1,17 @@
 // SM Smart Hospital - Third-person hospital exploration game bootstrap.
 import * as THREE from 'three';
-import { Environment, meshoptReady } from './environment.js?v=12';
+import { Environment, meshoptReady } from './environment.js?v=14';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
 import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=18';
 import { WheelchairPair } from './wheelchair.js?v=5';
 import { WaitingPeople } from './waiting-people.js?v=4';
 import { InteractionSystem } from './interactions.js?v=7';
-import { EnhancedNPCSystem } from './npcs-enhanced.js?v=14';
-import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=11';
+import { EnhancedNPCSystem } from './npcs-enhanced.js?v=15';
+import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=13';
 import { AmbientAudio } from './audio.js?v=5';
 import { InputController } from './input.js?v=6';
-import { HospitalProps } from './props.js?v=12';
+import { HospitalProps } from './props.js?v=13';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
@@ -275,10 +275,10 @@ function updateOverviewUI() {
     const hint = $('overview-hint');
     if (hint && active) {
       hint.textContent = overview.presetName === 'cinematic'
-        ? 'Cinematic tour: lobby, lounge orbits and all 12 departments · drag to look around · W/S tour speed · A/D scrub the timeline · Space pause/resume · Shift fast-forward · scroll lens zoom · 3D view, Top view or Walk View to take control'
+        ? 'Cinematic tour: lobby, lounge orbits and all 12 departments · drag to look around · W/S tour speed · A/D scrub the timeline · Space pause/resume · Shift fast-forward · scroll lens zoom · 3D view or Top view to take control'
         : overview.presetName === 'top'
           ? 'Drag to rotate map · WASD / joystick to pan · +/− to zoom · T top view · 3D view or Cinematic below'
-          : 'Drag to rotate all sides (left/right + up/down) · WASD / joystick to pan · Wheel or +/− to zoom · Cinematic for close-up tour · Walk View to walk';
+          : 'Drag to rotate all sides (left/right + up/down) · WASD / joystick to pan · Wheel or +/− to zoom · Cinematic for the guided close-up tour';
     }
   }
   updateCamBadge();
@@ -827,6 +827,7 @@ function updateDeptLabels() {
   const ovActive = !!(overview && overview.active);
   const maxDist = ovActive ? 170 : 52;
   for (const item of nav.deptLabels) {
+    const isTgt = !!(nav.dept && nav.dept.code === item.dept.code);
     _navProj.set(item.x, item.y, item.z);
     const dx = _navProj.x - camera.position.x;
     const dy = _navProj.y - camera.position.y;
@@ -834,7 +835,11 @@ function updateDeptLabels() {
     const dist = Math.hypot(dx, dy, dz);
     const facing = (dx * _navCamDir.x + dy * _navCamDir.y + dz * _navCamDir.z) > 0.35;
     _navProj.project(camera);
-    if (!facing || _navProj.z > 1 || dist > maxDist) {
+    // Inside the hospital the walls already carry real 3D signage, so the
+    // floating HTML pills are hidden on foot (only the active navigation
+    // target stays visible) — they looked like stickers stuck on the walls.
+    const showHere = ovActive || isTgt;
+    if (!facing || _navProj.z > 1 || dist > maxDist || !showHere) {
       if (item._vis !== false) { item.el.style.display = 'none'; item._vis = false; }
       continue;
     }
@@ -845,7 +850,6 @@ function updateDeptLabels() {
     if (item._lx === undefined || Math.abs(x - item._lx) > 0.6) { item.el.style.left = x.toFixed(1) + 'px'; item._lx = x; }
     if (item._ly === undefined || Math.abs(y - item._ly) > 0.6) { item.el.style.top = y.toFixed(1) + 'px'; item._ly = y; }
     if (item._lo === undefined || Math.abs(op - item._lo) > 0.025) { item.el.style.opacity = op.toFixed(2); item._lo = op; }
-    const isTgt = !!(nav.dept && nav.dept.code === item.dept.code);
     if (item._tgt !== isTgt) { item.el.classList.toggle('is-target', isTgt); item._tgt = isTgt; }
   }
 }
@@ -1452,7 +1456,7 @@ function startGame() {
   input.setActive(true);
   audio.start();
   loadVoices();
-  // First show the whole hospital from above. The Walk View button (or O / T)
+  // First show the whole hospital from above. The Back button (or O / T)
   // switches to walking on foot. Add ?walk=1 to skip the overview.
   if (params.get('walk') === '1') input.requestPointer();
   else enterOverview('full');
@@ -1903,7 +1907,6 @@ async function boot() {
       $('btn-sound').classList.toggle('on', muted);
     });
     $('btn-overview').addEventListener('click', () => toggleOverview());
-    $('ov-walk')?.addEventListener('click', () => exitOverview());
     $('ov-full').addEventListener('click', () => setOverviewPreset('full'));
     $('ov-cinematic').addEventListener('click', () => setOverviewPreset('cinematic'));
     $('ov-top').addEventListener('click', () => setOverviewPreset('top'));

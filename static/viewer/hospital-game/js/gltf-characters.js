@@ -249,6 +249,31 @@ class GLTFCharacter {
       this.rig.pelvis.getWorldPosition(hipPos);
       if (Number.isFinite(hipPos.y) && hipPos.y > 0.2) this.standingHipHeight = hipPos.y;
     }
+    // Measure the leg so the sit pose can place the feet on the floor for any
+    // seat height instead of dropping the body through the cushion.
+    this._thighLen = 0.433;
+    this._calfLen = 0.407;
+    // Ankle height in the standing bind pose: the sit solve targets this exact
+    // height, so a seated character's shoes touch the floor just like standing.
+    this._ankleStandY = 0.08;
+    if (this.rig && this.rig.lThigh && this.rig.lCalf && this.rig.lFoot) {
+      this.root.updateMatrixWorld(true);
+      const hipJ = new THREE.Vector3(), kneeJ = new THREE.Vector3(), ankleJ = new THREE.Vector3();
+      this.rig.lThigh.getWorldPosition(hipJ);
+      this.rig.lCalf.getWorldPosition(kneeJ);
+      this.rig.lFoot.getWorldPosition(ankleJ);
+      const tl = hipJ.distanceTo(kneeJ);
+      const cl = kneeJ.distanceTo(ankleJ);
+      if (tl > 0.1) this._thighLen = tl;
+      if (cl > 0.1) this._calfLen = cl;
+      if (Number.isFinite(ankleJ.y)) this._ankleStandY = ankleJ.y;
+    }
+    // The body group inside the character root: lifting it while seated keeps
+    // the buttocks on top of the cushion (the NPC root stays on the floor).
+    this._body = this.root.children.find((c) => c && c.isObject3D) || null;
+    this._bodyBaseY = this._body ? this._body.position.y : 0;
+    this._sitLift = 0;
+    this._sitLiftTarget = 0;
     this._setupLookAt();
     this._parseAnimations(gltf.animations || []);
     // Start in a settled idle pose immediately (no T/A-pose flash).
@@ -496,13 +521,21 @@ class GLTFCharacter {
       const scale = clamp(this.proc.speedScale, 0.55, 2.6);
       this.proc.cycle += dt * base * scale;
     }
-    if (typeof state === 'string' && state.startsWith('sit')) {
+    const sitting = typeof state === 'string' && state.startsWith('sit');
+    if (sitting) {
       // Put the hips just above the real seat top. Works for adults, children
       // and every bench/chair height, so nobody floats or sinks into a seat.
       const hip = Number.isFinite(this.standingHipHeight) ? this.standingHipHeight : 0.93;
       const seatTop = Number.isFinite(this.seatTop) ? this.seatTop : 0.48;
       targetDrop = clamp(hip - seatTop, 0.02, 0.62);
     }
+
+    // Raise the visible body by ~8 cm while seated so the hips sit on the
+    // cushion rather than sinking through it; the sit pose steepens the thighs
+    // by the same amount, keeping both feet planted on the floor.
+    this._sitLiftTarget = sitting ? 0.08 : 0;
+    this._sitLift = lerp(this._sitLift, this._sitLiftTarget, 1 - Math.exp(-dt * 8));
+    if (this._body) this._body.position.y = this._bodyBaseY + this._sitLift;
 
     this._computeTargets(dt, targetDrop);
 
@@ -742,13 +775,23 @@ class GLTFCharacter {
     const t = this.proc.time;
     const breath = Math.sin(t * 1.5);
 
-    // Thighs raised to horizontal, knees bent, feet under knees
-    this._swing(r.lThigh, AX_X, -1.42);
-    this._swing(r.rThigh, AX_X, -1.42);
+    // Physical sit solve: hips rest on the seat top (plus the body lift), the
+    // knees drop only as far as needed and the shins stay vertical so the feet
+    // land on the floor for every seat height (chair, sofa or bench).
+    const seatTop = Number.isFinite(this.seatTop) ? this.seatTop : 0.48;
+    const hipY = seatTop + this._sitLift;
+    const ankleY = Number.isFinite(this._ankleStandY) ? this._ankleStandY : 0.08;
+    const kneeY = ankleY + (this._calfLen || 0.407);
+    const thighDrop = Math.max(0.02, hipY - kneeY);
+    const theta = Math.asin(clamp(thighDrop / (this._thighLen || 0.433), 0.05, 0.95));
+    const legAngle = Math.PI / 2 - theta;       // rotation from the hanging rest pose
+
+    this._swing(r.lThigh, AX_X, -legAngle);
+    this._swing(r.rThigh, AX_X, -legAngle);
     this._swing(r.lThigh, AX_Z, 0.07);
     this._swing(r.rThigh, AX_Z, -0.07);
-    this._swing(r.lCalf, AX_X, 1.38);
-    this._swing(r.rCalf, AX_X, 1.38);
+    this._swing(r.lCalf, AX_X, legAngle);
+    this._swing(r.rCalf, AX_X, legAngle);
     if (r.lFoot) this._swing(r.lFoot, AX_X, 0.05);
     if (r.rFoot) this._swing(r.rFoot, AX_X, 0.05);
 

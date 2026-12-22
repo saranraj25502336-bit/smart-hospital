@@ -67,7 +67,6 @@
     <div id="cam-badge" class="hud-pill small"><small>Camera</small><strong id="cam-mode-name">Standard</strong></div>
     <div id="overview-bar" class="hidden" role="toolbar" aria-label="Overview camera controls">
       <div class="ov-group">
-        <button type="button" id="ov-walk" class="ov-btn walk">Walk View</button>
         <button type="button" id="ov-full" class="ov-btn">3D view</button>
         <button type="button" id="ov-cinematic" class="ov-btn">Cinematic</button>
         <button type="button" id="ov-top" class="ov-btn">Top view</button>
@@ -79,7 +78,7 @@
         <button type="button" id="ov-reset" class="ov-btn">Reset</button>
         <button type="button" id="ov-exit" class="ov-btn exit">Exit</button>
       </div>
-      <div id="overview-hint">Drag to rotate all sides (left/right + up/down) · WASD / joystick to pan · Wheel or +/− to zoom · Cinematic for close-up tour · Walk View to walk</div>
+      <div id="overview-hint">Drag to rotate all sides (left/right + up/down) · WASD / joystick to pan · Wheel or +/− to zoom · Cinematic for the guided close-up tour</div>
     </div>
     <div id="prompt" class="hidden"><span class="keycap" id="prompt-key">E</span><span id="prompt-text">Interact</span></div>
     <div id="toast" class="hidden"></div>
@@ -147,7 +146,7 @@
         <div><b>Jump</b><span>Jump on the spot</span></div>
       </div>
       <button type="button" id="btn-enter" class="primary">Open Full Hospital View</button>
-      <p class="tiny">Opens the full 3D view of the hospital first; it turns around all sides. Inside, press <b>Cinematic</b> to tour the full lobby hall, the talking groups at the lounge tables and all 12 department interiors with a smooth slow/fast camera, or <b>Walk View</b> to walk on foot.</p>
+      <p class="tiny">Opens the full 3D view of the hospital first; it turns around all sides. Inside, press <b>Cinematic</b> to tour the full lobby hall, the talking groups at the lounge tables and all 12 department interiors with a smooth slow/fast camera.</p>
       <a class="back-home" href="/">← Back to home page</a>
     </div>
   </div>
@@ -262,6 +261,7 @@
     <p id="loading-text">Loading SM Smart Hospital model…</p>
   </div>
 
-  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=46"></script>
+  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=49"></script>
 </body>
 </html>
+
