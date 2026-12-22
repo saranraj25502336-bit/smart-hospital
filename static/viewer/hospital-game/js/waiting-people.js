@@ -6,7 +6,7 @@
 // - Lounge models are different from the waiting-chair models, so nobody in
 //   the lobby is repeated.
 import * as THREE from 'three';
-import { createNPCCharacter } from './gltf-characters.js?v=13';
+import { createNPCCharacter } from './gltf-characters.js?v=18';
 
 const SITTER_POSES = [
   'sit_read', 'sit_phone', 'sit_wait',

@@ -256,6 +256,10 @@ class GLTFCharacter {
     // Ankle height in the standing bind pose: the sit solve targets this exact
     // height, so a seated character's shoes touch the floor just like standing.
     this._ankleStandY = 0.08;
+    // Rest-pose vertical/forward offsets of the leg segments. Using the real
+    // offsets (not just segment lengths) puts the ankle exactly on the floor
+    // for every model, including the taller male rigs.
+    this._calfDropRest = 0.40;
     if (this.rig && this.rig.lThigh && this.rig.lCalf && this.rig.lFoot) {
       this.root.updateMatrixWorld(true);
       const hipJ = new THREE.Vector3(), kneeJ = new THREE.Vector3(), ankleJ = new THREE.Vector3();
@@ -267,6 +271,9 @@ class GLTFCharacter {
       if (tl > 0.1) this._thighLen = tl;
       if (cl > 0.1) this._calfLen = cl;
       if (Number.isFinite(ankleJ.y)) this._ankleStandY = ankleJ.y;
+      if (Number.isFinite(kneeJ.y - ankleJ.y) && kneeJ.y - ankleJ.y > 0.1) {
+        this._calfDropRest = kneeJ.y - ankleJ.y;
+      }
     }
     // The body group inside the character root: lifting it while seated keeps
     // the buttocks on top of the cushion (the NPC root stays on the floor).
@@ -530,6 +537,22 @@ class GLTFCharacter {
       targetDrop = clamp(hip - seatTop, 0.02, 0.62);
     }
 
+    // Per-model leg calibration: rigs differ slightly in shin/thigh
+    // proportions, so once seated we measure where the ankle actually ended up
+    // and bias the solve target until the soles rest on the floor exactly as
+    // they do when standing. Only the leg angle changes, so the hips stay put
+    // on the seat.
+    if (sitting) {
+      if (this._ankleSolveOffset === undefined) this._ankleSolveOffset = 0;
+      if (this._ankleWorldY !== undefined) {
+        const targetAnkle = Number.isFinite(this._ankleStandY) ? this._ankleStandY : 0.08;
+        const err = targetAnkle - this._ankleWorldY;
+        this._ankleSolveOffset = clamp(this._ankleSolveOffset + err * Math.min(0.6, dt * 6), -0.08, 0.08);
+      }
+    } else if (this._ankleSolveOffset) {
+      this._ankleSolveOffset = lerp(this._ankleSolveOffset, 0, 1 - Math.exp(-dt * 6));
+    }
+
     // Raise the visible body by ~8 cm while seated so the hips sit on the
     // cushion rather than sinking through it; the sit pose steepens the thighs
     // by the same amount, keeping both feet planted on the floor.
@@ -569,6 +592,13 @@ class GLTFCharacter {
         _v1.z /= (_v2.z || 1);
         pelvis.position.add(_v1);
       }
+    }
+
+    // Sample the resulting ankle height for the foot calibration above.
+    if (sitting && this.rig && this.rig.lFoot) {
+      this.root.updateMatrixWorld(true);
+      this.rig.lFoot.getWorldPosition(_v1);
+      this._ankleWorldY = _v1.y;
     }
   }
 
@@ -777,13 +807,17 @@ class GLTFCharacter {
 
     // Physical sit solve: hips rest on the seat top (plus the body lift), the
     // knees drop only as far as needed and the shins stay vertical so the feet
-    // land on the floor for every seat height (chair, sofa or bench).
+    // land on the floor for every seat height (chair, sofa or bench). A small
+    // per-model calibration in _updateProcedural removes the last centimetres.
     const seatTop = Number.isFinite(this.seatTop) ? this.seatTop : 0.48;
     const hipY = seatTop + this._sitLift;
-    const ankleY = Number.isFinite(this._ankleStandY) ? this._ankleStandY : 0.08;
-    const kneeY = ankleY + (this._calfLen || 0.407);
+    const ankleY = (Number.isFinite(this._ankleStandY) ? this._ankleStandY : 0.08)
+      + (this._ankleSolveOffset || 0);
+    const calfDrop = Number.isFinite(this._calfDropRest) ? this._calfDropRest : 0.40;
+    const kneeY = ankleY + calfDrop;
     const thighDrop = Math.max(0.02, hipY - kneeY);
-    const theta = Math.asin(clamp(thighDrop / (this._thighLen || 0.433), 0.05, 0.95));
+    const thighLen = Number.isFinite(this._thighLen) ? this._thighLen : 0.433;
+    const theta = Math.asin(clamp(thighDrop / thighLen, 0.02, 0.98));
     const legAngle = Math.PI / 2 - theta;       // rotation from the hanging rest pose
 
     this._swing(r.lThigh, AX_X, -legAngle);
