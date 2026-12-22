@@ -37,8 +37,10 @@ export const OVERVIEW_PRESETS = {
 // doorway, slows down to showcase the room and speeds up on the connecting
 // walks. Every control point carries a speed factor (multiplied by
 // CINEMATIC_TOUR_BASE_SPEED), so the pacing varies like a film shot: slow
-// reveals, brisk travel, gentle stop at every department.
-const CINEMATIC_TOUR_BASE_SPEED = 4.5;
+// reveals, brisk travel, gentle stop at every department. The base speed is
+// brisk (~8.5 m/s) so the full loop stays fast; the user can still scale it
+// with W/S (see CinematicOverviewCamera.pan).
+const CINEMATIC_TOUR_BASE_SPEED = 8.5;
 
 const CINEMATIC_ROOMS = [
   // --- Row 3 (corridor B, z = -2.55): Billing, Imaging, Pharmacy, Pathology ---
@@ -401,6 +403,12 @@ export class CinematicOverviewCamera {
     this._cineYaw = 0;
     this._cinePitch = 0;
     this._cineZoom = 0;
+    // Interactive tour controls: user pace multiplier (W/S), eased pause
+    // factor and the Shift fast-forward boost.
+    this._cineSpeedMult = 1;
+    this._cineSpeedEase = 1;
+    this._tourPaused = false;
+    this._cineSprint = false;
     this._tourPos = null;
     this._tourLook = null;
     this._tourLen = 0;
@@ -483,6 +491,19 @@ export class CinematicOverviewCamera {
     return THREE.MathUtils.clamp(Math.max(fitDepth, fitWidth), p.minDist, p.maxDist);
   }
 
+  // Reset every interactive tour state and snap back to the opening shot.
+  _resetCinematic() {
+    this.tourU = 0;
+    this._cineYaw = 0;
+    this._cinePitch = 0;
+    this._cineZoom = 0;
+    this._cineSpeedMult = 1;
+    this._cineSpeedEase = 1;
+    this._tourPaused = false;
+    this._cineSprint = false;
+    this._updateCinematic(0, true);
+  }
+
   enter(presetName = 'full', fromPos = null, fromTarget = null) {
     const name = OVERVIEW_PRESETS[presetName] ? presetName : 'full';
     const p = OVERVIEW_PRESETS[name];
@@ -498,11 +519,7 @@ export class CinematicOverviewCamera {
     this.distance = this.fitDistance(name);
     this.target.set(p.target[0], 0, p.target[1]);
     if (name === 'cinematic') {
-      this.tourU = 0;
-      this._cineYaw = 0;
-      this._cinePitch = 0;
-      this._cineZoom = 0;
-      this._updateCinematic(0, true);
+      this._resetCinematic();
       return;
     }
     if (fromPos) this.pos.copy(fromPos);
@@ -527,11 +544,7 @@ export class CinematicOverviewCamera {
     this._userZoomed = false;
     this.lastInput = this.time;
     if (name === 'cinematic') {
-      this.tourU = 0;
-      this._cineYaw = 0;
-      this._cinePitch = 0;
-      this._cineZoom = 0;
-      this._updateCinematic(0, true);
+      this._resetCinematic();
       return;
     }
     this.autoOrbit = true;
@@ -539,11 +552,7 @@ export class CinematicOverviewCamera {
 
   reset() {
     if (this.presetName === 'cinematic') {
-      this.tourU = 0;
-      this._cineYaw = 0;
-      this._cinePitch = 0;
-      this._cineZoom = 0;
-      this._updateCinematic(0, true);
+      this._resetCinematic();
       return;
     }
     this.setPreset(this.presetName);
@@ -554,6 +563,17 @@ export class CinematicOverviewCamera {
     this.autoOrbit = !this.autoOrbit;
     this.lastInput = this.time;
     return this.autoOrbit;
+  }
+
+  // Pause / resume the cinematic tour (Space key or the tour button). The
+  // camera eases to a stop and glides back instead of jerking.
+  get tourPaused() { return this._tourPaused; }
+
+  toggleTourPause() {
+    if (this.presetName !== 'cinematic') return false;
+    this._tourPaused = !this._tourPaused;
+    this.lastInput = this.time;
+    return this._tourPaused;
   }
 
   orbit(dx, dy) {
@@ -607,9 +627,26 @@ export class CinematicOverviewCamera {
     this.lastInput = this.time;
   }
 
-  pan(forward, right, dt) {
-    if (!this.active || this.presetName === 'cinematic' || (!forward && !right)) return;
+  pan(forward, right, dt, sprint = false) {
+    if (!this.active) return;
     const p = this.preset;
+    if (this.presetName === 'cinematic') {
+      // Video-player style controls while the tour keeps rolling: W/S (or the
+      // joystick) set the pace, A/D scrub along the timeline and Shift
+      // fast-forwards. The shot never stops unless paused with Space.
+      this._cineSprint = !!sprint;
+      if (forward) {
+        this._cineSpeedMult = THREE.MathUtils.clamp(
+          this._cineSpeedMult + forward * dt * 1.7, 0.2, 3.2);
+        this.lastInput = this.time;
+      }
+      if (right) {
+        this.tourU = (((this.tourU + right * dt * 0.03) % 1) + 1) % 1;
+        this.lastInput = this.time;
+      }
+      return;
+    }
+    if (!forward && !right) return;
     const speed = Math.max(8, this.distance * (this.presetName === 'top' ? 0.42 : 0.58)) * dt;
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
     const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
@@ -653,9 +690,16 @@ export class CinematicOverviewCamera {
     const shotFov = this._tourFovAt(this.tourU);
     this.fov = THREE.MathUtils.clamp(shotFov * (1 + this._cineZoom * 0.55), 28, 82);
     // Vary the speed with the planned shot: slow near each department sign,
-    // faster on long walks. A small breathing change keeps it organic.
+    // faster on long walks. The user pace multiplier (W/S), the Shift boost
+    // and the eased pause factor scale it, so pausing glides to a stop and
+    // resuming accelerates back like a real camera move. A small breathing
+    // change keeps it organic.
     const factor = this._tourSpeedAt(this.tourU);
-    const speed = CINEMATIC_TOUR_BASE_SPEED * factor * (0.94 + 0.06 * Math.sin(this.time * 0.45 + 0.8));
+    const easeTarget = this._tourPaused ? 0 : 1;
+    this._cineSpeedEase += (easeTarget - this._cineSpeedEase) * (1 - Math.exp(-dt * 4.5));
+    const sprintBoost = this._cineSprint ? 2.1 : 1.0;
+    const speed = CINEMATIC_TOUR_BASE_SPEED * factor * this._cineSpeedMult * sprintBoost
+      * this._cineSpeedEase * (0.94 + 0.06 * Math.sin(this.time * 0.45 + 0.8));
     this.tourSpeed = speed;
     if (dt > 0 && this._tourLen > 0) {
       this.tourU = (this.tourU + (dt * speed) / this._tourLen) % 1;
@@ -683,9 +727,9 @@ export class CinematicOverviewCamera {
       this.smoothTarget.copy(this._cLook);
       this.target.copy(this._cLook);
     } else {
-      const kp = 1 - Math.exp(-dt * 7);
+      const kp = 1 - Math.exp(-dt * 10);
       this.pos.lerp(this._cPos, kp);
-      this.smoothTarget.lerp(this._cLook, 1 - Math.exp(-dt * 5));
+      this.smoothTarget.lerp(this._cLook, 1 - Math.exp(-dt * 7));
       this.target.copy(this._cLook);
       // Hold the user's look-around for a moment, then gently return to shot.
       if (this.time - this.lastInput > 1.6) {
@@ -766,6 +810,8 @@ export class CinematicOverviewCamera {
       cineYaw: +this._cineYaw.toFixed(3),
       cinePitch: +this._cinePitch.toFixed(3),
       cineZoom: +this._cineZoom.toFixed(3),
+      tourPaused: this._tourPaused,
+      speedMult: +this._cineSpeedMult.toFixed(2),
       target: this.target.toArray().map((v) => +v.toFixed(3)),
       position: this.pos.toArray().map((v) => +v.toFixed(3)),
     };

@@ -1615,10 +1615,12 @@ class EnhancedNPC {
 // ============================================================================
 
 export class EnhancedNPCSystem {
-  constructor(scene, env, data) {
+  constructor(scene, env, data, countBudget = 1) {
     this.scene = scene;
     this.env = env;
     this.data = data;
+    // Population scale for weaker machines (1 = full cast).
+    this.countBudget = countBudget;
     this.npcs = [];
     this.navGraph = null;
     this.group = new THREE.Group();
@@ -1979,6 +1981,13 @@ export class EnhancedNPCSystem {
       },
     );
 
+    // Weaker machines get a lighter crowd: fewer roaming staff/patients means
+    // fewer skinned meshes and less AI per frame, at almost no visual cost.
+    if (this.countBudget < 1) {
+      for (const c of configs) {
+        c.count = Math.max(1, Math.round((c.count || 1) * this.countBudget));
+      }
+    }
     return configs;
   }
 

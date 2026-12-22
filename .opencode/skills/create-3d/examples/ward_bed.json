@@ -1,0 +1,19 @@
+{
+  "name": "ward_bed",
+  "shapes": [
+    { "type": "box", "name": "bed_frame", "size": [0.95, 0.12, 2.0], "pos": [0, 0.5, 0], "color": "#cbd5e1", "metal": 0.3, "rough": 0.5 },
+    { "type": "box", "name": "mattress", "size": [0.88, 0.16, 1.9], "pos": [0, 0.64, 0], "color": "#f8fafc", "rough": 0.9 },
+    { "type": "box", "name": "blanket", "size": [0.9, 0.05, 1.2], "pos": [0, 0.745, 0.3], "color": "#38bdf8", "rough": 0.85 },
+    { "type": "box", "name": "pillow", "size": [0.6, 0.1, 0.32], "pos": [0, 0.77, -0.72], "color": "#ffffff", "rough": 0.95 },
+    { "type": "box", "name": "headboard", "size": [0.95, 0.75, 0.07], "pos": [0, 0.85, -1.03], "color": "#94a3b8", "rough": 0.6 },
+    { "type": "box", "name": "footboard", "size": [0.95, 0.45, 0.07], "pos": [0, 0.7, 1.03], "color": "#94a3b8", "rough": 0.6 },
+    { "type": "cylinder", "name": "leg_a", "radius": 0.03, "height": 0.44, "pos": [-0.42, 0.22, -0.9], "color": "#64748b", "metal": 0.6, "rough": 0.35 },
+    { "type": "cylinder", "name": "leg_b", "radius": 0.03, "height": 0.44, "pos": [0.42, 0.22, -0.9], "color": "#64748b", "metal": 0.6, "rough": 0.35 },
+    { "type": "cylinder", "name": "leg_c", "radius": 0.03, "height": 0.44, "pos": [-0.42, 0.22, 0.9], "color": "#64748b", "metal": 0.6, "rough": 0.35 },
+    { "type": "cylinder", "name": "leg_d", "radius": 0.03, "height": 0.44, "pos": [0.42, 0.22, 0.9], "color": "#64748b", "metal": 0.6, "rough": 0.35 },
+    { "type": "sphere", "name": "caster_a", "radius": 0.045, "pos": [-0.42, 0.045, -0.9], "color": "#1e293b", "rough": 0.7 },
+    { "type": "sphere", "name": "caster_b", "radius": 0.045, "pos": [0.42, 0.045, -0.9], "color": "#1e293b", "rough": 0.7 },
+    { "type": "sphere", "name": "caster_c", "radius": 0.045, "pos": [-0.42, 0.045, 0.9], "color": "#1e293b", "rough": 0.7 },
+    { "type": "sphere", "name": "caster_d", "radius": 0.045, "pos": [0.42, 0.045, 0.9], "color": "#1e293b", "rough": 0.7 }
+  ]
+}

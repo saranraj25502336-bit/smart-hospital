@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { Environment, meshoptReady } from './environment.js?v=10';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=5';
-import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=17';
+import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=18';
 import { WheelchairPair } from './wheelchair.js?v=5';
 import { WaitingPeople } from './waiting-people.js?v=4';
 import { InteractionSystem } from './interactions.js?v=7';
-import { EnhancedNPCSystem } from './npcs-enhanced.js?v=11';
+import { EnhancedNPCSystem } from './npcs-enhanced.js?v=12';
 import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=11';
 import { AmbientAudio } from './audio.js?v=5';
 import { InputController } from './input.js?v=6';
@@ -27,7 +27,10 @@ const loadingEl = $('loading');
 const loadingText = $('loading-text');
 
 // --- renderer / scene ---------------------------------------------------------
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+// MSAA is the biggest single GPU cost on weak integrated graphics: skip it on
+// low-core machines, where the frame-rate win outweighs the edge smoothing.
+const lowEndCpu = (navigator.hardwareConcurrency || 8) <= 4;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowEndCpu, powerPreference: 'high-performance' });
 renderer.setClearColor(0xdfeaee, 1);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -257,16 +260,22 @@ function updateOverviewUI() {
     if (aBtn) {
       const topMode = active && overview.presetName === 'top';
       const cineMode = active && overview.presetName === 'cinematic';
-      aBtn.classList.toggle('active', cineMode ? true : (!!overview.autoOrbit && !topMode));
-      aBtn.textContent = cineMode ? 'Tour: playing' : (overview.autoOrbit ? 'Auto orbit: on' : 'Auto orbit: off');
-      aBtn.disabled = topMode || cineMode;
-      aBtn.title = topMode ? 'Auto orbit applies to the 3D full view'
-        : cineMode ? 'The cinematic tour plays automatically' : '';
+      if (cineMode) {
+        aBtn.classList.toggle('active', !overview.tourPaused);
+        aBtn.textContent = overview.tourPaused ? 'Tour: paused' : 'Tour: playing';
+        aBtn.disabled = false;
+        aBtn.title = 'Pause / resume the cinematic tour (or press Space)';
+      } else {
+        aBtn.classList.toggle('active', !!overview.autoOrbit && !topMode);
+        aBtn.textContent = overview.autoOrbit ? 'Auto orbit: on' : 'Auto orbit: off';
+        aBtn.disabled = topMode;
+        aBtn.title = topMode ? 'Auto orbit applies to the 3D full view' : '';
+      }
     }
     const hint = $('overview-hint');
     if (hint && active) {
       hint.textContent = overview.presetName === 'cinematic'
-        ? 'Cinematic tour: full lobby hall first, then slow centered orbits around the talking groups at the lounge tables, then all 12 department interiors and their equipment · smooth slow/fast camera · drag to look around · scroll or +/- to zoom · pick 3D view, Top view or Walk View to take control'
+        ? 'Cinematic tour: lobby, lounge orbits and all 12 departments · drag to look around · W/S tour speed · A/D scrub the timeline · Space pause/resume · Shift fast-forward · scroll lens zoom · 3D view, Top view or Walk View to take control'
         : overview.presetName === 'top'
           ? 'Drag to rotate map · WASD / joystick to pan · +/− to zoom · T top view · 3D view or Cinematic below'
           : 'Drag to rotate all sides (left/right + up/down) · WASD / joystick to pan · Wheel or +/− to zoom · Cinematic for close-up tour · Walk View to walk';
@@ -334,6 +343,42 @@ function applyQuality(q) {
   if (keyLight.shadow.map) { keyLight.shadow.map.dispose(); keyLight.shadow.map = null; }
   keyLight.shadow.mapSize.set(sm, sm);
   resize();
+}
+
+// --- adaptive performance guard -----------------------------------------------
+// On slow machines the "auto" setting steps itself down so the simulation stays
+// fluid without the user hunting through settings: first pixel ratio + shadow
+// map (balanced), then shadows altogether if the frame rate is still low.
+let perfStage = 0;
+let perfClock = 0;
+// dt arrives as wall-clock time (not the frame-clamped sim step) so slow
+// machines still reach each checkpoint on time.
+function autoPerfGuard(dt) {
+  if (!state.started || state.paused || state.quality !== 'auto') return;
+  perfClock += dt;
+  if (perfStage === 0 && perfClock > 4) {
+    perfStage = 1;
+    if (fpsSmooth < 34) {
+      applyQuality('balanced');
+      const q = $('set-quality');
+      if (q) q.value = 'balanced';
+    }
+  } else if (perfStage === 1 && perfClock > 10) {
+    perfStage = 2;
+    if (fpsSmooth < 24 && renderer.shadowMap.enabled) {
+      renderer.shadowMap.enabled = false;
+      keyLight.castShadow = false;
+      scene.traverse((o) => {
+        if (!o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) m.needsUpdate = true;
+      });
+    }
+  } else if (perfStage === 2 && perfClock > 16) {
+    perfStage = 3;
+    // Last resort for very weak GPUs: render below native resolution.
+    if (fpsSmooth < 18) renderer.setPixelRatio(0.75);
+  }
 }
 
 function resize() {
@@ -1499,6 +1544,7 @@ function frame() {
   }
   const instFps = 1 / Math.max(dtRaw, 0.0001);
   fpsSmooth = fpsSmooth * 0.92 + Math.min(instFps, 240) * 0.08;
+  autoPerfGuard(Math.min(dtRaw, 0.5));
 
   if (env && player && tpc) {
     if (input.consumePress('pause')) {
@@ -1532,9 +1578,13 @@ function frame() {
           setOverviewPreset(overview.presetName === 'top' ? 'full' : 'top');
         }
         const move = input.getMove();
-        overview.pan(move.forward, move.right, dt);
+        overview.pan(move.forward, move.right, dt, move.sprint);
         input.consumePress('interact');
-        input.consumePress('jump');
+        // Space pauses / resumes the cinematic tour (glide to a stop, not a cut).
+        if (input.consumePress('jump') && overview.presetName === 'cinematic') {
+          overview.toggleTourPause();
+          updateOverviewUI();
+        }
         player.idle(dt);
         env.update(dt, player.pos);
         if (enhancedNpcs) enhancedNpcs.update(dt, player.pos);
@@ -1653,6 +1703,13 @@ window.__game = {
       frames: frameCount,
     };
   },
+  get perfGuard() {
+    return {
+      stage: perfStage, clock: +perfClock.toFixed(1), fps: +fpsSmooth.toFixed(1),
+      quality: state.quality, started: state.started, paused: state.paused,
+      pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled,
+    };
+  },
   get npcs() { return enhancedNpcs ? enhancedNpcs.getState() : []; },
   get doors() { return env ? env.doors.map((d) => ({ code: d.code, open: d.open, progress: +d.progress.toFixed(2), angle: +d.angle.toFixed(3) })) : []; },
   start: startGame,
@@ -1679,7 +1736,9 @@ window.__game = {
   setOverviewPreset,
   toggleOverviewAutoOrbit() {
     if (!overview || !overview.active) return false;
-    const v = overview.toggleAutoOrbit();
+    const v = overview.presetName === 'cinematic'
+      ? overview.toggleTourPause()
+      : overview.toggleAutoOrbit();
     updateOverviewUI();
     return v;
   },
@@ -1690,7 +1749,7 @@ window.__game = {
   },
   snapOverview() { if (overview && overview.active) overview.snap(); },
   overviewOrbit(dx, dy) { if (overview && overview.active) overview.orbit(dx, dy); },
-  overviewPan(forward, right, dt = 0.2) { if (overview && overview.active) overview.pan(forward, right, dt); },
+  overviewPan(forward, right, dt = 0.2, sprint = false) { if (overview && overview.active) overview.pan(forward, right, dt, sprint); },
   overviewZoom(factor) { if (overview && overview.active) overview.zoomStep(factor); },
   setCameraMode(i) { if (tpc) { tpc.setMode(i); updateCamBadge(); } },
   cycleCamera() { if (tpc) { tpc.cycleMode(); updateCamBadge(); } return tpc ? tpc.mode.id : null; },
@@ -1787,35 +1846,37 @@ async function boot() {
     audio = new AmbientAudio();
     window.__game.audio = audio;
 
-    enhancedNpcs = new EnhancedNPCSystem(scene, env, data);
+    // The heavy cast (roaming staff/patients, wheelchair pair, seated lobby
+    // crowd) is built in the background while the player already sees the
+    // lobby, so the first paint and the playable scene arrive much sooner on
+    // slow machines. Every consumer guards on the systems' ready flags, so
+    // update() calls are safe before each init() resolves.
+    enhancedNpcs = new EnhancedNPCSystem(scene, env, data, lowEndCpu ? 0.65 : 1);
     window.__game.npcsSystem = enhancedNpcs;
-    loadingText.textContent = 'Loading character models…';
-    console.log('Main: Starting EnhancedNPCSystem initialization...');
-    await enhancedNpcs.initialize();
-    console.log('Main: EnhancedNPCSystem initialized successfully');
-
-    // Patient in a wheelchair, pushed by a helper around the lobby.
-    loadingText.textContent = 'Setting up the lobby…';
     wheelchair = new WheelchairPair(scene);
-    await wheelchair.init();
     window.__game.wheelchair = wheelchair;
-
-    // Fill most lobby waiting chairs with seated people (no repeated models).
-    loadingText.textContent = 'Filling the waiting chairs…';
     waitingPeople = new WaitingPeople(scene, env);
-    await waitingPeople.init();
     window.__game.waitingPeople = waitingPeople;
-    // Reserve those chairs so roaming NPCs leave the seated people in peace
-    // and only consider the remaining empty chairs.
-    const navSeats = enhancedNpcs && enhancedNpcs.navGraph ? enhancedNpcs.navGraph.seats : null;
-    if (navSeats) {
-      for (const person of waitingPeople.people) {
-        const seat = navSeats.find((s) => !s.taken
-          && Math.abs(s.x - person.seat.x) < 0.35
-          && Math.abs(s.z - person.seat.z) < 0.35);
-        if (seat) seat.taken = waitingPeople;
+    Promise.allSettled([
+      enhancedNpcs.initialize(),
+      wheelchair.init(),
+      waitingPeople.init(),
+    ]).then((results) => {
+      results.forEach((r) => {
+        if (r.status === 'rejected') console.warn('Background cast step failed:', r.reason);
+      });
+      // Reserve the seated people's chairs so roaming NPCs leave them alone.
+      const navSeats = enhancedNpcs && enhancedNpcs.navGraph ? enhancedNpcs.navGraph.seats : null;
+      if (navSeats) {
+        for (const person of waitingPeople.people) {
+          const seat = navSeats.find((s) => !s.taken
+            && Math.abs(s.x - person.seat.x) < 0.35
+            && Math.abs(s.z - person.seat.z) < 0.35);
+          if (seat) seat.taken = waitingPeople;
+        }
       }
-    }
+      console.log('Main: Background lobby cast ready');
+    });
 
     const ui = {
       setPrompt,
@@ -1847,7 +1908,10 @@ async function boot() {
     $('ov-cinematic').addEventListener('click', () => setOverviewPreset('cinematic'));
     $('ov-top').addEventListener('click', () => setOverviewPreset('top'));
     $('ov-auto').addEventListener('click', () => {
-      if (overview) overview.toggleAutoOrbit();
+      if (overview && overview.active) {
+        if (overview.presetName === 'cinematic') overview.toggleTourPause();
+        else overview.toggleAutoOrbit();
+      }
       updateOverviewUI();
       audio.ui();
     });
