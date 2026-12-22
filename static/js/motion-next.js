@@ -423,9 +423,55 @@
         });
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initMotion);
-    } else {
+    /* ---------- 4. Soft scroll reveal for portal cards and list rows ---------- */
+    function initScrollReveal() {
+        if (reduceMotion || !('IntersectionObserver' in window)) return;
+
+        var animated = ['animate-fadeInUp', 'animate-fadeInDown', 'animate-fadeInLeft', 'animate-fadeInRight', 'animate-scaleIn'];
+        var selector = '.portal-body .card, .portal-body .rx-row, .portal-body .rx-history-item, ' +
+            '.portal-body .apt-item, .portal-body .portal-card';
+
+        var nodes = Array.prototype.slice.call(document.querySelectorAll(selector)).filter(function (el) {
+            for (var i = 0; i < animated.length; i++) {
+                if (el.classList.contains(animated[i])) return false;
+            }
+            var rect = el.getBoundingClientRect();
+            return rect.height > 0 && rect.top >= window.innerHeight * 0.96;
+        });
+        if (!nodes.length) return;
+
+        nodes.forEach(function (el) { el.classList.add('sr-reveal'); });
+
+        var observer = null;
+        var finish = function (el) {
+            el.classList.add('sr-in');
+            if (observer) observer.unobserve(el);
+        };
+
+        observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (entry.isIntersecting) finish(entry.target);
+            });
+        }, { threshold: 0.06, rootMargin: '0px 0px -4% 0px' });
+
+        nodes.forEach(function (el) { observer.observe(el); });
+
+        // Safety net: never leave content hidden if the observer does not fire.
+        window.setTimeout(function () {
+            nodes.forEach(function (el) { finish(el); });
+            if (observer) observer.disconnect();
+            observer = null;
+        }, 8000);
+    }
+
+    function initAll() {
+        initScrollReveal();
         initMotion();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initAll);
+    } else {
+        initAll();
     }
 })();

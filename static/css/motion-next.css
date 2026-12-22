@@ -466,7 +466,9 @@ html.nh-html {
 .nh-nav.is-stuck .nh-nav-links a:hover,
 .nh-nav.is-stuck .nh-nav-links a:focus-visible {
     background: transparent !important;
-    transform: scale(1.08);
+    background-color: transparent !important;
+    box-shadow: none !important;
+    transform: scale(1.1);
 }
 
 .nh-nav-links a:hover {
@@ -514,7 +516,20 @@ html.nh-html {
 .nh-nav-links a:focus-visible::after {
     clip-path: inset(0 0 0 0);
     opacity: 1;
+    background-color: transparent !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 18' preserveAspectRatio='none'%3E%3Cpath d='M0,10 L32,10 L38,10 L43,4 L48,15 L54,1.5 L60,16.5 L66,7 L71,10 L110,10' fill='none' stroke='%2300f0ff' stroke-width='2.4' vector-effect='non-scaling-stroke' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M0,10 L32,10 L38,10 L43,4 L48,15 L54,1.5 L60,16.5 L66,7 L71,10 L110,10' fill='none' stroke='%23e6feff' stroke-width='0.9' vector-effect='non-scaling-stroke' stroke-linecap='round' stroke-linejoin='round' opacity='0.9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    filter: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
     animation: sh-nav-ecg-gloss 1.25s ease-in-out infinite;
+}
+
+.nh-nav.is-stuck .nh-nav-links a:hover::after,
+.nh-nav.is-stuck .nh-nav-links a:focus-visible::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 18' preserveAspectRatio='none'%3E%3Cpath d='M0,10 L32,10 L38,10 L43,4 L48,15 L54,1.5 L60,16.5 L66,7 L71,10 L110,10' fill='none' stroke='%230891b2' stroke-width='2' vector-effect='non-scaling-stroke' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M0,10 L32,10 L38,10 L43,4 L48,15 L54,1.5 L60,16.5 L66,7 L71,10 L110,10' fill='none' stroke='%23a5f3fc' stroke-width='0.6' vector-effect='non-scaling-stroke' stroke-linecap='round' stroke-linejoin='round' opacity='0.95'/%3E%3C/svg%3E");
+    filter: none !important;
 }
 
 @keyframes sh-nav-ecg-gloss {
@@ -1894,7 +1909,8 @@ body.is-nav-stuck .nh-marquee--topbar {
 }
 
 .toast {
-    animation: sh-toast-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    /* "backwards" only: the inline fade-out set by page scripts can still animate */
+    animation: sh-toast-in 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes sh-panel-in {

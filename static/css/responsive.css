@@ -484,3 +484,232 @@
     .sim-embed-lg { height: 340px; }
     .chatbot-panel { height: min(76dvh, 480px) !important; }
 }
+
+/* ============================================================
+   SPECIALISTS SECTION — RESPONSIVE SHOWCASE
+   On tablets and phones the 3D stage becomes a glass spotlight
+   panel, the quick picker sits right under it, and the white
+   info card follows. One centred column, no fixed heights.
+   ============================================================ */
+@media (max-width: 1100px) {
+    .nh-team {
+        min-height: 0;
+        background: linear-gradient(160deg, #071f1c 0%, #0d332d 48%, #081f1b 100%);
+    }
+
+    .nh-team-bg {
+        opacity: 0.16;
+    }
+
+    .nh-team-shade {
+        background:
+            radial-gradient(120% 70% at 50% 0%, rgba(0, 240, 255, 0.12) 0%, transparent 60%),
+            linear-gradient(180deg, rgba(7, 27, 24, 0.55) 0%, rgba(7, 27, 24, 0.82) 60%, rgba(5, 20, 18, 0.96) 100%) !important;
+    }
+
+    .nh-team-inner {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px !important;
+        width: 100%;
+        max-width: 640px;
+        min-height: 0;
+        padding: 100px 20px 40px !important;
+    }
+
+    .nh-team-stage {
+        order: 1;
+        width: 100%;
+        min-height: 0;
+        height: clamp(320px, 46vh, 440px);
+        overflow: hidden;
+        border-radius: 26px;
+        border: 1px solid rgba(94, 234, 212, 0.22);
+        background:
+            radial-gradient(90% 75% at 50% 18%, rgba(0, 240, 255, 0.14) 0%, transparent 62%),
+            linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.015) 55%, rgba(0, 240, 255, 0.08) 100%);
+        box-shadow: 0 22px 50px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        touch-action: pan-y;
+    }
+
+    .nh-team-stage::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: 10px;
+        width: 58%;
+        height: 26px;
+        transform: translateX(-50%);
+        border-radius: 50%;
+        background: radial-gradient(closest-side, rgba(0, 240, 255, 0.45), rgba(0, 240, 255, 0));
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    .nh-team-figure {
+        bottom: 8px;
+    }
+
+    .nh-team-figure img {
+        height: clamp(230px, 42vh, 390px);
+    }
+
+    .nh-team-initial {
+        width: clamp(150px, 24vh, 220px);
+        height: clamp(150px, 24vh, 220px);
+        font-size: 3rem;
+    }
+
+    /* Keep only the "Accepting Visits" pill, as a glass tag on the panel */
+    .nh-stage-float--left {
+        display: inline-flex;
+        left: 12px;
+        top: 12px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: rgba(7, 30, 27, 0.72);
+        border: 1px solid rgba(0, 240, 255, 0.32);
+        box-shadow: none;
+        animation: none;
+    }
+
+    .nh-stage-float--left strong {
+        color: #ecfdf5;
+        font-size: 0.7rem;
+    }
+
+    .nh-stage-float--left span {
+        color: #a7f3d0;
+        font-size: 0.64rem;
+    }
+
+    .nh-stage-float--right-top,
+    .nh-stage-float--right-bottom {
+        display: none;
+    }
+
+    .nh-team-dock {
+        order: 2;
+        position: relative;
+        left: auto;
+        bottom: auto;
+        transform: none;
+        width: 100%;
+        margin: 0;
+        padding: 8px 10px 12px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid rgba(255, 255, 255, 0.5);
+        box-shadow: 0 16px 34px rgba(0, 0, 0, 0.28);
+    }
+
+    .nh-team-dock-list {
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+        padding: 2px;
+        -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%);
+        mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 18px), transparent 100%);
+    }
+
+    .nh-team-dock-btn {
+        scroll-snap-align: center;
+        padding: 5px 11px 5px 5px;
+    }
+
+    .nh-dock-label {
+        display: flex;
+    }
+
+    .nh-team-info {
+        order: 3;
+        max-width: 100%;
+        align-self: stretch;
+        padding: 20px 20px 18px;
+        border-radius: 22px;
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.3);
+    }
+
+    .nh-team-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .nh-team-inner {
+        padding: 88px 14px 30px !important;
+        gap: 12px !important;
+    }
+
+    .nh-team-stage {
+        height: clamp(300px, 44vh, 380px);
+        border-radius: 22px;
+    }
+
+    .nh-team-figure img {
+        height: clamp(210px, 38vh, 330px);
+    }
+
+    .nh-dock-label {
+        display: none;
+    }
+
+    .nh-team-dock {
+        padding: 7px 8px 11px;
+        border-radius: 16px;
+    }
+
+    .nh-team-dock-btn {
+        padding: 4px;
+    }
+
+    .nh-team-info {
+        padding: 18px 16px 16px;
+        border-radius: 20px;
+    }
+
+    .nh-team-info .nh-team-name {
+        font-size: clamp(1.6rem, 7.5vw, 2.05rem);
+    }
+
+    .nh-team-info .nh-team-bio {
+        font-size: 0.84rem;
+        margin-bottom: 12px;
+    }
+
+    .nh-team-tiles {
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+
+    .nh-team-tile {
+        padding: 8px 10px;
+    }
+
+    .nh-team-tile strong {
+        font-size: 0.78rem;
+    }
+
+    .nh-team-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+    .nh-team-actions .nh-team-book {
+        grid-column: 1 / -1;
+        justify-content: center;
+    }
+
+    .nh-team-ghost {
+        justify-content: center;
+        padding: 10px 8px;
+        font-size: 0.8rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nh-stage-float--left {
+        animation: none;
+    }
+}

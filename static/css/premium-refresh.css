@@ -590,3 +590,223 @@ body.nh-site {
         transform: none;
     }
 }
+
+/* ============================================================
+   SMOOTH TRANSITIONS PASS
+   Page-to-page change, mobile menu, accordions, toasts,
+   buttons, inputs and soft scroll reveals.
+   ============================================================ */
+
+:root {
+    /* Lets block-size animate between 0 and auto (used by <details>) */
+    interpolate-size: allow-keywords;
+}
+
+/* ---------- 1. Page-to-page transition (same-origin links) ---------- */
+@supports (view-transition-name: none) {
+    @media (prefers-reduced-motion: no-preference) {
+        .portal-navbar {
+            view-transition-name: portal-nav;
+        }
+
+        .portal-main {
+            view-transition-name: portal-main;
+        }
+
+        ::view-transition-old(portal-nav),
+        ::view-transition-new(portal-nav) {
+            animation: none;
+            mix-blend-mode: normal;
+        }
+
+        ::view-transition-old(portal-main) {
+            animation: sh-smooth-out 180ms ease both;
+        }
+
+        ::view-transition-new(portal-main) {
+            animation: sh-smooth-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        ::view-transition-group(portal-main) {
+            animation-duration: 340ms;
+        }
+    }
+}
+
+@keyframes sh-smooth-out {
+    to { opacity: 0; }
+}
+
+@keyframes sh-smooth-in {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* ---------- 2. Smooth open/close for <details> (FAQ, vitals, help) ---------- */
+@supports selector(details::details-content) {
+    details::details-content {
+        block-size: 0;
+        opacity: 0;
+        overflow: clip;
+        transition:
+            block-size 340ms cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 240ms ease,
+            content-visibility 340ms allow-discrete;
+    }
+
+    details[open]::details-content {
+        block-size: auto;
+        opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        details::details-content {
+            transition: none;
+        }
+    }
+}
+
+/* ---------- 3. Mobile portal menu slides open with staggered links ---------- */
+@media (max-width: 1180px) {
+    body .portal-navbar .navbar-nav {
+        display: flex !important;
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+        max-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        opacity: 0;
+        overflow: hidden;
+        pointer-events: none;
+        transition:
+            max-height 380ms cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 240ms ease,
+            padding 300ms ease;
+    }
+
+    body.nav-open .portal-navbar .navbar-nav {
+        max-height: min(78vh, 680px);
+        padding-top: 8px;
+        padding-bottom: 4px;
+        opacity: 1;
+        overflow-y: auto;
+        pointer-events: auto;
+    }
+
+    body .portal-navbar .navbar-nav > li {
+        opacity: 0;
+        transform: translateY(-8px);
+        transition:
+            opacity 240ms ease,
+            transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.nav-open .portal-navbar .navbar-nav > li {
+        opacity: 1;
+        transform: none;
+    }
+
+    body.nav-open .portal-navbar .navbar-nav > li:nth-child(1) { transition-delay: 30ms; }
+    body.nav-open .portal-navbar .navbar-nav > li:nth-child(2) { transition-delay: 55ms; }
+    body.nav-open .portal-navbar .navbar-nav > li:nth-child(3) { transition-delay: 80ms; }
+    body.nav-open .portal-navbar .navbar-nav > li:nth-child(4) { transition-delay: 105ms; }
+    body.nav-open .portal-navbar .navbar-nav > li:nth-child(5) { transition-delay: 130ms; }
+    body.nav-open .portal-navbar .navbar-nav > li:nth-child(6) { transition-delay: 155ms; }
+    body.nav-open .portal-navbar .navbar-nav > li:nth-child(7) { transition-delay: 180ms; }
+    body.nav-open .portal-navbar .navbar-nav > li:nth-child(8) { transition-delay: 205ms; }
+    body.nav-open .portal-navbar .navbar-nav > li:nth-child(9) { transition-delay: 230ms; }
+    body.nav-open .portal-navbar .navbar-nav > li:nth-child(10) { transition-delay: 255ms; }
+    body.nav-open .portal-navbar .navbar-nav > li:nth-child(11) { transition-delay: 280ms; }
+    body.nav-open .portal-navbar .navbar-nav > li:nth-child(12) { transition-delay: 305ms; }
+
+    body .portal-navbar .nav-toggle i {
+        transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.nav-open .portal-navbar .nav-toggle i {
+        transform: rotate(90deg);
+    }
+}
+
+/* ---------- 4. Toast slides in and out softly ---------- */
+.toast {
+    transition:
+        opacity 260ms ease,
+        transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 180ms ease,
+        box-shadow 200ms ease;
+}
+
+/* ---------- 5. Tactile buttons (outline button had no motion before) ---------- */
+.btn-outline-royal {
+    transition:
+        transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 180ms ease,
+        color 180ms ease,
+        border-color 180ms ease,
+        box-shadow 200ms ease;
+}
+
+.btn-outline-royal:hover {
+    transform: translateY(-1px);
+}
+
+.btn-outline-royal:active {
+    transform: scale(0.96);
+}
+
+.mode-tab:active {
+    transform: scale(0.96);
+}
+
+/* ---------- 6. Soft focus and row hover on forms and tables ---------- */
+.portal-body input,
+.portal-body select,
+.portal-body textarea,
+.form-control,
+.selfcheck-input,
+.ph-fields input,
+.ph-fields select,
+.rx-field input,
+.rx-field textarea,
+.rx-field select {
+    transition:
+        border-color 180ms ease,
+        box-shadow 200ms ease,
+        background-color 180ms ease;
+}
+
+.portal-body table tbody tr {
+    transition: background-color 180ms ease;
+}
+
+/* ---------- 7. Soft scroll reveal (added by motion-next.js below the fold) ---------- */
+.sr-reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+        opacity 420ms ease,
+        transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sr-reveal.sr-in {
+    opacity: 1;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sr-reveal {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+
+    body .portal-navbar .navbar-nav,
+    body .portal-navbar .navbar-nav > li,
+    body .portal-navbar .nav-toggle i,
+    .btn-outline-royal,
+    .toast {
+        transition: none;
+    }
+}

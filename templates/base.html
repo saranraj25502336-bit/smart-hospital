@@ -19,10 +19,10 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/healthcare.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/button-theme.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/premium-refresh.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/motion-next.css', v='22') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/motion-next.css', v='30') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css', v='2') }}">
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
-    <script src="{{ url_for('static', filename='js/motion-next.js', v='2') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/motion-next.js', v='3') }}" defer></script>
 </head>
 <body class="portal-body">
 {% set role = nav_role if nav_role is defined else ('pharmacist' if session.get('pharmacist_id') else 'admin' if session.get('admin_logged_in') else 'doctor' if session.get('doctor_id') else 'patient') %}

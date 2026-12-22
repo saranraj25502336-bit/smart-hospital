@@ -1,0 +1,1238 @@
+/* ============================================================
+   SM SMART HOSPITAL — VISUAL REFINEMENT LAYER
+   Structure-preserving premium pass for the public homepage.
+   Loaded LAST on index.html so it only overrides visual values:
+   colour, type, spacing, borders, shadows, hovers.
+   No layout, grid, section order or component behaviour changes.
+
+   Design system
+   Warm white    #F7FAF9
+   Deep navy-teal#12343B
+   Medical teal  #238F83
+   Soft mint     #DDEFEA
+   Neutral text  #526B6B
+   ============================================================ */
+
+body.nh-site {
+    /* Brand system tokens */
+    --vr-warm: #F7FAF9;
+    --vr-navy: #12343B;
+    --vr-teal: #238F83;
+    --vr-teal-dark: #1B7168;
+    --vr-teal-deep: #155C55;
+    --vr-mint: #DDEFEA;
+    --vr-mint-soft: #EAF5F2;
+    --vr-text: #526B6B;
+    --vr-muted: #5C7370;
+    --vr-line: #DFEAE7;
+    --vr-line-strong: #BFD7D1;
+
+    /* Re-map the existing public-site variables to the new palette */
+    --nh-white: #FFFFFF;
+    --nh-bg: #F7FAF9;
+    --nh-bg-alt: #EDF5F2;
+    --nh-bg-blue: #F3F8F6;
+    --nh-ink: #12343B;
+    --nh-body: #526B6B;
+    --nh-muted: #5C7370;
+    --nh-blue: #238F83;
+    --nh-blue-dark: #1B7168;
+    --nh-blue-soft: #DDEFEA;
+    --nh-line: #DFEAE7;
+    --nh-line-strong: #BFD7D1;
+    --nh-radius: 14px;
+    --nh-shadow-sm: 0 1px 2px rgba(18, 52, 59, 0.05);
+    --nh-shadow-md: 0 14px 34px rgba(18, 52, 59, 0.09);
+    --nh-shadow-lg: 0 26px 60px rgba(18, 52, 59, 0.14);
+
+    /* Re-map shared premium tokens inside the homepage only */
+    --premium-ink: #12343B;
+    --premium-text: #526B6B;
+    --premium-muted: #5C7370;
+    --premium-canvas: #F7FAF9;
+    --premium-surface: #FFFFFF;
+    --premium-tint: #DDEFEA;
+    --premium-line: #DFEAE7;
+    --premium-line-strong: #BFD7D1;
+    --premium-teal: #1B7168;
+    --premium-shadow-soft: 0 2px 10px rgba(18, 52, 59, 0.04);
+    --premium-shadow-card: 0 18px 40px rgba(18, 52, 59, 0.09);
+    --premium-shadow-float: 0 28px 64px rgba(18, 52, 59, 0.16);
+
+    /* Re-map button tokens inside the homepage only */
+    --button-primary: #238F83;
+    --button-primary-hover: #1B7168;
+    --button-primary-active: #155C55;
+    --button-mint: #EAF5F2;
+    --button-mint-hover: #DDEFEA;
+    --button-border: #B5DCD4;
+    --button-text: #143F3B;
+
+    background: var(--vr-warm);
+    color: var(--vr-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body.nh-site ::selection {
+    background: #C9E8E0;
+    color: #0E2C30;
+}
+
+/* ---------- 1. Shared section rhythm, headings and kickers ---------- */
+body.nh-site .nh-section {
+    background: #FFFFFF;
+}
+
+body.nh-site .nh-section--grey {
+    background: var(--vr-warm);
+}
+
+body.nh-site #departments {
+    background: #FFFFFF;
+}
+
+body.nh-site #about {
+    background: linear-gradient(180deg, #F3F8F6 0%, #F7FAF9 100%);
+}
+
+body.nh-site .nh-section-head {
+    margin-bottom: 34px;
+}
+
+body.nh-site .nh-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 12px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.17em;
+    color: var(--vr-teal-dark);
+}
+
+body.nh-site .nh-kicker::before {
+    content: "";
+    width: 22px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.75;
+    flex-shrink: 0;
+}
+
+body.nh-site .nh-section-head h2,
+body.nh-site .nh-split h2 {
+    color: var(--vr-navy);
+    letter-spacing: -0.022em;
+}
+
+body.nh-site .nh-section-head p,
+body.nh-site .nh-split > div > p {
+    color: var(--vr-text);
+    line-height: 1.72;
+}
+
+/* ---------- 2. Navbar ---------- */
+body.nh-site .nh-nav-links a {
+    color: rgba(247, 250, 249, 0.9);
+    font-weight: 500;
+    letter-spacing: 0.005em;
+}
+
+body.nh-site .nh-nav-links a:hover {
+    color: #FFFFFF;
+}
+
+body.nh-site .nh-nav .nh-dd-btn {
+    color: rgba(247, 250, 249, 0.9);
+}
+
+body.nh-site .nh-nav:not(.is-stuck) .nh-dd-btn:hover {
+    color: #FFFFFF;
+}
+
+/* Primary pill in the transparent header */
+body.nh-site .nh-nav .nh-btn--nav {
+    background: linear-gradient(135deg, #2BA094 0%, #1F7F76 100%) !important;
+    border: 1px solid rgba(221, 239, 234, 0.28) !important;
+    box-shadow: 0 8px 20px rgba(9, 32, 36, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.005em;
+}
+
+body.nh-site .nh-nav .nh-btn--nav:hover {
+    background: linear-gradient(135deg, #238F83 0%, #186A62 100%) !important;
+    box-shadow: 0 12px 24px rgba(9, 32, 36, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+
+/* Sticky warm-white pill */
+body.nh-site .nh-nav.is-stuck .nh-nav-inner {
+    background: rgba(247, 250, 249, 0.96) !important;
+    border: 1px solid rgba(35, 143, 131, 0.16) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 12px 32px rgba(18, 52, 59, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+}
+
+body.nh-site .nh-nav.is-stuck .nh-logo,
+body.nh-site .nh-nav.is-stuck .nh-nav-actions {
+    border-color: rgba(18, 52, 59, 0.10) !important;
+}
+
+body.nh-site .nh-nav.is-stuck .nh-nav-links a {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-nav.is-stuck .nh-nav-links a:hover,
+body.nh-site .nh-nav.is-stuck .nh-nav-links a:focus-visible,
+body.nh-site .nh-nav.is-stuck .nh-nav-links a.is-current {
+    color: var(--vr-teal-dark) !important;
+}
+
+body.nh-site .nh-nav.is-stuck .nh-dd-btn {
+    color: var(--vr-navy) !important;
+}
+
+body.nh-site .nh-nav.is-stuck .nh-dd-btn:hover {
+    color: var(--vr-teal-dark) !important;
+}
+
+body.nh-site .nh-dd-menu {
+    border-radius: 14px;
+    border: 1px solid var(--vr-line);
+    box-shadow: 0 18px 42px rgba(18, 52, 59, 0.14);
+    padding: 8px;
+}
+
+body.nh-site .nh-dd-menu li + li {
+    border-top-color: #ECF3F1;
+}
+
+body.nh-site .nh-dd-menu a {
+    border-radius: 10px;
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-dd-menu a svg {
+    color: var(--vr-teal);
+}
+
+body.nh-site .nh-dd-menu a:hover,
+body.nh-site .nh-dd-menu a:focus-visible {
+    background: var(--vr-mint);
+    color: var(--vr-teal-deep);
+}
+
+/* Mobile header scrim turns to navy-teal */
+@media (max-width: 960px) {
+    body.nh-site .nh-nav:not(.is-stuck) {
+        background: linear-gradient(180deg, rgba(9, 32, 36, 0.82) 0%, rgba(9, 32, 36, 0.42) 72%, rgba(9, 32, 36, 0) 100%);
+    }
+
+    /* On phones the sticky header stays just the menu button:
+       no white pill around it (matches the original mobile behaviour). */
+    body.nh-site .nh-nav.is-stuck .nh-nav-inner {
+        background: transparent !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+}
+
+/* ---------- 3. Marquee ticker bar ---------- */
+body.nh-site .nh-ticker-bar {
+    background: rgba(247, 250, 249, 0.97);
+    border: 1px solid rgba(35, 143, 131, 0.16);
+    border-radius: 14px;
+    box-shadow: 0 12px 30px rgba(18, 52, 59, 0.10);
+}
+
+body.nh-site .nh-ticker-label {
+    color: var(--vr-teal-dark);
+    letter-spacing: 0.01em;
+}
+
+body.nh-site .nh-ticker-icon {
+    color: var(--vr-teal);
+}
+
+body.nh-site .nh-ticker-divider {
+    background: #D6E5E1;
+}
+
+body.nh-site .nh-ticker-link {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-ticker-link:hover,
+body.nh-site .nh-ticker-link:focus-visible {
+    color: var(--vr-teal);
+}
+
+body.nh-site .nh-ticker-dot {
+    color: #9DB6B1;
+}
+
+body.nh-site .nh-ticker-btn {
+    color: var(--vr-teal);
+    border-radius: 8px;
+}
+
+body.nh-site .nh-ticker-btn:hover,
+body.nh-site .nh-ticker-btn:focus-visible {
+    background: var(--vr-mint);
+    color: var(--vr-teal-deep);
+}
+
+/* ---------- 4. Hero ---------- */
+body.nh-site .nh-hero-media video {
+    filter: saturate(0.94) contrast(1.02);
+}
+
+body.nh-site .nh-hero-scrim {
+    background:
+        linear-gradient(90deg, rgba(9, 32, 36, 0.92) 0%, rgba(12, 42, 47, 0.78) 34%, rgba(12, 44, 48, 0.34) 66%, rgba(12, 44, 48, 0.14) 100%),
+        linear-gradient(0deg, rgba(9, 30, 34, 0.70) 0%, rgba(9, 30, 34, 0) 48%),
+        linear-gradient(0deg, #0B262B 0%, rgba(11, 38, 43, 0) 20%);
+}
+
+/* The base hero stops at 88vh / 800px, which leaves the video cut with a
+   band of the next section under it. On desktop the hero fills the first
+   screen, so the video reaches the bottom edge and meets the next section. */
+@media (min-width: 821px) {
+    body.nh-site .nh-hero {
+        min-height: 100vh;
+        min-height: 100svh;
+    }
+}
+
+body.nh-site .nh-hero h1 {
+    letter-spacing: -0.024em;
+    text-wrap: balance;
+}
+
+body.nh-site .nh-hero h1 em {
+    color: #BFEFE6;
+}
+
+body.nh-site .nh-hero-copy > p:not(.nh-hero-kicker):not(.nh-hero-signin) {
+    color: rgba(247, 250, 249, 0.88);
+    line-height: 1.68;
+}
+
+body.nh-site .nh-live-pill {
+    background: rgba(9, 32, 36, 0.55);
+    border: 1px solid rgba(221, 239, 234, 0.32);
+    color: #F3FBF9;
+    letter-spacing: 0.03em;
+    box-shadow: 0 10px 26px rgba(4, 20, 23, 0.26);
+}
+
+body.nh-site .nh-live-dot {
+    background: #5AD6C7;
+    box-shadow: 0 0 0 4px rgba(90, 214, 199, 0.18);
+}
+
+body.nh-site .nh-live-dot::after {
+    border-color: #5AD6C7;
+}
+
+body.nh-site .nh-hero-chip {
+    background: rgba(247, 250, 249, 0.10);
+    border: 1px solid rgba(247, 250, 249, 0.26);
+    color: #F7FAF9;
+    font-weight: 500;
+}
+
+body.nh-site .nh-hero-chip svg {
+    color: #9FE0D4;
+}
+
+body.nh-site .nh-hero-chip:hover {
+    background: rgba(221, 239, 234, 0.20);
+    border-color: rgba(159, 224, 212, 0.62);
+    transform: translateY(-2px);
+}
+
+body.nh-site .nh-hero-signin {
+    color: rgba(247, 250, 249, 0.82);
+}
+
+body.nh-site .nh-hero-signin a {
+    color: #FFFFFF;
+    text-decoration-color: rgba(159, 224, 212, 0.75);
+    text-decoration-thickness: 1px;
+}
+
+body.nh-site .nh-hero-signin a:hover {
+    color: #BFEFE6;
+}
+
+/* Hero sign-in card */
+body.nh-site .nh-hero-card {
+    background: rgba(250, 252, 251, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    border-radius: 22px;
+    box-shadow: 0 30px 70px rgba(5, 24, 28, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+}
+
+body.nh-site .nh-hero-card h2 {
+    color: var(--vr-navy);
+    letter-spacing: -0.012em;
+}
+
+body.nh-site .nh-hero-card > p {
+    color: var(--vr-text);
+    line-height: 1.55;
+}
+
+body.nh-site .nh-hero-list li {
+    border-top-color: #E4EFEC;
+}
+
+body.nh-site .nh-hero-list svg {
+    color: var(--vr-teal);
+}
+
+body.nh-site .nh-hero-list strong {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-hero-list span {
+    color: var(--vr-muted);
+}
+
+body.nh-site .nh-hero-list svg,
+body.nh-site .nh-hero-arrow {
+    color: var(--vr-teal);
+}
+
+body.nh-site .nh-hero-link {
+    border-radius: 12px;
+    padding: 10px 8px;
+}
+
+body.nh-site .nh-hero-link:hover,
+body.nh-site .nh-hero-link:focus,
+body.nh-site .nh-hero-link:focus-visible {
+    background: var(--vr-mint-soft);
+    border-color: #CBE4DD;
+}
+
+body.nh-site .nh-hero-arrow {
+    border-color: var(--vr-line);
+    border-radius: 9px;
+    background: #FFFFFF;
+}
+
+body.nh-site .nh-hero-link:hover .nh-hero-arrow,
+body.nh-site .nh-hero-link:focus .nh-hero-arrow,
+body.nh-site .nh-hero-link:focus-visible .nh-hero-arrow {
+    background: var(--vr-teal);
+    border-color: var(--vr-teal);
+    color: #FFFFFF;
+}
+
+body.nh-site .nh-hero-link:focus,
+body.nh-site .nh-hero-link:focus-visible {
+    outline-color: var(--vr-teal);
+}
+
+/* ---------- 5. Buttons ---------- */
+body.nh-site .nh-btn {
+    border-radius: 12px;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+    transition:
+        background-color 180ms ease,
+        border-color 180ms ease,
+        color 180ms ease,
+        box-shadow 220ms ease,
+        transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.nh-site .nh-btn--primary {
+    background: linear-gradient(135deg, #2BA094 0%, #1F7F76 100%);
+    border-color: #1F7F76;
+    color: #FFFFFF;
+    box-shadow: 0 10px 24px rgba(18, 74, 68, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+}
+
+body.nh-site .nh-btn--primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #238F83 0%, #17675F 100%);
+    border-color: #17675F;
+    color: #FFFFFF;
+    box-shadow: 0 14px 30px rgba(18, 74, 68, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    transform: translateY(-2px);
+}
+
+body.nh-site .nh-btn--primary:active:not(:disabled) {
+    transform: translateY(0) scale(0.98);
+    box-shadow: 0 6px 14px rgba(18, 74, 68, 0.26);
+}
+
+body.nh-site .nh-btn--outline {
+    background: #FFFFFF;
+    border-color: var(--vr-line-strong);
+    color: var(--vr-teal-dark);
+}
+
+body.nh-site .nh-btn--outline:hover:not(:disabled) {
+    background: var(--vr-mint-soft);
+    border-color: var(--vr-teal);
+    color: var(--vr-teal-deep);
+    transform: translateY(-1px);
+}
+
+/* Ghost button sits on dark surfaces (hero video) */
+body.nh-site .nh-btn--ghost {
+    background: rgba(247, 250, 249, 0.10);
+    border: 1px solid rgba(247, 250, 249, 0.44);
+    color: #F7FAF9;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+body.nh-site .nh-hero .nh-btn--ghost:hover:not(:disabled),
+body.nh-site .nh-btn--ghost:hover:not(:disabled) {
+    background: #F7FAF9;
+    border-color: #F7FAF9;
+    color: var(--vr-navy);
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px rgba(4, 20, 23, 0.24);
+}
+
+body.nh-site :focus-visible {
+    outline: 2px solid var(--vr-teal);
+    outline-offset: 2px;
+}
+
+/* ---------- 6. Specialists (doctor showcase) ---------- */
+body.nh-site .nh-team {
+    background:
+        radial-gradient(90% 70% at 78% 22%, rgba(35, 143, 131, 0.26) 0%, transparent 58%),
+        linear-gradient(135deg, #0B262B 0%, #12343B 55%, #0D2A2F 100%) !important;
+}
+
+body.nh-site .nh-team-shade {
+    background:
+        linear-gradient(90deg, rgba(8, 30, 34, 0.88) 0%, rgba(12, 42, 47, 0.62) 44%, rgba(8, 30, 34, 0.42) 100%),
+        linear-gradient(180deg, rgba(8, 30, 34, 0.38) 0%, rgba(8, 30, 34, 0.06) 40%, rgba(8, 30, 34, 0.74) 100%) !important;
+}
+
+body.nh-site .nh-team-info {
+    background: #FCFEFD;
+    border: 1px solid #D9E8E4;
+    border-radius: 20px;
+    box-shadow: 0 26px 60px rgba(4, 20, 23, 0.38);
+}
+
+body.nh-site .nh-team-info .nh-team-kicker {
+    background: var(--vr-mint);
+    border-color: #B9DDD5;
+    color: var(--vr-teal-deep);
+}
+
+body.nh-site .nh-team-info .nh-team-kicker svg {
+    color: var(--vr-teal);
+}
+
+body.nh-site .nh-team-info .nh-team-role {
+    color: var(--vr-teal-dark) !important;
+}
+
+body.nh-site .nh-team-info .nh-team-bio {
+    color: var(--vr-text) !important;
+}
+
+body.nh-site .nh-team-tile {
+    background: var(--vr-warm);
+    border-color: var(--vr-line);
+    border-radius: 12px;
+}
+
+body.nh-site .nh-team-tile svg {
+    color: var(--vr-teal);
+}
+
+body.nh-site .nh-team-tile small {
+    color: var(--vr-muted);
+}
+
+body.nh-site .nh-team-tile strong {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-team-info .nh-team-book {
+    background: linear-gradient(135deg, #2BA094 0%, #1F7F76 100%) !important;
+    border-radius: 12px !important;
+    font-weight: 600 !important;
+    box-shadow: 0 10px 22px rgba(9, 44, 42, 0.28) !important;
+}
+
+body.nh-site .nh-team-info .nh-team-book:hover {
+    background: linear-gradient(135deg, #238F83 0%, #17675F 100%) !important;
+}
+
+body.nh-site .nh-team-ghost {
+    background: #FFFFFF;
+    border-color: #C9DDD8;
+    border-radius: 12px;
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-team-ghost svg {
+    color: var(--vr-teal);
+}
+
+body.nh-site .nh-team-ghost:hover {
+    background: var(--vr-mint-soft);
+    border-color: var(--vr-teal);
+    color: var(--vr-teal-deep);
+}
+
+body.nh-site .nh-team-dock {
+    background: rgba(247, 250, 249, 0.96);
+    border-color: rgba(255, 255, 255, 0.72);
+    box-shadow: 0 16px 36px rgba(4, 20, 23, 0.22);
+}
+
+body.nh-site .nh-team-dock-btn {
+    background: var(--vr-warm);
+    border-color: var(--vr-line);
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-team-dock-btn:hover {
+    background: var(--vr-mint-soft);
+    border-color: #9FD3C9;
+}
+
+body.nh-site .nh-team-dock-btn.is-active {
+    background: linear-gradient(135deg, #2BA094 0%, #1F7F76 100%);
+    border-color: #1F7F76;
+    box-shadow: 0 8px 18px rgba(18, 74, 68, 0.26);
+}
+
+body.nh-site .nh-team-dock-nav {
+    border-left-color: #DDE9E6;
+}
+
+body.nh-site .nh-team-dock-nav button {
+    background: var(--vr-warm);
+    border-color: #C9DDD8;
+    color: var(--vr-teal-dark);
+}
+
+body.nh-site .nh-team-dock-nav button:hover {
+    background: var(--vr-teal);
+    border-color: var(--vr-teal);
+    color: #FFFFFF;
+}
+
+body.nh-site .nh-team-progress--dock span,
+body.nh-site .nh-team-progress span {
+    background: linear-gradient(90deg, #238F83, #5AD6C7);
+}
+
+body.nh-site .nh-stage-float {
+    background: rgba(247, 250, 249, 0.94);
+    border-color: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 16px 36px rgba(4, 20, 23, 0.26);
+}
+
+body.nh-site .nh-stage-float svg {
+    color: var(--vr-teal);
+}
+
+body.nh-site .nh-stage-float strong {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-stage-float span {
+    color: var(--vr-text);
+}
+
+body.nh-site .nh-stage-dot {
+    background: #2BA094;
+    box-shadow: 0 0 0 4px rgba(43, 160, 148, 0.20);
+}
+
+/* Mobile glass spotlight panel uses the new navy-teal tones */
+@media (max-width: 1100px) {
+    body.nh-site .nh-team {
+        background: linear-gradient(160deg, #0B262B 0%, #12343B 48%, #0D2A2F 100%) !important;
+    }
+
+    body.nh-site .nh-team-stage {
+        border-color: rgba(221, 239, 234, 0.22);
+        background:
+            radial-gradient(90% 75% at 50% 18%, rgba(90, 214, 199, 0.16) 0%, transparent 62%),
+            linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.015) 55%, rgba(90, 214, 199, 0.08) 100%);
+    }
+
+    body.nh-site .nh-team-stage::after {
+        background: radial-gradient(closest-side, rgba(90, 214, 199, 0.42), rgba(90, 214, 199, 0));
+    }
+
+    body.nh-site .nh-stage-float--left {
+        background: rgba(9, 32, 36, 0.74);
+        border-color: rgba(90, 214, 199, 0.34);
+    }
+
+    body.nh-site .nh-stage-float--left strong {
+        color: #ECFDF5;
+    }
+
+    body.nh-site .nh-stage-float--left span {
+        color: #9FE0D4;
+    }
+}
+
+/* ---------- 7. Department showcase ---------- */
+body.nh-site .nh-dshow-scrim {
+    background: linear-gradient(0deg, rgba(8, 28, 32, 0.94) 0%, rgba(8, 28, 32, 0.66) 36%, rgba(8, 28, 32, 0.06) 72%);
+}
+
+body.nh-site .nh-dshow-kicker {
+    color: #9FE0D4;
+}
+
+body.nh-site .nh-dshow-copy h3 {
+    font-family: 'Lora', Georgia, serif;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
+}
+
+body.nh-site .nh-dshow-cta {
+    background: linear-gradient(135deg, #2BA094 0%, #1F7F76 100%);
+    color: #FFFFFF;
+    box-shadow: 0 10px 24px rgba(6, 26, 30, 0.30);
+}
+
+body.nh-site .nh-dshow-cta:hover {
+    background: #F7FAF9;
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-dshow-step span::after {
+    background: #5AD6C7;
+}
+
+/* Department cards */
+body.nh-site .nh-spec {
+    background: #FFFFFF;
+    border-color: #E1ECE9;
+    border-radius: 18px;
+    box-shadow: 0 2px 10px rgba(18, 52, 59, 0.04);
+}
+
+body.nh-site .nh-spec:hover {
+    border-color: rgba(35, 143, 131, 0.42);
+    box-shadow: 0 22px 46px rgba(18, 52, 59, 0.11);
+}
+
+body.nh-site .nh-spec-media {
+    background: var(--vr-mint-soft);
+}
+
+body.nh-site .nh-spec-body h3 {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-spec-body p {
+    color: var(--vr-text);
+}
+
+body.nh-site .nh-spec-link {
+    color: var(--vr-teal-dark);
+    font-weight: 600;
+}
+
+/* ---------- 8. Service cards ---------- */
+body.nh-site .nh-svc {
+    background: #FFFFFF;
+    border: 1px solid #E1ECE9;
+    border-radius: 18px;
+    box-shadow: 0 2px 10px rgba(18, 52, 59, 0.04);
+}
+
+body.nh-site .nh-svc:hover {
+    border-color: rgba(35, 143, 131, 0.42);
+    box-shadow: 0 22px 46px rgba(18, 52, 59, 0.11);
+}
+
+body.nh-site .nh-svc-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--vr-mint);
+    color: var(--vr-teal-dark);
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), background 240ms ease, color 220ms ease, box-shadow 240ms ease;
+}
+
+body.nh-site .nh-svc:hover .nh-svc-icon {
+    background: linear-gradient(135deg, #2BA094 0%, #1F7F76 100%);
+    color: #FFFFFF;
+    box-shadow: 0 10px 22px rgba(18, 74, 68, 0.24);
+}
+
+body.nh-site .nh-svc h3 {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-svc p {
+    color: var(--vr-text);
+}
+
+body.nh-site .nh-svc-link {
+    color: var(--vr-teal-dark);
+    font-weight: 600;
+}
+
+body.nh-site .nh-svc-link:hover {
+    color: var(--vr-teal-deep);
+}
+
+/* ---------- 9. Quick symptom triage ---------- */
+body.nh-site .nh-triage {
+    background: linear-gradient(180deg, #FFFFFF 0%, #FBFDFC 100%);
+    border: 1px solid var(--vr-line);
+    border-radius: 22px;
+    box-shadow: 0 18px 44px rgba(18, 52, 59, 0.06);
+}
+
+body.nh-site .nh-triage-pulse {
+    background: var(--vr-mint);
+    color: var(--vr-teal-dark);
+    border-radius: 12px;
+}
+
+body.nh-site .nh-triage-title strong {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-triage-title span {
+    color: var(--vr-text);
+}
+
+body.nh-site .nh-triage-chip {
+    background: var(--vr-warm);
+    border-color: #D8E8E4;
+    border-radius: 10px;
+    color: var(--vr-navy);
+    font-weight: 600;
+}
+
+body.nh-site .nh-triage-chip:hover {
+    background: var(--vr-mint-soft);
+    border-color: var(--vr-teal);
+    color: var(--vr-teal-deep);
+}
+
+body.nh-site .nh-triage-chip.is-active {
+    background: linear-gradient(135deg, #2BA094 0%, #1F7F76 100%);
+    border-color: #1F7F76;
+    color: #FFFFFF;
+    box-shadow: 0 10px 22px rgba(18, 74, 68, 0.24);
+}
+
+body.nh-site .nh-triage-result {
+    background: linear-gradient(120deg, #F2F9F7 0%, #FFFFFF 100%);
+    border-color: #D5E9E3;
+    border-radius: 16px;
+}
+
+body.nh-site .nh-triage-badge {
+    background: var(--vr-mint);
+    color: #155E56;
+    border-radius: 999px;
+    padding: 3px 10px;
+}
+
+body.nh-site .nh-triage-badge[data-urgency="Priority"] {
+    background: #FDF0DC;
+    color: #8A5312;
+}
+
+body.nh-site .nh-triage-badge[data-urgency="Fast-Track"] {
+    background: #E3EEF9;
+    color: #1C4E80;
+}
+
+body.nh-site .nh-triage-rec h3 {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-triage-rec p {
+    color: var(--vr-text);
+}
+
+body.nh-site .nh-triage-stat small {
+    color: var(--vr-muted);
+}
+
+body.nh-site .nh-triage-stat strong {
+    color: var(--vr-teal-dark);
+}
+
+/* ---------- 10. Health packages ---------- */
+body.nh-site .nh-pack {
+    background: #FFFFFF;
+    border: 1px solid #E1ECE9;
+    border-radius: 20px;
+    box-shadow: 0 2px 10px rgba(18, 52, 59, 0.04);
+}
+
+body.nh-site .nh-pack:hover {
+    border-color: rgba(35, 143, 131, 0.40);
+    box-shadow: 0 22px 46px rgba(18, 52, 59, 0.11);
+}
+
+body.nh-site .nh-pack--featured {
+    background: linear-gradient(180deg, #EFF8F5 0%, #FFFFFF 62%);
+    border-color: rgba(35, 143, 131, 0.45);
+    box-shadow: 0 24px 52px rgba(18, 52, 59, 0.12);
+}
+
+body.nh-site .nh-pack-tag {
+    background: var(--vr-mint);
+    color: #17605A;
+    border-radius: 999px;
+    padding: 3px 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+}
+
+body.nh-site .nh-pack--featured .nh-pack-tag {
+    background: linear-gradient(135deg, #2BA094 0%, #1F7F76 100%);
+    color: #FFFFFF;
+    box-shadow: 0 6px 14px rgba(18, 74, 68, 0.22);
+}
+
+body.nh-site .nh-pack h3 {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-pack > p,
+body.nh-site .nh-pack li {
+    color: var(--vr-text);
+}
+
+body.nh-site .nh-pack li svg {
+    color: var(--vr-teal);
+}
+
+body.nh-site .nh-pack-note {
+    color: var(--vr-muted);
+}
+
+body.nh-site .nh-pack-note svg {
+    color: var(--vr-teal);
+}
+
+/* ---------- 11. Split sections and media ------------- */
+body.nh-site .nh-split-media {
+    border-color: var(--vr-line);
+    border-radius: 24px;
+    background: var(--vr-mint-soft);
+}
+
+body.nh-site .nh-media-framed {
+    border: 1px solid rgba(35, 143, 131, 0.14);
+    border-radius: 24px;
+    box-shadow: 0 26px 64px rgba(18, 52, 59, 0.14);
+}
+
+body.nh-site .nh-media-framed img {
+    filter: saturate(1.02);
+}
+
+body.nh-site .nh-media-badge {
+    background: rgba(247, 250, 249, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 16px;
+    box-shadow: 0 14px 34px rgba(18, 52, 59, 0.18);
+}
+
+body.nh-site .nh-media-badge svg {
+    color: var(--vr-teal-dark);
+}
+
+body.nh-site .nh-media-badge strong {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-media-badge span {
+    color: var(--vr-text);
+}
+
+body.nh-site .nh-feature-list li {
+    color: var(--vr-text);
+}
+
+body.nh-site .nh-feature-list svg {
+    color: var(--vr-teal);
+}
+
+/* ---------- 12. Statistics band ---------- */
+body.nh-site .nh-stats--cinematic {
+    background:
+        radial-gradient(circle at 20% 0%, rgba(43, 160, 148, 0.28), transparent 46%),
+        radial-gradient(circle at 82% 100%, rgba(221, 239, 234, 0.10), transparent 42%),
+        linear-gradient(135deg, #0B282D 0%, #12343B 55%, #0D2B30 100%);
+    border-top: 1px solid rgba(221, 239, 234, 0.16);
+    border-bottom: 1px solid rgba(221, 239, 234, 0.16);
+}
+
+body.nh-site .nh-stats--cinematic .nh-stat {
+    background: rgba(247, 250, 249, 0.06);
+    border: 1px solid rgba(221, 239, 234, 0.18);
+    border-radius: 18px;
+}
+
+body.nh-site .nh-stats--cinematic .nh-stat:hover {
+    background: rgba(247, 250, 249, 0.10);
+    border-color: rgba(159, 224, 212, 0.48);
+}
+
+body.nh-site .nh-stats--cinematic .nh-count {
+    background: linear-gradient(135deg, #FFFFFF 15%, #9FE0D4 95%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+body.nh-site .nh-stats--cinematic .nh-stat span {
+    color: #BFE7DF;
+}
+
+body.nh-site .nh-ecg-path {
+    stroke: #4FC9BC;
+}
+
+/* ---------- 13. FAQ ---------- */
+body.nh-site .nh-faq details {
+    background: #FFFFFF;
+    border: 1px solid #E1ECE9;
+    border-radius: 16px;
+    box-shadow: 0 3px 12px rgba(18, 52, 59, 0.035);
+}
+
+body.nh-site .nh-faq details:hover {
+    border-color: rgba(35, 143, 131, 0.36);
+    box-shadow: 0 12px 28px rgba(18, 52, 59, 0.07);
+}
+
+body.nh-site .nh-faq details[open] {
+    background: #FCFEFD;
+    border-color: rgba(35, 143, 131, 0.55);
+    box-shadow: 0 14px 34px rgba(18, 52, 59, 0.08);
+}
+
+body.nh-site .nh-faq summary {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-faq summary::after {
+    color: var(--vr-teal);
+}
+
+body.nh-site .nh-faq p {
+    color: var(--vr-text);
+}
+
+/* ---------- 14. Contact cards ---------- */
+body.nh-site .nh-contact-card {
+    background: #FFFFFF;
+    border: 1px solid #E1ECE9;
+    border-radius: 20px;
+    box-shadow: 0 2px 10px rgba(18, 52, 59, 0.04);
+}
+
+body.nh-site .nh-contact-card:hover {
+    border-color: rgba(35, 143, 131, 0.42);
+    box-shadow: 0 22px 46px rgba(18, 52, 59, 0.10);
+}
+
+body.nh-site .nh-contact-card > svg {
+    color: var(--vr-teal);
+}
+
+body.nh-site .nh-contact-card h3 {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-contact-card p,
+body.nh-site .nh-contact-card a {
+    color: var(--vr-text);
+}
+
+body.nh-site .nh-contact-card a:hover {
+    color: var(--vr-teal-dark);
+}
+
+/* ---------- 15. Final CTA ---------- */
+body.nh-site .nh-cta {
+    background: var(--vr-warm);
+    border-top: 1px solid var(--vr-line);
+}
+
+body.nh-site .nh-cta-card {
+    background:
+        radial-gradient(circle at 15% 20%, rgba(43, 160, 148, 0.32), transparent 46%),
+        radial-gradient(circle at 88% 85%, rgba(221, 239, 234, 0.12), transparent 42%),
+        linear-gradient(135deg, #0B262B 0%, #12343B 55%, #0E2C31 100%);
+    border: 1px solid rgba(159, 224, 212, 0.25);
+    border-radius: 28px;
+    box-shadow: 0 30px 70px rgba(9, 32, 36, 0.22);
+    color: #ECFDF5;
+}
+
+body.nh-site .nh-cta-card .nh-kicker {
+    color: #9FE0D4;
+}
+
+body.nh-site .nh-cta-card h2 {
+    color: #FFFFFF;
+}
+
+body.nh-site .nh-cta-card p {
+    color: #CFE6E1;
+}
+
+body.nh-site .nh-cta-card .nh-btn--outline {
+    background: rgba(247, 250, 249, 0.08);
+    border-color: rgba(247, 250, 249, 0.42);
+    color: #F7FAF9;
+}
+
+body.nh-site .nh-cta-card .nh-btn--outline:hover:not(:disabled) {
+    background: #F7FAF9;
+    border-color: #F7FAF9;
+    color: var(--vr-navy);
+}
+
+/* ---------- 16. Footer ---------- */
+body.nh-site .nh-footer {
+    background:
+        radial-gradient(70% 90% at 85% 0%, rgba(35, 143, 131, 0.20), transparent 55%),
+        #0C282D;
+    color: #B9D4CF;
+}
+
+body.nh-site .nh-footer h4 {
+    color: #F7FAF9;
+    letter-spacing: 0.13em;
+}
+
+body.nh-site .nh-footer p {
+    color: #A9C6C1;
+    line-height: 1.7;
+}
+
+body.nh-site .nh-footer ul a {
+    color: #B9D4CF;
+}
+
+body.nh-site .nh-footer ul a:hover {
+    color: #9FE0D4;
+    text-decoration-color: rgba(159, 224, 212, 0.6);
+}
+
+body.nh-site .nh-footer-bottom {
+    border-top-color: rgba(221, 239, 234, 0.12);
+    color: #94B2AD;
+}
+
+/* ---------- 17. Login overlay and chat widget accent ---------- */
+body.nh-site .nh-login-modal {
+    background: #FCFEFD;
+    border: 1px solid var(--vr-line);
+    border-radius: 24px;
+    box-shadow: 0 30px 80px rgba(9, 32, 36, 0.28);
+}
+
+body.nh-site .nh-login-head h3 {
+    color: var(--vr-navy);
+}
+
+body.nh-site .nh-login-tab {
+    border-radius: 10px;
+}
+
+body.nh-site .nh-login-tab.active {
+    background: linear-gradient(135deg, #2BA094 0%, #1F7F76 100%);
+    border-color: #1F7F76;
+    color: #FFFFFF;
+}
+
+body.nh-site .nh-login-input:focus {
+    border-color: var(--vr-teal);
+    box-shadow: 0 0 0 3px rgba(35, 143, 131, 0.16);
+}
+
+body.nh-site .chatbot-header {
+    background: linear-gradient(135deg, #12343B 0%, #1F7F76 100%);
+}
+
+body.nh-site .chatbot-toggle {
+    background: linear-gradient(135deg, #238F83 0%, #1B7168 100%);
+}
+
+/* ---------- 18. Mobile hero fixes (keep the same layout) ---------- */
+@media (max-width: 960px) {
+    /* The column flex plus the old 150px basis stretched the first
+       button into a tall block. Keep the full width, natural height. */
+    body.nh-site .nh-hero-actions .nh-btn {
+        flex: 0 0 auto;
+        height: auto;
+        min-height: 48px;
+    }
+
+    body.nh-site .nh-hero-actions .nh-btn--ghost {
+        background: rgba(247, 250, 249, 0.10);
+        border-color: rgba(247, 250, 249, 0.44);
+        color: #F7FAF9;
+    }
+
+    body.nh-site .nh-hero-chips {
+        margin-top: 16px;
+    }
+
+    body.nh-site .nh-hero-chip {
+        padding: 7px 12px;
+    }
+
+    body.nh-site .nh-hero-card {
+        background: rgba(250, 252, 251, 0.97);
+        border-radius: 20px;
+    }
+}
+
+/* ---------- 19. Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+    body.nh-site .nh-btn,
+    body.nh-site .nh-svc,
+    body.nh-site .nh-pack,
+    body.nh-site .nh-spec,
+    body.nh-site .nh-contact-card,
+    body.nh-site .nh-hero-chip,
+    body.nh-site .nh-hero-link {
+        transition: none;
+    }
+
+    body.nh-site .nh-btn:hover,
+    body.nh-site .nh-btn:active,
+    body.nh-site .nh-spec:hover,
+    body.nh-site .nh-hero-chip:hover {
+        transform: none;
+    }
+}
