@@ -442,18 +442,18 @@ export class HospitalProps {
     ext.name = 'HOSPITAL_EXTERIOR_CAMPUS';
     this.group.add(ext);
 
-    const grassMat = new THREE.MeshLambertMaterial({ color: 0x5d8c52 });
-    const asphaltMat = new THREE.MeshLambertMaterial({ color: 0x3b4249 });
-    const walkMat = new THREE.MeshLambertMaterial({ color: 0xc2cbc9 });
-    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f4 });
-    const redBayMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
-    const tealMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.36, metalness: 0.25 });
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0x9aa5ad, roughness: 0.28, metalness: 0.78 });
+    const grassMat = new THREE.MeshLambertMaterial({ color: 0x67ad5f });
+    const asphaltMat = new THREE.MeshLambertMaterial({ color: 0x3f4750 });
+    const walkMat = new THREE.MeshLambertMaterial({ color: 0xd6dfdb });
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf7fbfa });
+    const redBayMat = new THREE.MeshBasicMaterial({ color: 0xe11d2e });
+    const tealMat = new THREE.MeshStandardMaterial({ color: 0x0f9d8f, roughness: 0.32, metalness: 0.28 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xb3bec6, roughness: 0.24, metalness: 0.82 });
     const canopyGlassMat = new THREE.MeshStandardMaterial({
-      color: 0x7dd3c8, transparent: true, opacity: 0.42, roughness: 0.08, metalness: 0.12, depthWrite: false,
+      color: 0x8ee6da, transparent: true, opacity: 0.5, roughness: 0.08, metalness: 0.12, depthWrite: false,
     });
-    const whiteTrimMat = new THREE.MeshStandardMaterial({ color: 0xeef4f2, roughness: 0.55, metalness: 0.08 });
-    const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff7dc });
+    const whiteTrimMat = new THREE.MeshStandardMaterial({ color: 0xf5faf9, roughness: 0.5, metalness: 0.08 });
+    const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff3cf });
 
     // 1. Broad landscaped campus lawn (eliminates floating empty void)
     const lawn = new THREE.Mesh(new THREE.PlaneGeometry(180, 145), grassMat);
@@ -549,7 +549,7 @@ export class HospitalProps {
 
     const fasciaTex = this._makeCampusSignTexture('SM SMART HOSPITAL', '24/7 EMERGENCY · OUTPATIENT · DIAGNOSTICS', '#0b3d35', '#14b8a6');
     const fasciaMat = new THREE.MeshStandardMaterial({
-      map: fasciaTex, emissive: new THREE.Color(0xffffff), emissiveMap: fasciaTex, emissiveIntensity: 0.28, roughness: 0.35,
+      map: fasciaTex, emissive: new THREE.Color(0xffffff), emissiveMap: fasciaTex, emissiveIntensity: 0.55, roughness: 0.32,
     });
     const fascia = new THREE.Mesh(new THREE.BoxGeometry(11.4, 2.1, 0.28), [
       tealMat, tealMat, tealMat, tealMat, fasciaMat, tealMat,

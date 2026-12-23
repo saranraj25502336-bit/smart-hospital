@@ -329,6 +329,7 @@ export class HospitalDecor {
     this.ceilingGroup = null;
     this.ceilingMat = null;
     this.ceilingPanels = 0;
+    this.wallBands = 0;
     this._boardSpecs = [];
     this._bannerSpecs = [];
     this._unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -350,6 +351,7 @@ export class HospitalDecor {
     this.removeWalkwayFurniture();
     await this._buildWallArt();
     this._buildBanners();
+    this._buildWallBands();
     this._buildCeilingAndLights();
     this._buildCeiling();
     this._buildCeilingPanels();
@@ -358,7 +360,7 @@ export class HospitalDecor {
     this._buildTableDetails();
     this.scene.add(this.group);
     this.ready = true;
-    console.log('[HospitalDecor] Wall art, banners, lights, ' + this.fans.length + ' fans and '
+    console.log('[HospitalDecor] Wall art, banners, ' + this.wallBands + ' colour wall bands, lights, ' + this.fans.length + ' fans and '
       + this.tableItems + ' table details ready');
   }
 
@@ -698,9 +700,93 @@ export class HospitalDecor {
     this._flushBanners();
   }
 
+  // Coloured wall-protection wainscot + accent pin-stripe along every public
+  // corridor and the central spine. Each department bay gets its own pastel
+  // lower wall and vivid pinstripe, so walking through the hospital feels
+  // colour-coded instead of grey. All bands are one instanced draw call.
+  _buildWallBands() {
+    const specs = [];
+    const white = new THREE.Color(0xffffff);
+    const baseboard = new THREE.Color('#70817e');
+    const pastel = (c, t) => c.clone().lerp(white, t);
+    const stripe = (c) => c.clone().offsetHSL(0, 0.1, -0.06);
+    // Axis 'x': wall runs along X at fixed Z; axis 'z': runs along Z at fixed X.
+    const addRun = (alongX, coord, centre, length, accent) => {
+      const H0 = 0.06, H1 = 0.94, H2 = 0.07;
+      const Y0 = 0.03, Y1 = 0.06 + H1 / 2, Y2 = 1.0 + H2 / 2;
+      if (alongX) {
+        specs.push({ x: centre, y: Y0, z: coord, sx: length, sy: H0, sz: 0.034, color: baseboard });
+        specs.push({ x: centre, y: Y1, z: coord, sx: length, sy: H1, sz: 0.03, color: pastel(accent, 0.5) });
+        specs.push({ x: centre, y: Y2, z: coord, sx: length, sy: H2, sz: 0.038, color: stripe(accent) });
+      } else {
+        specs.push({ x: coord, y: Y0, z: centre, sx: 0.034, sy: H0, sz: length, color: baseboard });
+        specs.push({ x: coord, y: Y1, z: centre, sx: 0.03, sy: H1, sz: length, color: pastel(accent, 0.5) });
+        specs.push({ x: coord, y: Y2, z: centre, sx: 0.038, sy: H2, sz: length, color: stripe(accent) });
+      }
+    };
+
+    const FALLBACK = [
+      { code: 'GM', cx: -26.25, cz: -22, doorZ: -17, accent: '#2A9D8F' },
+      { code: 'CARD', cx: -10.75, cz: -22, doorZ: -17, accent: '#E07A5F' },
+      { code: 'DERM', cx: 10.75, cz: -22, doorZ: -17, accent: '#D98B9E' },
+      { code: 'OPHT', cx: 26.25, cz: -22, doorZ: -17, accent: '#5DA9E9' },
+      { code: 'ORTH', cx: -26.25, cz: -9, doorZ: -14, accent: '#E9A23B' },
+      { code: 'PAED', cx: -10.75, cz: -9, doorZ: -14, accent: '#F2C14E' },
+      { code: 'NEURO', cx: 10.75, cz: -9, doorZ: -14, accent: '#7C83DB' },
+      { code: 'ENT', cx: 26.25, cz: -9, doorZ: -14, accent: '#7BC8A4' },
+      { code: 'PHAR', cx: -26.25, cz: 4, doorZ: -1, accent: '#6BBF59' },
+      { code: 'PATH', cx: -10.75, cz: 4, doorZ: -1, accent: '#4FB8C9' },
+      { code: 'BILL', cx: 10.75, cz: 4, doorZ: -1, accent: '#F4A261' },
+      { code: 'IMAG', cx: 26.25, cz: 4, doorZ: -1, accent: '#9B7EDE' },
+    ];
+    const live = (window.__game && window.__game.data && window.__game.data.departments) || [];
+    const depts = live.length ? live : FALLBACK;
+
+    // Corridor walls: split each department frontage around its door opening.
+    for (const d of depts) {
+      const dir = (d.doorZ === -17 || d.doorZ === -4) ? 1 : -1;
+      const wallCoord = d.doorZ + dir * 0.12;
+      const accent = new THREE.Color(d.accent || '#149c8c');
+      const segLen = 6.84, segOff = 4.28;
+      addRun(true, wallCoord, d.cx - segOff, segLen, accent);
+      addRun(true, wallCoord, d.cx + segOff, segLen, accent);
+    }
+
+    // Central spine walls: the department nearest the spine sets each bay.
+    for (const rowZ of [-22, -9, 4]) {
+      const row = depts.filter((d) => Math.abs(d.cz - rowZ) < 0.5);
+      const left = row.find((d) => d.cx < -4 && d.cx > -18);
+      const right = row.find((d) => d.cx > 4 && d.cx < 18);
+      if (left) addRun(false, -2.88, rowZ, 9.7, new THREE.Color(left.accent));
+      if (right) addRun(false, 2.88, rowZ, 9.7, new THREE.Color(right.accent));
+    }
+
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, roughness: 0.58, metalness: 0.02, envMapIntensity: 0.7,
+    });
+    const mesh = new THREE.InstancedMesh(this._unitBox, mat, specs.length);
+    mesh.name = 'DECOR_wall_color_bands';
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    const dummy = this._dummy;
+    specs.forEach((s, i) => {
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(s.sx, s.sy, s.sz);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      mesh.setColorAt(i, s.color);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    if (mesh.computeBoundingSphere) mesh.computeBoundingSphere();
+    this.group.add(mesh);
+    this.wallBands = specs.length;
+  }
+
   _buildCeilingAndLights() {
-    const beamMat = new THREE.MeshStandardMaterial({ color: 0xf2f6f8, roughness: 0.55, metalness: 0.1 });
-    const ledColors = [0x67e8f9, 0xfde68a, 0xa7f3d0, 0xc4b5fd, 0xfbcfe8, 0x93c5fd];
+    const beamMat = new THREE.MeshStandardMaterial({ color: 0xf8fbfc, roughness: 0.45, metalness: 0.08 });
+    const ledColors = [0x22d3ee, 0xfbbf24, 0x34d399, 0xa78bfa, 0xf472b6, 0x60a5fa];
     const beams = [];
     const addBeam = (w, d, x, z, colorIdx) => {
       beams.push({ w, d, x, z, color: ledColors[colorIdx % ledColors.length] });
@@ -794,7 +880,7 @@ export class HospitalDecor {
     // per-pixel point lights to one is a large fragment-shader saving on
     // integrated GPUs.
     const lights = [
-      { pos: [0, 3.0, 14.0], color: 0xffd9a8, intensity: 22, dist: 26 },
+      { pos: [0, 3.0, 14.0], color: 0xffd2a1, intensity: 26, dist: 28 },
     ];
     for (const l of lights) {
       const pl = new THREE.PointLight(l.color, l.intensity, l.dist, 2);
@@ -804,7 +890,7 @@ export class HospitalDecor {
     }
 
     // Coloured low strip lights along the top of the lobby wall (instanced).
-    const stripCols = [0x38bdf8, 0xfbbf24, 0x34d399, 0xf472b6, 0xa78bfa];
+    const stripCols = [0x0ea5e9, 0xf59e0b, 0x10b981, 0xec4899, 0x8b5cf6];
     const wallStrips = new THREE.InstancedMesh(this._unitBox, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), stripCols.length);
     wallStrips.name = 'DECOR_lobby_wall_strips';
     stripCols.forEach((c, i) => {
@@ -1201,30 +1287,30 @@ export class HospitalDecor {
     this.ceilingGroup = g;
     this.group.add(g);
     const tileTex = makeTexture(128, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#eef3f1'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#f4f8f7'; ctx.fillRect(0, 0, w, h);
       let seed = 19;
       for (let i = 0; i < 70; i++) {
         seed = (seed * 1103515245 + 12345) & 0x7fffffff;
         const x = seed % w; seed = (seed * 1103515245 + 12345) & 0x7fffffff;
         const y = seed % h;
-        ctx.fillStyle = i % 2 ? 'rgba(190,205,200,0.35)' : 'rgba(255,255,255,0.5)';
+        ctx.fillStyle = i % 2 ? 'rgba(198,212,208,0.32)' : 'rgba(255,255,255,0.55)';
         ctx.fillRect(x, y, 2, 2);
       }
-      ctx.strokeStyle = '#c3d0cc'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, w - 4, h - 4);
+      ctx.strokeStyle = '#cdd9d5'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, w - 4, h - 4);
     });
     tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
     tileTex.repeat.set(64, 44);
     // Large full-screen ceiling plane: unlit baked tint instead of a PBR
     // Standard shader covering the whole walk-view screen.
     this.ceilingMat = new THREE.MeshBasicMaterial({
-      map: tileTex, color: 0xd6e0dd, toneMapped: false,
+      map: tileTex, color: 0xf1f7f5, toneMapped: false,
     });
     const slab = new THREE.Mesh(new THREE.BoxGeometry(68.3, 0.06, 48.4), this.ceilingMat);
     slab.position.set(0, 3.59, -3);
     slab.castShadow = false; slab.receiveShadow = false;
     g.add(slab);
     // Perimeter cove that closes the small gap above the outer walls.
-    const trimMat = new THREE.MeshBasicMaterial({ color: 0xd4dfdc, toneMapped: false });
+    const trimMat = new THREE.MeshBasicMaterial({ color: 0xe6efed, toneMapped: false });
     const trimSpecs = [
       [68.3, 0.34, 0, -26.58], [68.3, 0.34, 0, 20.53],
       [0.34, 48.0, -33.73, -3], [0.34, 48.0, 33.73, -3],
@@ -1260,9 +1346,9 @@ export class HospitalDecor {
       add(cx + 3.5, cz - 1.6, 1.5, 0.68);
     }
     const geo = new THREE.BoxGeometry(1, 1, 1);
-    const housing = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xcfd8d6, roughness: 0.5, metalness: 0.3 }), panels.length);
+    const housing = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xd5e0de, roughness: 0.45, metalness: 0.3 }), panels.length);
     housing.name = 'DECOR_ceiling_panel_frames';
-    const light = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xfff8e8, toneMapped: false }), panels.length);
+    const light = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xfff7e4, toneMapped: false }), panels.length);
     light.name = 'DECOR_ceiling_panel_lights';
     const dummy = new THREE.Object3D();
     panels.forEach((p, i) => {

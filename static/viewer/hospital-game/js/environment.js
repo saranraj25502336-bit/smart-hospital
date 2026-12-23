@@ -253,7 +253,7 @@ function makePlasterTextureSet(anisotropy) {
   const SIZE = 256;
   const map = makeCanvasTexture(SIZE, (ctx) => {
     const rnd = seededRandom(202);
-    ctx.fillStyle = '#edf1ee';
+    ctx.fillStyle = '#f5f8f5';
     ctx.fillRect(0, 0, SIZE, SIZE);
     for (let i = 0; i < 320; i++) {
       const x = rnd() * SIZE, y = rnd() * SIZE, r = 8 + rnd() * 30;
@@ -276,7 +276,7 @@ function makeAccentPanelTextureSet(anisotropy) {
   const SIZE = 256;
   const map = makeCanvasTexture(SIZE, (ctx) => {
     const rnd = seededRandom(311);
-    ctx.fillStyle = '#f2f4f2';
+    ctx.fillStyle = '#f7f9f7';
     ctx.fillRect(0, 0, SIZE, SIZE);
     // Soft vertical tone variation between panels
     for (let i = 0; i < 4; i++) {
@@ -395,7 +395,7 @@ export class Environment {
     // reflections) reads almost the same on sliding doors at a fraction of
     // the fragment cost on integrated GPUs.
     const glassMat = new THREE.MeshBasicMaterial({
-      color: 0x9fd6e0, transparent: true, opacity: 0.30,
+      color: 0xa8e2ec, transparent: true, opacity: 0.36,
       depthWrite: false, side: THREE.DoubleSide,
     });
     glassMat.name = 'entrance_glass';
@@ -689,7 +689,7 @@ export class Environment {
     if (this._tex) return this._tex;
     const maxAniso = (this.renderer && this.renderer.capabilities && this.renderer.capabilities.getMaxAnisotropy)
       ? this.renderer.capabilities.getMaxAnisotropy() : 4;
-    const aniso = Math.min(8, Math.max(1, maxAniso));
+    const aniso = Math.min(16, Math.max(1, maxAniso));
     this._tex = {
       tileRoom: makeTileTextureSet(7, 0.8, aniso),      // 80 cm white porcelain (rooms/corridors)
       tileLobby: makeTileTextureSet(23, 1.2, aniso),    // 120 cm large-format lobby tiles
@@ -705,11 +705,11 @@ export class Environment {
     m.map = set.map;
     m.roughnessMap = set.roughnessMap;
     m.bumpMap = set.bumpMap;
-    m.bumpScale = 0.014;
+    m.bumpScale = 0.018;
     m.color.set(0xffffff);
     m.roughness = 1.0;      // driven by the roughness map (tiles glossy, grout matte)
     m.metalness = 0.03;
-    m.envMapIntensity = 1.15;
+    m.envMapIntensity = 1.3;
   }
 
   tuneMaterial(m) {
@@ -718,112 +718,117 @@ export class Environment {
     if (n.includes('glass')) {
       m.transparent = true;
       if (n === 'architectural_glass') {
-        m.opacity = 0.26;
+        m.opacity = 0.30;
         m.depthWrite = false;
         m.roughness = 0.04;
         m.metalness = 0.08;
-        m.envMapIntensity = 1.85;
+        m.envMapIntensity = 2.0;
       } else if (n === 'display_glass') {
         m.transparent = false;
         m.roughness = 0.08;
         m.metalness = 0.1;
-        m.emissiveIntensity = Math.max(m.emissiveIntensity || 0.6, 1.05);
-        m.envMapIntensity = 1.4;
+        m.emissiveIntensity = Math.max(m.emissiveIntensity || 0.6, 1.25);
+        m.envMapIntensity = 1.55;
       } else {
-        m.envMapIntensity = 1.25;
+        m.envMapIntensity = 1.35;
       }
     } else if (n === 'light_panel') {
-      m.emissiveIntensity = 1.38;
-      m.envMapIntensity = 0.5;
+      m.emissiveIntensity = 1.55;
+      m.envMapIntensity = 0.55;
       m.roughness = 0.35;
     } else if (n === 'stainless_steel') {
-      m.metalness = 0.88;
-      m.roughness = 0.22;
-      m.envMapIntensity = 1.65;
+      m.metalness = 0.9;
+      m.roughness = 0.2;
+      m.envMapIntensity = 1.85;
     } else if (n === 'brushed_aluminium') {
-      m.metalness = 0.78;
-      m.roughness = 0.32;
-      m.envMapIntensity = 1.4;
+      m.metalness = 0.8;
+      m.roughness = 0.3;
+      m.envMapIntensity = 1.55;
     } else if (n === 'ceramic_tile') {
       // Bright white glazed porcelain tiles with visible grout (rooms & corridors)
       this._applyTileTextures(m, this._getProceduralTextures().tileRoom);
+      m.color.set('#eef8f7');
     } else if (n === 'lobby_floor') {
-      // Large-format polished white lobby tiles
+      // Large-format polished ivory lobby tiles give the entrance a warm glow.
       this._applyTileTextures(m, this._getProceduralTextures().tileLobby);
+      m.color.set('#ecdcc0');
     } else if (n === 'polished_concrete') {
-      m.color.set(0xc9cfcc);
-      m.roughness = 0.3;
+      m.color.set(0xd4dcd8);
+      m.roughness = 0.28;
       m.metalness = 0.06;
-      m.envMapIntensity = 1.1;
+      m.envMapIntensity = 1.2;
     } else if (n === 'wood_laminate') {
       m.map = this._getProceduralTextures().wood.map;
-      m.color.set(0xffffff);
-      m.roughness = 0.42;
+      m.color.set('#fff7ea');
+      m.roughness = 0.4;
       m.metalness = 0.02;
-      m.envMapIntensity = 0.9;
+      m.envMapIntensity = 1.05;
     } else if (n === 'medical_plastic') {
-      m.roughness = 0.26;
+      m.color.set('#eef7f4');
+      m.roughness = 0.24;
       m.metalness = 0.02;
-      m.envMapIntensity = 1.1;
+      m.envMapIntensity = 1.2;
     } else if (n === 'medical_upholstery') {
       const w = this._getProceduralTextures().weave;
       m.map = w.map;
       m.bumpMap = w.bumpMap;
       m.bumpScale = 0.004;
-      m.roughness = 0.58;
+      m.color.set('#3f8f99');
+      m.roughness = 0.56;
       m.metalness = 0.0;
-      m.envMapIntensity = 0.7;
+      m.envMapIntensity = 0.8;
     } else if (n === 'painted_plaster') {
-      // Warm greige satin wall paint with faint roller texture. Not pure white:
-      // keeps shading and stops the interior reading as a flat white void.
+      // Clean warm-white satin wall paint with faint roller texture so walls
+      // read bright and fresh instead of grey.
       m.map = this._getProceduralTextures().plaster.map;
-      m.color.set('#e7e4db');
-      m.roughness = 0.86;
+      m.color.set('#ede7dc');
+      m.roughness = 0.82;
       m.metalness = 0.0;
       m.envMapIntensity = 0.55;
     } else if (n === 'wall_accent_public') {
-      // Muted painted accent band with panel joints, matte and architectural.
-      m.color.set('#9dbcb4');
+      // Seafoam wall-protection accent band with panel joints.
+      m.color.set('#78c8b6');
       m.map = this._getProceduralTextures().accent.map;
-      m.roughness = 0.82;
+      m.roughness = 0.78;
       m.metalness = 0.01;
-      m.envMapIntensity = 0.5;
+      m.envMapIntensity = 0.6;
     } else if (n === 'accent_public') {
-      m.color.set('#2c8a80');
-      m.roughness = 0.62;
+      m.color.set('#129c8c');
+      m.roughness = 0.56;
       m.metalness = 0.03;
-      m.envMapIntensity = 0.7;
+      m.envMapIntensity = 0.85;
     } else if (n.startsWith('wall_accent_')) {
-      // Painted accent walls keep a subtle roller texture so they no longer
-      // read as flat colour stickers pasted on the plaster.
+      // Richer painted accent walls with a subtle roller texture so each
+      // department has a clear, cheerful colour identity.
       m.map = this._getProceduralTextures().plaster.map;
-      m.color.offsetHSL(0, 0.02, 0.04);
-      m.roughness = 0.84;
+      m.color.offsetHSL(0, 0.2, 0.02);
+      m.roughness = 0.78;
       m.metalness = 0.01;
-      m.envMapIntensity = 0.5;
+      m.envMapIntensity = 0.62;
     } else if (n.startsWith('accent_')) {
-      m.color.offsetHSL(0, 0.06, 0.0);
-      m.roughness = 0.58;
+      m.color.offsetHSL(0, 0.2, 0.02);
+      m.roughness = 0.52;
       m.metalness = 0.03;
-      m.envMapIntensity = 0.75;
-    } else if (n === 'navy_sign') {
-      m.roughness = 0.45;
-      m.metalness = 0.12;
       m.envMapIntensity = 0.9;
+    } else if (n === 'navy_sign') {
+      m.roughness = 0.42;
+      m.metalness = 0.14;
+      m.envMapIntensity = 1.0;
     } else if (n === 'fabric') {
       const w = this._getProceduralTextures().weave;
       m.map = w.map;
       m.bumpMap = w.bumpMap;
       m.bumpScale = 0.004;
-      m.roughness = 0.94;
+      m.color.set('#237e78');
+      m.roughness = 0.88;
       m.metalness = 0.0;
-      m.envMapIntensity = 0.32;
+      m.envMapIntensity = 0.42;
     } else if (n === 'rubber') {
       m.roughness = 0.95;
       m.metalness = 0.0;
       m.envMapIntensity = 0.25;
     } else if ('envMapIntensity' in m) {
-      m.envMapIntensity = 0.82;
+      m.envMapIntensity = 0.95;
     }
     m.needsUpdate = true;
   }

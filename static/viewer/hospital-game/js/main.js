@@ -1,18 +1,18 @@
 // SM Smart Hospital - Third-person hospital exploration game bootstrap.
 import * as THREE from 'three';
-import { Environment, meshoptReady } from './environment.js?v=19';
+import { Environment, meshoptReady } from './environment.js?v=20';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=6';
 import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=23';
 import { WheelchairPair } from './wheelchair.js?v=15';
 import { WaitingPeople } from './waiting-people.js?v=11';
-import { HospitalDecor } from './decor.js?v=10';
+import { HospitalDecor } from './decor.js?v=11';
 import { InteractionSystem } from './interactions.js?v=11';
 import { EnhancedNPCSystem } from './npcs-enhanced.js?v=20';
 import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=21';
 import { AmbientAudio } from './audio.js?v=6';
 import { InputController } from './input.js?v=6';
-import { HospitalProps } from './props.js?v=22';
+import { HospitalProps } from './props.js?v=23';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
@@ -32,39 +32,45 @@ const loadingText = $('loading-text');
 // low-core machines, where the frame-rate win outweighs the edge smoothing.
 const lowEndCpu = (navigator.hardwareConcurrency || 8) <= 4;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowEndCpu, powerPreference: 'high-performance' });
-renderer.setClearColor(0xdfeaee, 1);
+renderer.setClearColor(0xcfe7f4, 1);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.88;
+renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 // PCFSoft is a 9-tap blur per shadowed fragment; standard PCF is much cheaper
-// on integrated GPUs and still looks soft at the small 512-1024 shadow maps.
+// on integrated GPUs and still looks soft at the small shadow maps.
 renderer.shadowMap.type = lowEndCpu ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xdce8ec);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.08, 240);
+scene.background = new THREE.Color(0xcfe7f4);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.08, 260);
 
-const hemi = new THREE.HemisphereLight(0xf5f9fa, 0x9ea8a5, 0.74);
+// Bright, clean daylight balance with a cool sky ambient, warm sun key and a
+// soft blue fill so every department reads vividly instead of looking grey.
+const hemi = new THREE.HemisphereLight(0xf2fbff, 0x8fa7a0, 0.86);
 scene.add(hemi);
-const keyLight = new THREE.DirectionalLight(0xfff8ee, 1.62);
+const keyLight = new THREE.DirectionalLight(0xfff1d8, 1.86);
 keyLight.position.set(24, 36, 18);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(lowEndCpu ? 512 : 1024, lowEndCpu ? 512 : 1024);
+keyLight.shadow.mapSize.set(lowEndCpu ? 512 : 2048, lowEndCpu ? 512 : 2048);
 keyLight.shadow.camera.left = -40;
 keyLight.shadow.camera.right = 40;
 keyLight.shadow.camera.top = 38;
 keyLight.shadow.camera.bottom = -38;
 keyLight.shadow.camera.near = 1;
 keyLight.shadow.camera.far = 140;
-keyLight.shadow.bias = -0.0005;
-keyLight.shadow.normalBias = 0.035;
-keyLight.shadow.radius = 2.5;
+keyLight.shadow.bias = -0.0004;
+keyLight.shadow.normalBias = 0.03;
+keyLight.shadow.radius = 3;
 scene.add(keyLight);
 scene.add(keyLight.target);
 keyLight.target.position.set(0, 0, -3);
-const fillLight = new THREE.DirectionalLight(0xd7e6ff, 0.48);
+const fillLight = new THREE.DirectionalLight(0xbfd9ff, 0.56);
 fillLight.position.set(-26, 22, -22);
 scene.add(fillLight);
+// Warm bounce from the entrance plaza lifts the corridor and lobby shadows.
+const bounceLight = new THREE.DirectionalLight(0xffdfb8, 0.28);
+bounceLight.position.set(6, 10, 38);
+scene.add(bounceLight);
 
 // Soft procedural environment map for PBR materials and glass.
 function buildEnvironment() {
@@ -79,7 +85,7 @@ function buildEnvironment() {
     env.add(m);
     disposables.push(geo, mat);
   };
-  addBox(120, 80, 120, [0.46, 0.50, 0.54], [0, 0, 0]);
+  addBox(120, 80, 120, [0.50, 0.56, 0.62], [0, 0, 0]);
   const addPanel = (w, h, rgb, pos, rot) => {
     const geo = new THREE.PlaneGeometry(w, h);
     const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(rgb[0], rgb[1], rgb[2]), side: THREE.DoubleSide });
@@ -97,8 +103,13 @@ function buildEnvironment() {
   addPanel(44, 26, [2.6, 3.6, 4.3], [-56, 10, 0], [0, Math.PI / 2, 0]);
   addPanel(44, 26, [2.6, 3.6, 4.3], [56, 10, 0], [0, -Math.PI / 2, 0]);
   // Warm entrance daylight bounce
-  addPanel(40, 24, [3.2, 2.8, 2.2], [0, 9, 58], [0, Math.PI, 0]);
-  addPanel(100, 100, [0.40, 0.42, 0.41], [0, -32, 0], [-Math.PI / 2, 0, 0]);
+  addPanel(40, 24, [3.4, 2.9, 2.2], [0, 9, 58], [0, Math.PI, 0]);
+  // Colour bounce cards: lively teal, amber and violet reflections in glass
+  // and polished steel without tinting the whole scene.
+  addPanel(20, 14, [1.1, 2.9, 2.7], [-46, 12, 24], [0, Math.PI / 3, 0]);
+  addPanel(18, 12, [3.1, 2.2, 1.0], [46, 10, -26], [0, -Math.PI * 0.65, 0]);
+  addPanel(16, 12, [2.3, 1.3, 2.7], [28, 16, 40], [0, Math.PI, 0]);
+  addPanel(100, 100, [0.46, 0.50, 0.48], [0, -32, 0], [-Math.PI / 2, 0, 0]);
   const rt = pmrem.fromScene(env, 0.04);
   pmrem.dispose();
   disposables.forEach((d) => d.dispose());
@@ -343,14 +354,17 @@ function applyRenderSettings(pr, sm) {
 
 function applyQuality(q) {
   state.quality = q;
-  // Auto keeps the frame rate fast on laptops and phones: lower pixel ratio
-  // and a smaller shadow map. Low-core machines start straight on the lighter
-  // preset (native 1.0x, 512 shadow map) so the first seconds aren't sluggish.
-  let pr = Math.min(window.devicePixelRatio || 1, lowEndCpu ? 1.0 : 1.25);
-  let sm = lowEndCpu ? 512 : 1024;
-  if (q === 'balanced') { pr = Math.min(window.devicePixelRatio || 1, 1.0); sm = 512; }
-  else if (q === 'high') { pr = Math.min(window.devicePixelRatio || 1, 1.85); sm = 2048; }
-  else if (input && input.mobile) { pr = Math.min(window.devicePixelRatio || 1, 1.0); sm = 512; }
+  // Auto keeps the frame rate fast on laptops and phones while still giving
+  // capable machines a crisp 1.5x pixel ratio and 2K soft shadows. High is the
+  // showroom preset: full 2x supersampling and a 4K shadow map. Balanced and
+  // low-core machines stay light (1.0x, 512-1K shadows).
+  let pr = Math.min(window.devicePixelRatio || 1, lowEndCpu ? 1.0 : 1.5);
+  let sm = lowEndCpu ? 512 : 2048;
+  let radius = 3.0;
+  if (q === 'balanced') { pr = Math.min(window.devicePixelRatio || 1, 1.0); sm = 1024; radius = 2.0; }
+  else if (q === 'high') { pr = Math.min(window.devicePixelRatio || 1, 2.0); sm = 4096; radius = 4.0; }
+  else if (input && input.mobile) { pr = Math.min(window.devicePixelRatio || 1, 1.0); sm = 1024; radius = 2.0; }
+  keyLight.shadow.radius = radius;
   applyRenderSettings(pr, sm);
 }
 
@@ -374,7 +388,8 @@ function autoPerfGuard(dt) {
   if (perfStage === 0 && perfClock > 2.5) {
     perfStage = 1;
     if (fpsSmooth < 34) {
-      applyRenderSettings(Math.min(window.devicePixelRatio || 1, 1.0), 512);
+      applyRenderSettings(Math.min(window.devicePixelRatio || 1, 1.0), 1024);
+      keyLight.shadow.radius = 2.0;
       const q = $('set-quality');
       if (q) q.value = 'balanced';
     }
