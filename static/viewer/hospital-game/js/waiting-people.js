@@ -7,7 +7,7 @@
 //   comfortable talking distance, with a small coffee table beside each pair and
 //   a seated person in every chair (two adults and two children, unique models).
 import * as THREE from 'three';
-import { createNPCCharacter } from './gltf-characters.js?v=19';
+import { createNPCCharacter } from './gltf-characters.js?v=21';
 
 const SITTER_POSES = [
   'sit_read', 'sit_phone', 'sit_wait',
@@ -84,11 +84,21 @@ export class WaitingPeople {
   async init() {
     const seats = (this.env.extraSeats || []).slice(0, SITTER_POSES.length);
     this._buildOppositeChairs();
-    await Promise.all([
-      ...seats.map((seat, i) => this._spawn(seat, i)),
-      ...LOUNGE_SEATS.map((seat, i) => this._spawnLounge(seat, i)),
-      ...OPPOSITE_SEATS.map((seat, i) => this._spawnOpposite(seat, i)),
-    ]);
+    // Spawn one person per macrotask so cloning skeletons never blocks a frame
+    // in one big burst. They fade in over the first ~0.5s instead.
+    const yieldFrame = () => new Promise((resolve) => setTimeout(resolve, 0));
+    for (let i = 0; i < seats.length; i++) {
+      await this._spawn(seats[i], i);
+      await yieldFrame();
+    }
+    for (let i = 0; i < LOUNGE_SEATS.length; i++) {
+      await this._spawnLounge(LOUNGE_SEATS[i], i);
+      await yieldFrame();
+    }
+    for (let i = 0; i < OPPOSITE_SEATS.length; i++) {
+      await this._spawnOpposite(OPPOSITE_SEATS[i], i);
+      await yieldFrame();
+    }
     this.ready = true;
     console.log('[WaitingPeople] Seated ' + this.people.length + ' people on waiting chairs, '
       + this.loungePeople.length + ' in the lounge and ' + this.oppositePeople.length
@@ -106,41 +116,56 @@ export class WaitingPeople {
     const steel = new THREE.MeshStandardMaterial({ color: 0xc7ced3, roughness: 0.32, metalness: 0.78 });
     const darkSteel = new THREE.MeshStandardMaterial({ color: 0x3a444b, roughness: 0.42, metalness: 0.65 });
     const wood = new THREE.MeshStandardMaterial({ color: 0xa97950, roughness: 0.55, metalness: 0.05 });
-    const addBox = (parent, w, h, d, x, y, z, mat) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      m.position.set(x, y, z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      parent.add(m);
-      return m;
+
+    // Chairs are many differently-sized padded boxes. Collect their world
+    // matrices per material and draw each material as one InstancedMesh
+    // (5 draw calls for all four armchairs instead of ~70 meshes).
+    const boxesByMat = new Map();
+    const matKey = (mat) => mat === fabric ? 'fabric' : mat === fabric2 ? 'fabric2' : mat === armPad ? 'armPad' : mat === steel ? 'steel' : mat === darkSteel ? 'darkSteel' : 'wood';
+    const _lm = new THREE.Matrix4();
+    const _tm = new THREE.Matrix4();
+    const _q = new THREE.Quaternion();
+    const _p = new THREE.Vector3();
+    const _s = new THREE.Vector3();
+    const _boxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const addBox = (mat, w, h, d, x, y, z, chairM, backM) => {
+      const key = matKey(mat);
+      let bucket = boxesByMat.get(key);
+      if (!bucket) { bucket = { mat, matrices: [] }; boxesByMat.set(key, bucket); }
+      _lm.compose(_p.set(x, y, z), _q.identity(), _s.set(w, h, d));
+      _tm.copy(chairM);
+      if (backM) _tm.multiply(backM);
+      _tm.multiply(_lm);
+      bucket.matrices.push(_tm.clone());
     };
     OPPOSITE_SEATS.forEach((s, i) => {
-      const chair = new THREE.Group();
-      chair.name = 'PROP_OppositeChair';
-      chair.position.set(s.x, 0, s.z);
-      chair.rotation.y = s.yaw;
+      const chairM = new THREE.Matrix4().compose(
+        new THREE.Vector3(s.x, 0, s.z),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw),
+        new THREE.Vector3(1, 1, 1)
+      );
+      const backM = new THREE.Matrix4().compose(
+        new THREE.Vector3(0, 0.53, -0.265),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.13),
+        new THREE.Vector3(1, 1, 1)
+      );
       const mat = i % 2 ? fabric2 : fabric;
       // Deep padded seat cushion with a soft rounded front edge.
-      addBox(chair, 0.62, 0.07, 0.54, 0, 0.40, 0, darkSteel);
-      addBox(chair, 0.64, 0.10, 0.56, 0, 0.455, 0.01, mat);
-      addBox(chair, 0.60, 0.035, 0.12, 0, 0.515, 0.235, mat);
+      addBox(darkSteel, 0.62, 0.07, 0.54, 0, 0.40, 0, chairM);
+      addBox(mat, 0.64, 0.10, 0.56, 0, 0.455, 0.01, chairM);
+      addBox(mat, 0.60, 0.035, 0.12, 0, 0.515, 0.235, chairM);
       // Reclined padded back cushion on a slim steel frame.
-      const back = new THREE.Group();
-      back.position.set(0, 0.53, -0.265);
-      back.rotation.x = -0.13;
-      addBox(back, 0.62, 0.56, 0.10, 0, 0.27, 0, mat);
-      addBox(back, 0.66, 0.60, 0.035, 0, 0.27, -0.065, darkSteel);
-      addBox(back, 0.50, 0.05, 0.11, 0, 0.38, 0, armPad);
-      chair.add(back);
+      addBox(mat, 0.62, 0.56, 0.10, 0, 0.27, 0, chairM, backM);
+      addBox(darkSteel, 0.66, 0.60, 0.035, 0, 0.27, -0.065, chairM, backM);
+      addBox(armPad, 0.50, 0.05, 0.11, 0, 0.38, 0, chairM, backM);
       // Padded armrests with steel posts and four tapered legs.
       for (const side of [-1, 1]) {
-        addBox(chair, 0.08, 0.055, 0.48, side * 0.355, 0.66, 0.01, armPad);
-        addBox(chair, 0.045, 0.22, 0.045, side * 0.355, 0.54, -0.18, steel);
-        addBox(chair, 0.04, 0.23, 0.04, side * 0.355, 0.535, 0.17, steel);
-        addBox(chair, 0.055, 0.35, 0.055, side * 0.27, 0.175, -0.2, steel);
-        addBox(chair, 0.055, 0.35, 0.055, side * 0.27, 0.175, 0.2, steel);
+        addBox(armPad, 0.08, 0.055, 0.48, side * 0.355, 0.66, 0.01, chairM);
+        addBox(steel, 0.045, 0.22, 0.045, side * 0.355, 0.54, -0.18, chairM);
+        addBox(steel, 0.04, 0.23, 0.04, side * 0.355, 0.535, 0.17, chairM);
+        addBox(steel, 0.055, 0.35, 0.055, side * 0.27, 0.175, -0.2, chairM);
+        addBox(steel, 0.055, 0.35, 0.055, side * 0.27, 0.175, 0.2, chairM);
       }
-      this.oppositeGroup.add(chair);
       if (this.env && this.env.boxes) {
         this.env.boxes.push({
           minX: s.x - 0.37, maxX: s.x + 0.37, minZ: s.z - 0.36, maxZ: s.z + 0.36,
@@ -148,22 +173,20 @@ export class WaitingPeople {
         });
       }
     });
+    for (const { mat, matrices } of boxesByMat.values()) {
+      const mesh = new THREE.InstancedMesh(_boxGeo, mat, matrices.length);
+      mesh.name = 'PROP_OppositeChair';
+      matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.computeBoundingSphere) mesh.computeBoundingSphere();
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.oppositeGroup.add(mesh);
+    }
 
-    // Round walnut side tables between the pairs (with cups added by decor.js).
+    // Round walnut side tables between the pairs (with cups added by decor.js),
+    // instanced per part (4 draw calls for both tables).
     for (const t of OPPOSITE_SIDE_TABLES) {
-      const table = new THREE.Group();
-      table.name = 'PROP_OppositeSideTable';
-      table.position.set(t.x, 0, t.z);
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.035, 20), wood);
-      top.position.y = t.top - 0.0175;
-      top.castShadow = true; top.receiveShadow = true; table.add(top);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.258, 0.014, 8, 24), darkSteel);
-      rim.rotation.x = Math.PI / 2; rim.position.y = t.top - 0.018; table.add(rim);
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, t.top - 0.08, 12), steel);
-      stem.position.y = (t.top - 0.035) / 2; stem.castShadow = true; table.add(stem);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.035, 20), darkSteel);
-      base.position.y = 0.0175; base.receiveShadow = true; table.add(base);
-      this.oppositeGroup.add(table);
       this.sideTables.push(t);
       if (this.env && this.env.boxes) {
         this.env.boxes.push({
@@ -171,6 +194,28 @@ export class WaitingPeople {
           minY: 0, maxY: t.top + 0.02, type: 'furniture', name: 'PROP_OppositeSideTable',
         });
       }
+    }
+    const tableSpecs = OPPOSITE_SIDE_TABLES.map((t) => ({
+      top: new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.top - 0.0175, t.z), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)),
+      rim: new THREE.Matrix4().compose(new THREE.Vector3(t.x, t.top - 0.018, t.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), new THREE.Vector3(1, 1, 1)),
+      stem: new THREE.Matrix4().compose(new THREE.Vector3(t.x, (t.top - 0.035) / 2, t.z), new THREE.Quaternion(), new THREE.Vector3(1, (t.top - 0.07) / 0.46, 1)),
+      base: new THREE.Matrix4().compose(new THREE.Vector3(t.x, 0.0175, t.z), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)),
+    }));
+    const stemGeo = new THREE.CylinderGeometry(0.035, 0.05, 0.46, 12);
+    const parts = [
+      ['top', new THREE.CylinderGeometry(0.26, 0.26, 0.035, 20), wood, true, true],
+      ['rim', new THREE.TorusGeometry(0.258, 0.014, 8, 24), darkSteel, false, false],
+      ['stem', stemGeo, steel, true, false],
+      ['base', new THREE.CylinderGeometry(0.17, 0.19, 0.035, 20), darkSteel, false, true],
+    ];
+    for (const [key, geo, mat, cast, recv] of parts) {
+      const inst = new THREE.InstancedMesh(geo, mat, tableSpecs.length);
+      inst.name = 'PROP_OppositeSideTable';
+      tableSpecs.forEach((tm, i) => inst.setMatrixAt(i, tm[key]));
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.computeBoundingSphere) inst.computeBoundingSphere();
+      inst.castShadow = cast; inst.receiveShadow = recv;
+      this.oppositeGroup.add(inst);
     }
   }
 
@@ -244,10 +289,34 @@ export class WaitingPeople {
     }
   }
 
-  update(dt) {
-    for (const p of this.people) p.character.update(dt);
-    for (const p of this.loungePeople) p.character.update(dt);
-    for (const p of this.oppositePeople) p.character.update(dt);
+  update(dt, playerPos) {
+    // 21 seated characters are expensive to pose. Update them at half rate
+    // (with doubled dt so animation time is unchanged), hide anyone far from
+    // the walking player, and keep everyone active in the overview/top views.
+    this._tick = (this._tick || 0) + 1;
+    const g = window.__game;
+    const showAll = !playerPos || !!(g && (g.overviewActive || !g.started));
+    const maxD2 = 34 * 34;
+    const groups = [this.people, this.loungePeople, this.oppositePeople];
+    for (const list of groups) {
+      for (const p of list) {
+        const r = p.character && p.character.root;
+        if (!r) continue;
+        if (showAll) r.visible = true;
+        else {
+          const dx = r.position.x - playerPos.x;
+          const dz = r.position.z - playerPos.z;
+          r.visible = dx * dx + dz * dz < maxD2;
+        }
+      }
+    }
+    if (this._tick & 1) return;
+    const ddt = dt * 2;
+    for (const list of groups) {
+      for (const p of list) {
+        if (p.character && p.character.root && p.character.root.visible) p.character.update(ddt);
+      }
+    }
   }
 
   getState() {

@@ -15,7 +15,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const CHARACTER_ROOT = '/static/models/characters/';
-const CHARACTER_VERSION = '5';
+const CHARACTER_VERSION = '6';
 
 // Resolves once the locally bundled meshopt decoder (WASM) is compiled and ready.
 // All character GLBs require EXT_meshopt_compression; the CharacterLoader attaches
@@ -24,7 +24,10 @@ const meshoptReady = MeshoptDecoder.ready.then(() => MeshoptDecoder);
 
 export { meshoptReady };
 
-// Character model manifest - maps role to available GLB files
+// Character model manifest - maps role to available GLB files.
+// The heavy ~1 MB adult GLBs were removed from the pool: every role now uses
+// the light 0.16-0.79 MB set (about 7.5 MB less to download and parse).
+// Role arrays still wrap by index, so existing variant numbers keep working.
 const CHARACTER_MANIFEST = {
   // Main player character: a newly added high-detail rigged GLB. It reuses the
   // same procedural pose system as the NPCs (idle / walk / run).
@@ -51,19 +54,18 @@ const CHARACTER_MANIFEST = {
     'Medical_Female_02.glb',
   ],
   visitor: [
-    'Female_Adult_01.glb',
-    'Female_Adult_08.glb',
     'Female_Adult_10.glb',
-    'Male_Adult_08.glb',
-    'Military_Female_01.glb',
+    'Female_Adult_07.glb',
     'Business_Female_01.glb',
+    'Medical_Female_02.glb',
     'Medical_Male_05.glb',
+    'Delivery_Male_01.glb',
   ],
   patient: [
-    'Female_Adult_03.glb',
-    'Male_Adult_09.glb',
-    'Female_Adult_11.glb',
-    'Male_Adult_19.glb',
+    'Female_Adult_10.glb',
+    'Female_Adult_07.glb',
+    'Medical_Female_02.glb',
+    'Delivery_Male_01.glb',
     'Male_Child_01.glb',
     'Male_Child_02.glb',
     'Female_Child_02.glb',
@@ -84,32 +86,30 @@ const CHARACTER_MANIFEST = {
     'Medical_Male_03.glb',
   ],
   // People who sit on the lobby waiting chairs. Each chair uses a different
-  // model, so no two seated characters look the same.
+  // light model, so no two seated characters look the same.
   sitter: [
     'Female_Adult_07.glb',
-    'Female_Adult_01.glb',
     'Female_Adult_10.glb',
-    'Male_Adult_08.glb',
-    'Female_Adult_08.glb',
-    'Male_Adult_19.glb',
-    'Male_Adult_09.glb',
-    'Female_Adult_03.glb',
+    'Medical_Female_02.glb',
+    'Delivery_Male_01.glb',
     'Business_Female_01.glb',
+    'Medical_Female_03.glb',
+    'Medical_Male_01.glb',
+    'Medical_Male_03.glb',
+    'Chef_Female_01.glb',
   ],
-  // People chatting in the lobby lounge chairs and cafe sofas. These use
-  // different models from the waiting-chair sitters above.
+  // People chatting in the lobby lounge chairs and cafe sofas.
   lounge: [
-    'Female_Adult_11.glb',
-    'Military_Female_01.glb',
+    'Medical_Male_04 (1).glb',
+    'Medical_Male_05.glb',
+    'Medical_Male_04.glb',
+    'Medical_Female_03.glb',
+    'Business_Female_01.glb',
     'Delivery_Male_01.glb',
     'Chef_Female_01.glb',
-    'Medical_Female_02.glb',
-    'Medical_Male_03.glb',
-    'Medical_Male_04.glb',
-    'Medical_Male_05.glb',
+    'Female_Child_02.glb',
   ],
-  // Two facing chair pairs in the main hall. These four models are not used
-  // by the waiting chairs or lounge, so every lobby character is different.
+  // Two facing chair pairs in the main hall: adult, adult, child, child.
   opposite: [
     'Medical_Female_03.glb',
     'Medical_Male_01.glb',
@@ -188,6 +188,7 @@ const AX_Z = new THREE.Vector3(0, 0, 1);
 
 const _q1 = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
+const _q3 = new THREE.Quaternion();
 const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
@@ -488,14 +489,24 @@ class GLTFCharacter {
   // Procedural pose engine
   // ---------------------------------------------------------------------------
   _resetTargets() {
+    // Reuse the per-bone target quaternions: clearing and cloning a fresh
+    // Quaternion for every tracked bone every frame allocated thousands of
+    // objects per second across the crowd.
     const targets = this._targets;
-    targets.clear();
-    for (const entry of this.tracked) targets.set(entry.bone, entry.restQuat.clone());
+    for (const entry of this.tracked) {
+      let tq = targets.get(entry.bone);
+      if (!tq) {
+        tq = entry.restQuat.clone();
+        targets.set(entry.bone, tq);
+      } else {
+        tq.copy(entry.restQuat);
+      }
+    }
   }
 
   // Orientation of `obj`'s parent chain in character-root space using the targets.
-  _targetRootQuat(obj) {
-    const q = new THREE.Quaternion();
+  _targetRootQuat(obj, out = _q3) {
+    const q = out.identity();
     let cur = obj;
     while (cur && cur !== this.root) {
       const tq = this._targets.get(cur);
@@ -602,11 +613,17 @@ class GLTFCharacter {
       }
     }
 
-    // Sample the resulting ankle height for the foot calibration above.
+    // Sample the resulting ankle height for the foot calibration above. Only
+    // the ankle's parent chain needs refreshing (instead of updateMatrixWorld
+    // over the whole 80-bone rig every frame), and the slow calibration can
+    // run every few frames without any visible difference.
     if (sitting && this.rig && this.rig.lFoot) {
-      this.root.updateMatrixWorld(true);
-      this.rig.lFoot.getWorldPosition(_v1);
-      this._ankleWorldY = _v1.y;
+      this._ankleTick = (this._ankleTick || 0) + 1;
+      if ((this._ankleTick & 3) === 0) {
+        this.rig.lFoot.updateWorldMatrix(true, false);
+        this.rig.lFoot.getWorldPosition(_v1);
+        this._ankleWorldY = _v1.y;
+      }
     }
   }
 
@@ -1837,7 +1854,6 @@ class GLTFCharacter {
     let want = false;
 
     if (this.lookAtEnabled && this._lookActive && this._lookTimer > 0) {
-      this.root.updateWorldMatrix(true, false);
       const headWorld = r.head.getWorldPosition(_v1);
       _v2.copy(this.lookTarget).sub(headWorld);
       const distXZ = Math.hypot(_v2.x, _v2.z);

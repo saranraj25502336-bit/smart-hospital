@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const PROP_ROOT = '/static/models/new/';
-const PROP_VERSION = '1';
+const PROP_VERSION = '2';
 
 export const PROP_FILES = [
   '3d-grass-mat.glb',
@@ -36,10 +36,6 @@ export const PROP_FILES = [
   'q-medieval-megakit-Balcony_Cross_Corner.glb',
   'retro-booth-Computer_Structure.glb',
   'tomb-chaser-2-Column01_Art.glb',
-  '3d-palm-tree.glb',
-  '3d-tree-fruit.glb',
-  '3d-silver-sedan-car-with-black-wheels.glb',
-  '3d-red-perodua-bezza-sedan-car.glb',
   'car-kit-sedan.glb',
   'car-kit-suv.glb',
   'car-kit-taxi.glb',
@@ -192,22 +188,6 @@ const LAYOUT = [
     { x: -21.0, z: 27.6, ry: HALF_PI, scale: 1.45, collide: false },
   ] },
 
-  // ---- Exterior: realistic parked visitor & staff cars --------------------
-  { file: '3d-silver-sedan-car-with-black-wheels.glb', places: [
-    { x: 11.5, z: 29.0, ry: 0, scale: 2.3, collide: false },
-    { x: 18.5, z: 29.0, ry: 0, scale: 2.3, collide: false },
-    { x: -28.0, z: -33.2, ry: PI, scale: 2.3, collide: false },
-    { x: 12.0, z: -33.2, ry: PI, scale: 2.3, collide: false },
-  ] },
-  { file: '3d-red-perodua-bezza-sedan-car.glb', places: [
-    { x: 8.0, z: 29.0, ry: 0, scale: 2.25, collide: false },
-    { x: 15.0, z: 29.0, ry: 0, scale: 2.25, collide: false },
-    { x: 22.0, z: 29.0, ry: 0, scale: 2.25, collide: false },
-    { x: -22.0, z: -33.2, ry: PI, scale: 2.25, collide: false },
-    { x: 18.0, z: -33.2, ry: PI, scale: 2.25, collide: false },
-    { x: 2.0, z: 33.4, ry: -HALF_PI, scale: 2.25, collide: false },
-  ] },
-
   // ---- Exterior: outdoor waiting benches on the front plaza ---------------
   { file: 'transit-bench-01.glb', places: [
     { x: -6.5, z: 23.0, ry: 0, scale: 1.05, collide: false },
@@ -216,33 +196,8 @@ const LAYOUT = [
     { x: 15.5, z: 23.0, ry: 0, scale: 1.05, collide: false },
   ] },
 
-  // ---- Exterior: realistic palm & fruit shade trees -----------------------
-  { file: '3d-palm-tree.glb', places: [
-    { x: -39.5, z: 23.5, ry: 0.4, scale: 7.8, collide: false },
-    { x: -39.5, z: -4.0, ry: 1.2, scale: 8.4, collide: false },
-    { x: -39.5, z: -26.0, ry: 2.1, scale: 7.4, collide: false },
-    { x: 39.5, z: 23.5, ry: 1.7, scale: 8.0, collide: false },
-    { x: 39.5, z: -4.0, ry: 2.6, scale: 8.2, collide: false },
-    { x: 39.5, z: -26.0, ry: 0.3, scale: 7.5, collide: false },
-    { x: -14.0, z: 42.5, ry: 1.9, scale: 7.6, collide: false },
-    { x: 14.0, z: 42.5, ry: 2.4, scale: 7.9, collide: false },
-    { x: -12.0, z: 22.3, ry: 0.4, scale: 5.8, collide: false },
-    { x: 12.0, z: 22.3, ry: 1.4, scale: 5.8, collide: false },
-  ] },
-  { file: '3d-tree-fruit.glb', places: [
-    { x: -39.5, z: 9.5, ry: 0.6, scale: 6.2, collide: false },
-    { x: -39.5, z: -15.5, ry: 1.8, scale: 5.9, collide: false },
-    { x: 39.5, z: 9.5, ry: 1.1, scale: 6.3, collide: false },
-    { x: 39.5, z: -15.5, ry: 2.5, scale: 5.8, collide: false },
-    { x: -30.0, z: 42.5, ry: 0.6, scale: 6.4, collide: false },
-    { x: 30.0, z: 42.5, ry: 0.2, scale: 6.2, collide: false },
-    { x: -32.0, z: -41.0, ry: 0.8, scale: 6.6, collide: false },
-    { x: -6.0, z: -41.0, ry: 2.0, scale: 6.0, collide: false },
-    { x: 6.0, z: -41.0, ry: 1.1, scale: 6.2, collide: false },
-    { x: 32.0, z: -41.0, ry: 2.7, scale: 6.5, collide: false },
-  ] },
-
-  // ---- Exterior fill: more cars, taxis, trees and park greenery -----------
+  // ---- Exterior fill: light cars, taxis, trees and park greenery ----------
+  // Heavy realistic cars/trees were removed to cut ~8.6 MB from the first load.
   // Front parking lot, boulevard and rear staff lot now look busy instead of empty.
   { file: 'car-kit-suv.glb', places: [
     { x: 25.5, z: 29.0, ry: 0, scale: 1.45, collide: false },
@@ -344,13 +299,19 @@ export class HospitalProps {
   async load() {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
+    const GRASS_FILE = '3d-grass-mat.glb';
     const results = await Promise.allSettled(
-      PROP_FILES.map((file) => loader.loadAsync(PROP_ROOT + encodeURIComponent(file) + '?v=' + PROP_VERSION))
+      PROP_FILES.map((file) => {
+        // The 1.7 MB / 18k-triangle grass mat is no longer downloaded: the
+        // lawns use a lightweight tiled texture (see _addGrassGround).
+        if (file === GRASS_FILE) return Promise.resolve(null);
+        return loader.loadAsync(PROP_ROOT + encodeURIComponent(file) + '?v=' + PROP_VERSION);
+      })
     );
     results.forEach((res, i) => {
       const file = PROP_FILES[i];
       if (res.status === 'fulfilled') {
-        this.loaded[file] = res.value;
+        if (res.value) this.loaded[file] = res.value;
       } else {
         this.errors.push({ file, message: String(res.reason && res.reason.message ? res.reason.message : res.reason) });
         console.error('[HospitalProps] Failed to load ' + file, res.reason);
@@ -362,8 +323,12 @@ export class HospitalProps {
     for (const entry of LAYOUT) {
       const gltf = this.loaded[entry.file];
       if (!gltf) continue;
+      gltf.scene.updateMatrixWorld(true);
+      const tplBox = new THREE.Box3().setFromObject(gltf.scene);
+      const animated = (gltf.animations && gltf.animations.length) || /Cat/i.test(entry.file);
+      if (!animated && entry.places.length > 1 && this._placeInstanced(entry.file, gltf, entry.places, tplBox)) continue;
       for (const place of entry.places) {
-        this._place(entry.file, gltf, place);
+        this._place(entry.file, gltf, place, tplBox);
       }
     }
 
@@ -373,36 +338,47 @@ export class HospitalProps {
     return this;
   }
 
-  _addGrassGround(ext) {
-    const gltf = this.loaded['3d-grass-mat.glb'];
-    if (!gltf) return;
-    let srcMesh = null;
-    gltf.scene.traverse((o) => { if (!srcMesh && o.isMesh && o.geometry) srcMesh = o; });
-    if (!srcMesh) return;
-
-    const geo = srcMesh.geometry;
-    geo.computeBoundingBox();
-    const bb = geo.boundingBox;
-    const mat = srcMesh.material && srcMesh.material.clone ? srcMesh.material.clone() : srcMesh.material;
-    if (mat) {
-      if (mat.map) {
-        mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping;
-        mat.map.anisotropy = 4;
-        if ('colorSpace' in mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
-        mat.map.needsUpdate = true;
-      }
-      mat.side = THREE.DoubleSide;
-      mat.roughness = 1.0;
-      mat.metalness = 0.0;
-      if ('envMapIntensity' in mat) mat.envMapIntensity = 0.4;
-      mat.needsUpdate = true;
+  // Lightweight procedural grass: 24 flat 14 m patches (48 triangles total
+  // instead of ~434k from the old 18k-triangle GLB instanced 24 times).
+  _makeGrassTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#56824d';
+    ctx.fillRect(0, 0, 256, 256);
+    let seed = 1337;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < 2600; i++) {
+      const x = rnd() * 256, y = rnd() * 256;
+      const len = 4 + rnd() * 9;
+      const shade = 55 + Math.floor(rnd() * 65);
+      ctx.strokeStyle = 'rgba(' + (shade - 18) + ',' + (shade + 62) + ',' + (shade - 24) + ',' + (0.35 + rnd() * 0.45) + ')';
+      ctx.lineWidth = 1 + rnd() * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (rnd() - 0.5) * 4, y - len);
+      ctx.stroke();
     }
+    // Subtle broad mottling so the tiled patches read as lawn, not wallpaper.
+    for (let i = 0; i < 12; i++) {
+      const g = ctx.createRadialGradient(rnd() * 256, rnd() * 256, 4, rnd() * 256, rnd() * 256, 70);
+      g.addColorStop(0, 'rgba(120,160,96,0.10)');
+      g.addColorStop(1, 'rgba(30,60,30,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 4);
+    tex.anisotropy = 4;
+    return tex;
+  }
 
-    // 14 m lawn patches around the front, rear and side lawns. The footprint
-    // tiles the ground, while the short height scale keeps blades at lawn height.
+  _addGrassGround(ext) {
+    // 14 m lawn patches around the front, rear and side lawns, matching the
+    // hospital footprint. Flat planes keep vertex load negligible.
     const TILE = 14;
-    const SY = 1.7;
-    const baseY = -0.042;
     const spots = [];
     for (let x = -49; x <= 49; x += TILE) spots.push([x, 46]);
     for (let z = -25; z <= 17; z += TILE) {
@@ -411,22 +387,24 @@ export class HospitalProps {
     }
     for (let x = -49; x <= 49; x += TILE) spots.push([x, -46]);
 
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: this._makeGrassTexture() });
+    const geo = new THREE.PlaneGeometry(1, 1);
     const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
     mesh.name = 'CAMPUS_GRASS_GROUND';
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
     const p = new THREE.Vector3();
-    const s = new THREE.Vector3(TILE, SY, TILE);
-    const lift = baseY - bb.min.y * SY;
+    const s = new THREE.Vector3(TILE, TILE, 1);
     spots.forEach((spot, i) => {
-      p.set(spot[0], lift, spot[1]);
+      p.set(spot[0], -0.034, spot[1]);
       m.compose(p, q, s);
       mesh.setMatrixAt(i, m);
     });
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.computeBoundingSphere) mesh.computeBoundingSphere();
     ext.add(mesh);
     this.groundTiles = spots.length;
   }
@@ -469,9 +447,9 @@ export class HospitalProps {
     ext.name = 'HOSPITAL_EXTERIOR_CAMPUS';
     this.group.add(ext);
 
-    const grassMat = new THREE.MeshStandardMaterial({ color: 0x5d8c52, roughness: 0.96, metalness: 0.0 });
-    const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x3b4249, roughness: 0.92, metalness: 0.02 });
-    const walkMat = new THREE.MeshStandardMaterial({ color: 0xc2cbc9, roughness: 0.86, metalness: 0.02 });
+    const grassMat = new THREE.MeshLambertMaterial({ color: 0x5d8c52 });
+    const asphaltMat = new THREE.MeshLambertMaterial({ color: 0x3b4249 });
+    const walkMat = new THREE.MeshLambertMaterial({ color: 0xc2cbc9 });
     const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f4 });
     const redBayMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
     const tealMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.36, metalness: 0.25 });
@@ -524,38 +502,34 @@ export class HospitalProps {
     ext.add(rearLot);
 
     // 4. Painted road markings: dashed centerline, zebra crosswalk, parking stalls & ambulance bay
-    for (let x = -36; x <= 36; x += 6) {
-      const dash = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.22), stripeMat);
-      dash.rotation.x = -HALF_PI;
-      dash.position.set(x, 0.012, 35.6);
-      ext.add(dash);
-    }
-    // Zebra crosswalk straight into Main Entrance
-    for (let i = -3; i <= 3; i++) {
-      const zebra = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 3.8), stripeMat);
-      zebra.rotation.x = -HALF_PI;
-      zebra.position.set(i * 1.15, 0.013, 35.6);
-      ext.add(zebra);
-    }
-    // East front visitor parking stalls
-    for (let x = 6.2; x <= 27.2; x += 3.5) {
-      const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 5.2), stripeMat);
-      line.rotation.x = -HALF_PI;
-      line.position.set(x, 0.012, 29.0);
-      ext.add(line);
-    }
-    // Rear staff parking stalls
-    for (let x = -30; x <= 24; x += 6) {
-      const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 5.0), stripeMat);
-      line.rotation.x = -HALF_PI;
-      line.position.set(x, 0.012, -33.2);
-      ext.add(line);
-    }
-    // Red ambulance emergency bay outline
-    const ambStrip = new THREE.Mesh(new THREE.PlaneGeometry(22, 0.24), redBayMat);
-    ambStrip.rotation.x = -HALF_PI;
-    ambStrip.position.set(-14.5, 0.013, 25.1);
-    ext.add(ambStrip);
+    // All stripes share one instanced unit plane per material (2 draw calls
+    // instead of ~38 tiny plane meshes).
+    const unitPlane = new THREE.PlaneGeometry(1, 1);
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const flatQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -HALF_PI);
+    const addFlatBatch = (mat, items, name) => {
+      const inst = new THREE.InstancedMesh(unitPlane, mat, items.length);
+      const mm = new THREE.Matrix4();
+      const vv = new THREE.Vector3();
+      const ss = new THREE.Vector3();
+      items.forEach(([x, y, z, w, d], i) => {
+        mm.compose(vv.set(x, y, z), flatQ, ss.set(w, d, 1));
+        inst.setMatrixAt(i, mm);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.computeBoundingSphere) inst.computeBoundingSphere();
+      inst.name = name || 'PROP_exterior_markings';
+      inst.castShadow = false;
+      inst.receiveShadow = false;
+      ext.add(inst);
+    };
+    const whiteMarks = [];
+    for (let x = -36; x <= 36; x += 6) whiteMarks.push([x, 0.012, 35.6, 2.6, 0.22]);
+    for (let i = -3; i <= 3; i++) whiteMarks.push([i * 1.15, 0.013, 35.6, 0.62, 3.8]);
+    for (let x = 6.2; x <= 27.2; x += 3.5) whiteMarks.push([x, 0.012, 29.0, 0.14, 5.2]);
+    for (let x = -30; x <= 24; x += 6) whiteMarks.push([x, 0.012, -33.2, 0.14, 5.0]);
+    addFlatBatch(stripeMat, whiteMarks, 'PROP_exterior_road_stripes');
+    addFlatBatch(redBayMat, [[-14.5, 0.013, 25.1, 22, 0.24]], 'PROP_exterior_ambulance_bay');
 
     // 5. Architectural Main Entrance Canopy / Porte-Cochère + Fascia Sign
     const canopyRoof = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.34, 6.2), tealMat);
@@ -590,18 +564,27 @@ export class HospitalProps {
     ext.add(fascia);
 
     // 6. Clean modern parapet roof trim around the 68 × 48 m hospital shell
-    const addParapet = (x, z, w, d) => {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 0.38, d), tealMat);
-      beam.position.set(x, 3.82, z);
-      ext.add(beam);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.12, d + 0.08), whiteTrimMat);
-      cap.position.set(x, 4.05, z);
-      ext.add(cap);
+    // (two instanced boxes — one teal beam batch, one white cap batch).
+    const parapets = [
+      [0, -26.85, 68.2, 0.45], [0, 20.85, 68.2, 0.45],
+      [-33.85, -3.0, 0.45, 48.1], [33.85, -3.0, 0.45, 48.1],
+    ];
+    const addBoxBatch = (mat, list, name) => {
+      const inst = new THREE.InstancedMesh(unitBox, mat, list.length);
+      const mm = new THREE.Matrix4(), vv = new THREE.Vector3(), ss = new THREE.Vector3(), qq = new THREE.Quaternion();
+      list.forEach(([x, y, z, w, h, d], i) => {
+        mm.compose(vv.set(x, y, z), qq, ss.set(w, h, d));
+        inst.setMatrixAt(i, mm);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.computeBoundingSphere) inst.computeBoundingSphere();
+      inst.name = name;
+      inst.castShadow = false;
+      inst.receiveShadow = true;
+      ext.add(inst);
     };
-    addParapet(0, -26.85, 68.2, 0.45);
-    addParapet(0, 20.85, 68.2, 0.45);
-    addParapet(-33.85, -3.0, 0.45, 48.1);
-    addParapet(33.85, -3.0, 0.45, 48.1);
+    addBoxBatch(tealMat, parapets.map(([x, z, w, d]) => [x, 3.82, z, w, 0.38, d]), 'PROP_roof_parapet_beams');
+    addBoxBatch(whiteTrimMat, parapets.map(([x, z, w, d]) => [x, 4.05, z, w + 0.08, 0.12, d + 0.08]), 'PROP_roof_parapet_caps');
 
     // 7. Front boulevard monument sign
     const monBase = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.65, 0.55), whiteTrimMat);
@@ -615,76 +598,109 @@ export class HospitalProps {
     monBoard.castShadow = true;
     ext.add(monBoard);
 
-    // 8. Campus streetlamps along the front driveway & rear lot
-    const addLamp = (x, z) => {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.8, 10), steelMat);
-      pole.position.set(x, 2.4, z);
-      ext.add(pole);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.28), lampGlowMat);
-      head.position.set(x, 4.82, z);
-      ext.add(head);
-    };
-    for (const lx of [-28, -14, 14, 28]) addLamp(lx, 39.2);
-    for (const lx of [-24, 0, 24]) addLamp(lx, -39.0);
+    // 8. Campus streetlamps along the front driveway & rear lot (instanced)
+    const lampSpots = [];
+    for (const lx of [-28, -14, 14, 28]) lampSpots.push([lx, 39.2]);
+    for (const lx of [-24, 0, 24]) lampSpots.push([lx, -39.0]);
+    {
+      const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.11, 4.8, 10), steelMat, lampSpots.length);
+      const heads = new THREE.InstancedMesh(unitBox, lampGlowMat, lampSpots.length);
+      const mm = new THREE.Matrix4(), vv = new THREE.Vector3(), qq = new THREE.Quaternion(), ss = new THREE.Vector3();
+      poles.name = 'PROP_campus_lamp_poles';
+      heads.name = 'PROP_campus_lamp_heads';
+      lampSpots.forEach(([lx, lz], i) => {
+        mm.compose(vv.set(lx, 2.4, lz), qq, ss.set(1, 1, 1));
+        poles.setMatrixAt(i, mm);
+        mm.compose(vv.set(lx, 4.82, lz), qq, ss.set(0.55, 0.16, 0.28));
+        heads.setMatrixAt(i, mm);
+      });
+      poles.instanceMatrix.needsUpdate = true;
+      heads.instanceMatrix.needsUpdate = true;
+      if (poles.computeBoundingSphere) poles.computeBoundingSphere();
+      if (heads.computeBoundingSphere) heads.computeBoundingSphere();
+      ext.add(poles, heads);
+    }
   }
 
-  _place(file, gltf, place) {
-    const obj = cloneSkinned(gltf.scene);
-    obj.name = 'PROP_' + file.replace(/\.glb$/i, '');
-    obj.position.set(0, 0, 0);
-    obj.rotation.set(0, place.ry || 0, 0);
-    let scale = place.scale != null ? place.scale : 1;
-    // Newer exterior models ship in their own units: fitHeight scales a model
-    // to a target real-world height (metres), so trees and props never float
-    // or come out giant.
-    if (place.fitHeight) {
-      obj.scale.setScalar(1);
-      obj.updateMatrixWorld(true);
-      const fitBox = new THREE.Box3().setFromObject(obj);
-      const fitH = fitBox.max.y - fitBox.min.y;
-      if (Number.isFinite(fitH) && fitH > 0.0001) scale = place.fitHeight / fitH;
-    }
-    obj.scale.setScalar(scale);
-    // High-poly exterior trees & cars skip shadow casting to keep FPS smooth on integrated GPUs.
-    const isHeavyExterior = /^3d-(palm-tree|tree-fruit|silver-sedan|red-perodua)|^car-kit-|^coaster-kit|^toy-car-kit-tree|^transit-bench|^wr_/i.test(file);
-    configureMesh(obj, !isHeavyExterior);
+  // Builds one InstancedMesh per source mesh for repeated static placements
+  // (rows of chairs, benches, lamps, trees, parked cars, ...): all copies of a
+  // prop collapse into a handful of draw calls instead of one clone per copy.
+  // Returns false if the model is not eligible (skinned/multi-material), in
+  // which case the caller falls back to per-placement clones.
+  _placeInstanced(file, gltf, places, tplBox) {
+    const sources = [];
+    let eligible = true;
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.isSkinnedMesh || Array.isArray(o.material)) { eligible = false; return; }
+      sources.push({ mesh: o, geometry: o.geometry, material: o.material, matrix: o.matrixWorld.clone() });
+    });
+    if (!eligible || !sources.length) return false;
 
-    // Measure at the origin so any authored pivot offset is compensated and
-    // the prop rests exactly on the floor (or on a specified surface height).
-    obj.updateMatrixWorld(true);
-    const localBox = new THREE.Box3().setFromObject(obj);
-    const baseY = place.y != null ? place.y : 0;
-    const lift = Number.isFinite(localBox.min.y) ? baseY - localBox.min.y : baseY;
-    obj.position.set(place.x, lift, place.z);
-    obj.updateMatrixWorld(true);
-    this.group.add(obj);
+    const fitH = tplBox && isFiniteBox(tplBox) ? tplBox.max.y - tplBox.min.y : 0;
+    const repo = file.replace(/\.glb$/i, '');
+    const isHeavyExterior = /^car-kit-|^coaster-kit|^toy-car-kit-tree|^transit-bench|^wr_/i.test(file);
+    const rootM = new THREE.Matrix4();
+    const finalM = new THREE.Matrix4();
+    const quat = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const scl = new THREE.Vector3();
+    const axisY = new THREE.Vector3(0, 1, 0);
 
-    // Keep the cat animated (its GLB ships Idle / Walking clips).
-    if (gltf.animations && gltf.animations.length && /Cat/i.test(file)) {
-      const mixer = new THREE.AnimationMixer(obj);
-      const clip = gltf.animations.find((c) => /idle/i.test(c.name)) || gltf.animations[0];
-      const action = mixer.clipAction(clip);
-      action.play();
-      this.mixers.push(mixer);
-      this.cat = { object: obj, mixer, action, clipName: clip.name };
-      this.catBaseY = obj.position.y;
-    }
-
-    const collide = place.collide !== false;
-    const placeBox = new THREE.Box3().setFromObject(obj);
-    if (collide) {
-      if (isFiniteBox(placeBox)) {
-        this.env.boxes.push({
-          minX: placeBox.min.x, maxX: placeBox.max.x,
-          minZ: placeBox.min.z, maxZ: placeBox.max.z,
-          minY: placeBox.min.y, maxY: placeBox.max.y,
-          type: 'furniture',
-          name: 'PROP_' + file.replace(/\.glb$/i, ''),
-        });
+    const meshRecords = sources.map((src) => {
+      const inst = new THREE.InstancedMesh(src.geometry, src.material, places.length);
+      inst.name = 'PROP_' + repo;
+      inst.castShadow = false; // props skip the shadow pass; keeps weak GPUs smooth
+      inst.receiveShadow = true;
+      const mats = Array.isArray(src.material) ? src.material : [src.material];
+      for (const m of mats) {
+        if (!m) continue;
+        if ('envMapIntensity' in m) m.envMapIntensity = 0.95;
+        if (m.map && 'anisotropy' in m.map) m.map.anisotropy = 4;
       }
+      this.group.add(inst);
+      return { inst, src, idx: 0 };
+    });
+
+    let pIndex = 0;
+    for (const place of places) {
+      let scale = place.scale != null ? place.scale : 1;
+      if (place.fitHeight && fitH > 0.0001) scale = place.fitHeight / fitH;
+      const baseY = place.y != null ? place.y : 0;
+      const lift = Number.isFinite(tplBox.min.y) ? baseY - tplBox.min.y * scale : baseY;
+      quat.setFromAxisAngle(axisY, place.ry || 0);
+      pos.set(place.x, lift, place.z);
+      scl.setScalar(scale);
+      rootM.compose(pos, quat, scl);
+
+      for (const rec of meshRecords) {
+        finalM.multiplyMatrices(rootM, rec.src.matrix);
+        rec.inst.setMatrixAt(pIndex, finalM);
+      }
+      pIndex++;
+      this._registerPlacement(file, place, tplBox ? new THREE.Box3().copy(tplBox).applyMatrix4(rootM) : null, isHeavyExterior, repo);
+    }
+    for (const rec of meshRecords) {
+      rec.inst.instanceMatrix.needsUpdate = true;
+      if (rec.inst.computeBoundingSphere) rec.inst.computeBoundingSphere();
+    }
+    return true;
+  }
+
+  // Collision proxy, interactive entry and placed bookkeeping shared by the
+  // cloned and instanced placement paths.
+  _registerPlacement(file, place, placeBox, isHeavyExterior, repo) {
+    const collide = place.collide !== false;
+    if (collide && isFiniteBox(placeBox)) {
+      this.env.boxes.push({
+        minX: placeBox.min.x, maxX: placeBox.max.x,
+        minZ: placeBox.min.z, maxZ: placeBox.max.z,
+        minY: placeBox.min.y, maxY: placeBox.max.y,
+        type: 'furniture',
+        name: 'PROP_' + repo,
+      });
     }
 
-    // Interactive exterior / lobby objects handled with the E key.
     if (/^car-kit-ambulance/i.test(file)) {
       this.interactables.push({
         id: 'ambulance_' + this.placed.length, type: 'siren', dept: 'PUB',
@@ -719,6 +735,59 @@ export class HospitalProps {
     this.placed.push({ file, x: place.x, z: place.z, collide });
   }
 
+  _place(file, gltf, place, tplBox) {
+    const obj = cloneSkinned(gltf.scene);
+    obj.name = 'PROP_' + file.replace(/\.glb$/i, '');
+    obj.position.set(0, 0, 0);
+    obj.rotation.set(0, place.ry || 0, 0);
+    let scale = place.scale != null ? place.scale : 1;
+    // Newer exterior models ship in their own units: fitHeight scales a model
+    // to a target real-world height (metres), so trees and props never float
+    // or come out giant.
+    if (place.fitHeight) {
+      const box = tplBox || new THREE.Box3().setFromObject(obj);
+      const fitH = box.max.y - box.min.y;
+      if (Number.isFinite(fitH) && fitH > 0.0001) scale = place.fitHeight / fitH;
+    }
+    obj.scale.setScalar(scale);
+    // High-poly exterior trees & cars skip shadow casting to keep FPS smooth on
+    // integrated GPUs; props stay out of the shadow pass altogether.
+    const isHeavyExterior = /^car-kit-|^coaster-kit|^toy-car-kit-tree|^transit-bench|^wr_/i.test(file);
+    configureMesh(obj, false);
+
+    // The lift and collision bounds come from the shared template box, so no
+    // per-placement Box3.setFromObject traversals are needed.
+    const baseY = place.y != null ? place.y : 0;
+    const lift = tplBox && Number.isFinite(tplBox.min.y) ? baseY - tplBox.min.y * scale : baseY;
+    obj.position.set(place.x, lift, place.z);
+    obj.updateMatrixWorld(true);
+    this.group.add(obj);
+
+    // Keep the cat animated (its GLB ships Idle / Walking clips).
+    if (gltf.animations && gltf.animations.length && /Cat/i.test(file)) {
+      const mixer = new THREE.AnimationMixer(obj);
+      const clip = gltf.animations.find((c) => /idle/i.test(c.name)) || gltf.animations[0];
+      const action = mixer.clipAction(clip);
+      action.play();
+      this.mixers.push(mixer);
+      this.cat = { object: obj, mixer, action, clipName: clip.name };
+      this.catBaseY = obj.position.y;
+    }
+
+    let placeBox;
+    if (tplBox) {
+      const rootM = new THREE.Matrix4().compose(
+        new THREE.Vector3(place.x, lift, place.z),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), place.ry || 0),
+        new THREE.Vector3(scale, scale, scale)
+      );
+      placeBox = new THREE.Box3().copy(tplBox).applyMatrix4(rootM);
+    } else {
+      placeBox = new THREE.Box3().setFromObject(obj);
+    }
+    this._registerPlacement(file, place, placeBox, isHeavyExterior, file.replace(/\.glb$/i, ''));
+  }
+
   // Waiting-chair rows, hand-sanitiser stands and parked wheelchairs built from
   // simple meshes. The chairs are registered as seats so patients can sit on
   // them, and small collision boxes stop the player walking through furniture.
@@ -734,13 +803,30 @@ export class HospitalProps {
     const group = new THREE.Group();
     group.name = 'PROP_waiting_chairs';
 
-    const addBox = (parent, w, h, d, x, y, z, mat, shadow = true) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      m.position.set(x, y, z);
-      m.castShadow = shadow;
-      m.receiveShadow = true;
-      parent.add(m);
-      return m;
+    // All procedural furniture parts are unit boxes (plus two torus wheel
+    // sizes). Collect them per material and emit one InstancedMesh per
+    // material/geometry: the ~190 little meshes collapse to ~12 draw calls.
+    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const boxBuckets = new Map();
+    const tempM = new THREE.Matrix4();
+    const localM = new THREE.Matrix4();
+    const addBox = (mat, w, h, d, x, y, z, parentM) => {
+      let bucket = boxBuckets.get(mat);
+      if (!bucket) { bucket = { mat, matrices: [] }; boxBuckets.set(mat, bucket); }
+      localM.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d));
+      tempM.multiplyMatrices(parentM, localM);
+      bucket.matrices.push(tempM.clone());
+    };
+    const addInstanced = (targetGroup, name, geo, mat, matrices, castShadow, receiveShadow = true) => {
+      const inst = new THREE.InstancedMesh(geo, mat, matrices.length);
+      inst.name = name;
+      matrices.forEach((m, i) => inst.setMatrixAt(i, m));
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.computeBoundingSphere) inst.computeBoundingSphere();
+      inst.castShadow = castShadow;
+      inst.receiveShadow = receiveShadow;
+      targetGroup.add(inst);
+      return inst;
     };
 
     const chairPositions = [
@@ -755,91 +841,87 @@ export class HospitalProps {
     ];
 
     for (const [cx, cz, yaw, alt] of chairPositions) {
-      const chair = new THREE.Group();
-      chair.name = 'PROP_WaitingChair';
-      chair.position.set(cx, 0, cz);
-      chair.rotation.y = yaw;
+      const chairM = new THREE.Matrix4().makeRotationY(yaw).setPosition(cx, 0, cz);
+      const backM = new THREE.Matrix4().makeRotationX(-0.12).setPosition(0, 0.53, -0.25);
+      const backWorld = new THREE.Matrix4().multiplyMatrices(chairM, backM);
       const mat = alt ? fabric2 : fabric;
       // Padded seat cushion, reclined back cushion and padded armrests so
       // waiting patients sit comfortably.
-      addBox(chair, 0.56, 0.07, 0.52, 0, 0.40, 0, dark);
-      addBox(chair, 0.58, 0.10, 0.54, 0, 0.455, 0.01, mat);
-      const back = new THREE.Group();
-      back.position.set(0, 0.53, -0.25);
-      back.rotation.x = -0.12;
-      addBox(back, 0.56, 0.52, 0.09, 0, 0.25, 0, mat);
-      addBox(back, 0.60, 0.56, 0.03, 0, 0.25, -0.06, dark);
-      chair.add(back);
+      addBox(dark, 0.56, 0.07, 0.52, 0, 0.40, 0, chairM);
+      addBox(mat, 0.58, 0.10, 0.54, 0, 0.455, 0.01, chairM);
+      addBox(mat, 0.56, 0.52, 0.09, 0, 0.25, 0, backWorld);
+      addBox(dark, 0.60, 0.56, 0.03, 0, 0.25, -0.06, backWorld);
       for (const side of [-1, 1]) {
-        addBox(chair, 0.07, 0.05, 0.44, side * 0.33, 0.65, 0.01, mat);
-        addBox(chair, 0.04, 0.22, 0.04, side * 0.33, 0.535, -0.17, steel);
-        addBox(chair, 0.035, 0.22, 0.035, side * 0.33, 0.535, 0.17, steel);
-        addBox(chair, 0.055, 0.35, 0.055, side * 0.25, 0.175, -0.2, steel);
-        addBox(chair, 0.055, 0.35, 0.055, side * 0.25, 0.175, 0.2, steel);
+        addBox(mat, 0.07, 0.05, 0.44, side * 0.33, 0.65, 0.01, chairM);
+        addBox(steel, 0.04, 0.22, 0.04, side * 0.33, 0.535, -0.17, chairM);
+        addBox(steel, 0.035, 0.22, 0.035, side * 0.33, 0.535, 0.17, chairM);
+        addBox(steel, 0.055, 0.35, 0.055, side * 0.25, 0.175, -0.2, chairM);
+        addBox(steel, 0.055, 0.35, 0.055, side * 0.25, 0.175, 0.2, chairM);
       }
-      group.add(chair);
       env.extraSeats.push({ x: cx, z: cz, yaw, seatTop: 0.50, label: 'waiting_chair' });
       env.boxes.push({
         minX: cx - 0.35, maxX: cx + 0.35, minZ: cz - 0.34, maxZ: cz + 0.34,
         minY: 0, maxY: 1.05, type: 'furniture', name: 'PROP_WaitingChair',
       });
     }
-    this.group.add(group);
 
     // Hand-sanitiser stands at lobby and corridor pillars.
     const sanitiserPositions = [[-21.0, 19.4], [21.0, 19.4], [-4.4, -16.72], [4.4, -16.72]];
-    const sanGroup = new THREE.Group();
-    sanGroup.name = 'PROP_sanitiser_stands';
     for (const [sx, sz] of sanitiserPositions) {
-      const stand = new THREE.Group();
-      stand.position.set(sx, 0, sz);
-      addBox(stand, 0.34, 0.04, 0.34, 0, 0.02, 0, dark);
-      addBox(stand, 0.05, 1.05, 0.05, 0, 0.54, 0, steel);
-      addBox(stand, 0.2, 0.06, 0.16, 0, 1.09, 0, dark);
-      addBox(stand, 0.11, 0.2, 0.1, 0, 1.23, 0, white);
-      addBox(stand, 0.04, 0.05, 0.04, 0, 1.11, 0.07, white);
-      sanGroup.add(stand);
+      const standM = new THREE.Matrix4().makeTranslation(sx, 0, sz);
+      addBox(dark, 0.34, 0.04, 0.34, 0, 0.02, 0, standM);
+      addBox(steel, 0.05, 1.05, 0.05, 0, 0.54, 0, standM);
+      addBox(dark, 0.2, 0.06, 0.16, 0, 1.09, 0, standM);
+      addBox(white, 0.11, 0.2, 0.1, 0, 1.23, 0, standM);
+      addBox(white, 0.04, 0.05, 0.04, 0, 1.11, 0.07, standM);
       env.boxes.push({
         minX: sx - 0.2, maxX: sx + 0.2, minZ: sz - 0.2, maxZ: sz + 0.2,
         minY: 0, maxY: 1.35, type: 'furniture', name: 'PROP_SanitiserStand',
       });
     }
-    this.group.add(sanGroup);
 
     // Parked wheelchairs near the entrance lobby.
     const wheelPositions = [[-12.6, 18.6, 0.6], [12.6, 18.6, -0.6]];
-    const wheelGroup = new THREE.Group();
-    wheelGroup.name = 'PROP_wheelchairs';
     const tyreMat = new THREE.MeshStandardMaterial({ color: 0x1c1f22, roughness: 0.9 });
+    const wheelMats = [];
+    const casterMats = [];
     for (const [wx, wz, yaw] of wheelPositions) {
-      const wc = new THREE.Group();
-      wc.position.set(wx, 0, wz);
-      wc.rotation.y = yaw;
-      addBox(wc, 0.48, 0.07, 0.46, 0, 0.48, 0, fabric2);
-      addBox(wc, 0.48, 0.48, 0.07, 0, 0.74, -0.21, fabric2);
-      addBox(wc, 0.04, 0.03, 0.42, -0.27, 0.74, -0.02, steel);
-      addBox(wc, 0.04, 0.03, 0.42, 0.27, 0.74, -0.02, steel);
-      addBox(wc, 0.04, 0.5, 0.04, -0.25, 0.5, 0.16, steel);
-      addBox(wc, 0.04, 0.5, 0.04, 0.25, 0.5, 0.16, steel);
-      addBox(wc, 0.46, 0.03, 0.3, 0, 0.28, 0.18, dark);
+      const wcM = new THREE.Matrix4().makeRotationY(yaw).setPosition(wx, 0, wz);
+      addBox(fabric2, 0.48, 0.07, 0.46, 0, 0.48, 0, wcM);
+      addBox(fabric2, 0.48, 0.48, 0.07, 0, 0.74, -0.21, wcM);
+      addBox(steel, 0.04, 0.03, 0.42, -0.27, 0.74, -0.02, wcM);
+      addBox(steel, 0.04, 0.03, 0.42, 0.27, 0.74, -0.02, wcM);
+      addBox(steel, 0.04, 0.5, 0.04, -0.25, 0.5, 0.16, wcM);
+      addBox(steel, 0.04, 0.5, 0.04, 0.25, 0.5, 0.16, wcM);
+      addBox(dark, 0.46, 0.03, 0.3, 0, 0.28, 0.18, wcM);
       for (const side of [-1, 1]) {
-        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.035, 8, 20), tyreMat);
-        wheel.position.set(side * 0.3, 0.3, -0.06);
-        wheel.rotation.y = Math.PI / 2;
-        wheel.castShadow = true;
-        wc.add(wheel);
-        const caster = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 6, 12), tyreMat);
-        caster.position.set(side * 0.22, 0.1, 0.3);
-        caster.rotation.y = Math.PI / 2;
-        wc.add(caster);
+        const wM = new THREE.Matrix4().compose(
+          new THREE.Vector3(side * 0.3, 0.3, -0.06),
+          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2),
+          new THREE.Vector3(1, 1, 1)
+        );
+        wheelMats.push(new THREE.Matrix4().multiplyMatrices(wcM, wM));
+        const cM = new THREE.Matrix4().compose(
+          new THREE.Vector3(side * 0.22, 0.1, 0.3),
+          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2),
+          new THREE.Vector3(1, 1, 1)
+        );
+        casterMats.push(new THREE.Matrix4().multiplyMatrices(wcM, cM));
       }
-      wheelGroup.add(wc);
       env.boxes.push({
         minX: wx - 0.42, maxX: wx + 0.42, minZ: wz - 0.42, maxZ: wz + 0.42,
         minY: 0, maxY: 1.0, type: 'furniture', name: 'PROP_Wheelchair',
       });
     }
-    this.group.add(wheelGroup);
+
+    for (const { mat, matrices } of boxBuckets.values()) {
+      const nm = (mat === fabric || mat === fabric2) ? 'PROP_WaitingChair'
+        : (mat === steel || mat === dark || mat === white) ? 'PROP_procedural_furniture' : 'PROP_procedural_furniture';
+      addInstanced(group, nm, boxGeo, mat, matrices, true);
+    }
+    addInstanced(group, 'PROP_Wheelchair', new THREE.TorusGeometry(0.27, 0.035, 8, 20), tyreMat, wheelMats, true);
+    addInstanced(group, 'PROP_Wheelchair', new THREE.TorusGeometry(0.09, 0.025, 6, 12), tyreMat, casterMats, false);
+    this.group.add(group);
   }
 
   setSiren(on) {

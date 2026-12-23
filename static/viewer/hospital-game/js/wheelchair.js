@@ -2,7 +2,7 @@
 // and pushes it around the lobby. The pair follows a smooth oval path, turns
 // with the path, and the big wheels roll with the distance travelled.
 import * as THREE from 'three';
-import { createNPCCharacter } from './gltf-characters.js?v=11';
+import { createNPCCharacter } from './gltf-characters.js?v=21';
 
 const HALF_PI = Math.PI / 2;
 
@@ -36,10 +36,9 @@ export class WheelchairPair {
   async init() {
     try {
       this._buildChair();
-      const [patient, nurse] = await Promise.all([
-        createNPCCharacter('patient', { variant: 2, castShadow: false }),
-        createNPCCharacter('nurse', { variant: 1, castShadow: false }),
-      ]);
+      const patient = await createNPCCharacter('patient', { variant: 2, castShadow: false });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const nurse = await createNPCCharacter('nurse', { variant: 1, castShadow: false });
       this.patient = patient;
       this.nurse = nurse;
 
@@ -71,13 +70,15 @@ export class WheelchairPair {
     const chair = new THREE.Group();
     chair.name = 'PROP_moving_wheelchair';
 
+    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const boxBuckets = new Map();
     const box = (w, h, d, x, y, z, mat, shadow = true) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      m.position.set(x, y, z);
-      m.castShadow = shadow;
-      m.receiveShadow = true;
-      chair.add(m);
-      return m;
+      let bucket = boxBuckets.get(mat);
+      if (!bucket) { bucket = { mat, matrices: [], shadow }; boxBuckets.set(mat, bucket); }
+      const m = new THREE.Matrix4().compose(
+        new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(w, h, d)
+      );
+      bucket.matrices.push(m);
     };
 
     // Seat and backrest
@@ -103,7 +104,20 @@ export class WheelchairPair {
     box(0.03, 0.2, 0.03, -0.18, 0.22, 0.4, steel);
     box(0.03, 0.2, 0.03, 0.18, 0.22, 0.4, steel);
 
+    // Collapse all ~24 box parts into one InstancedMesh per material (3 draw
+    // calls instead of 24) while keeping the rolling wheel pivots separate.
+    for (const { mat, matrices, shadow } of boxBuckets.values()) {
+      const inst = new THREE.InstancedMesh(boxGeo, mat, matrices.length);
+      matrices.forEach((m, i) => inst.setMatrixAt(i, m));
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.computeBoundingSphere) inst.computeBoundingSphere();
+      inst.castShadow = shadow;
+      inst.receiveShadow = true;
+      chair.add(inst);
+    }
+
     // Big rear wheels (pivot groups rotate around X so they roll on the floor)
+    const spokeGeo = new THREE.BoxGeometry(0.018, 0.56, 0.018);
     for (const side of [-1, 1]) {
       const pivot = new THREE.Group();
       pivot.position.set(side * 0.32, 0.3, -0.08);
@@ -111,12 +125,19 @@ export class WheelchairPair {
       tire.rotation.y = HALF_PI;
       tire.castShadow = true;
       pivot.add(tire);
-      // Spokes make the rolling easy to see.
+      // Spokes make the rolling easy to see (one instanced mesh per wheel).
+      const spokes = new THREE.InstancedMesh(spokeGeo, steel, 4);
+      const sm = new THREE.Matrix4();
+      const sq = new THREE.Quaternion();
+      const sv = new THREE.Vector3(0, 0, 0);
+      const ss = new THREE.Vector3(1, 1, 1);
       for (let i = 0; i < 4; i++) {
-        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.56, 0.018), steel);
-        spoke.rotation.x = (i * Math.PI) / 4;
-        pivot.add(spoke);
+        sq.setFromAxisAngle(new THREE.Vector3(1, 0, 0), (i * Math.PI) / 4);
+        sm.compose(sv, sq, ss);
+        spokes.setMatrixAt(i, sm);
       }
+      spokes.instanceMatrix.needsUpdate = true;
+      pivot.add(spokes);
       chair.add(pivot);
       this.wheels.push(pivot);
 

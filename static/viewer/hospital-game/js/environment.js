@@ -391,7 +391,13 @@ export class Environment {
     const staticByMat = new Map();
     const doorParts = {};
     const entranceParts = {};
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x9fd6e0, transparent: true, opacity: 0.32, roughness: 0.08, metalness: 0.0, depthWrite: false });
+    // Keep the entrance glass cheap: a basic transparent tint (no PBR env
+    // reflections) reads almost the same on sliding doors at a fraction of
+    // the fragment cost on integrated GPUs.
+    const glassMat = new THREE.MeshBasicMaterial({
+      color: 0x9fd6e0, transparent: true, opacity: 0.30,
+      depthWrite: false, side: THREE.DoubleSide,
+    });
     glassMat.name = 'entrance_glass';
     let triangles = 0;
     const materialNames = new Set();
@@ -531,6 +537,8 @@ export class Environment {
     const lintelGeo = new THREE.BoxGeometry(1.62, 0.12, 0.28);
     const threshGeo = new THREE.BoxGeometry(1.44, 0.018, 0.26);
     const allDoorCodes = new Set([...Object.keys(doorParts), ...depts.map((d) => d.code)]);
+    // Collect doorway casings so all 48 frame boxes become 3 instanced draws.
+    const jambMats = [], lintelMats = [], threshMats = [];
     for (const code of allDoorCodes) {
       const d = deptByCode[code];
       if (!d) continue;
@@ -538,15 +546,11 @@ export class Environment {
       const hingeX = d.cx - 0.67;
 
       // Brushed-aluminum doorway casing + stainless threshold (non-colliding, lightweight)
-      const jL = new THREE.Mesh(jambGeo, frameAlumMat);
-      jL.position.set(d.cx - 0.73, 1.13, zDoor);
-      const jR = new THREE.Mesh(jambGeo, frameAlumMat);
-      jR.position.set(d.cx + 0.73, 1.13, zDoor);
-      const lintel = new THREE.Mesh(lintelGeo, frameAlumMat);
-      lintel.position.set(d.cx, 2.28, zDoor);
-      const thresh = new THREE.Mesh(threshGeo, thresholdMat);
-      thresh.position.set(d.cx, 0.009, zDoor);
-      frameGroup.add(jL, jR, lintel, thresh);
+      const m = new THREE.Matrix4();
+      jambMats.push(m.makeTranslation(d.cx - 0.73, 1.13, zDoor).clone());
+      jambMats.push(m.makeTranslation(d.cx + 0.73, 1.13, zDoor).clone());
+      lintelMats.push(m.makeTranslation(d.cx, 2.28, zDoor).clone());
+      threshMats.push(m.makeTranslation(d.cx, 0.009, zDoor).clone());
 
       const group = new THREE.Group();
       group.name = 'DOOR_' + code;
@@ -586,6 +590,20 @@ export class Environment {
       this.doors.push(door);
       this.doorsByCode[code] = door;
     }
+    const addInstancedFrames = (geo, mat, mats, name) => {
+      if (!mats.length) return;
+      const inst = new THREE.InstancedMesh(geo, mat, mats.length);
+      inst.name = name;
+      mats.forEach((m, i) => inst.setMatrixAt(i, m));
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.computeBoundingSphere) inst.computeBoundingSphere();
+      inst.castShadow = false;
+      inst.receiveShadow = false;
+      frameGroup.add(inst);
+    };
+    addInstancedFrames(jambGeo, frameAlumMat, jambMats, 'DOOR_FRAME_JAMBS');
+    addInstancedFrames(lintelGeo, frameAlumMat, lintelMats, 'DOOR_FRAME_LINTELS');
+    addInstancedFrames(threshGeo, thresholdMat, threshMats, 'DOOR_FRAME_THRESHOLDS');
     this.root.add(frameGroup);
 
     // --- entrance sliding glass leaves -----------------------------------
@@ -602,8 +620,31 @@ export class Environment {
 
     // --- merge static meshes by material ---------------------------------
     staticByMat.forEach((entry, uid) => {
-      const mat = entry.mat;
-      this.tuneMaterial(mat);
+      let mat = entry.mat;
+      const matName = mat.name || '';
+      if (matName === 'architectural_glass') {
+        // The huge glass shells covered most of the screen and made every
+        // frame pay for a transparent physical/PBR shader (measured ~25-30 ms
+        // per frame on Intel HD). A light basic tint keeps the look and skips
+        // lighting, roughness and environment-map sampling for the glass.
+        const oldMat = mat;
+        mat = new THREE.MeshBasicMaterial({
+          name: 'architectural_glass',
+          color: 0xbfe6ee,
+          transparent: true,
+          opacity: 0.22,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        if (oldMat.map) mat.map = oldMat.map;
+        entry.mat = mat;
+        oldMat.dispose();
+      } else if (matName === 'entrance_glass') {
+        // Already a lightweight basic glass material created above.
+        entry.mat = mat;
+      } else {
+        this.tuneMaterial(mat);
+      }
       const merged = entry.geos.length === 1 ? entry.geos[0] : mergeGeometries(entry.geos, false);
       if (!merged) return;
       if (entry.geos.length > 1) entry.geos.forEach((g) => g.dispose());
@@ -611,7 +652,11 @@ export class Environment {
       const mesh = new THREE.Mesh(merged, mat);
       mesh.name = 'STATIC_' + (mat.name || uid);
       const glass = (mat.name || '').includes('glass');
-      mesh.castShadow = !glass;
+      // The merged static shell + built-in furniture is the largest shadow
+      // pass by far (~190k triangles every frame). Props, decor and the
+      // moving cast still cast shadows for grounding, so drop the huge
+      // static batches from the shadow map and keep them receiving shadows.
+      mesh.castShadow = false;
       mesh.receiveShadow = !glass;
       mesh.frustumCulled = false;
       this.root.add(mesh);
@@ -783,7 +828,7 @@ export class Environment {
     m.needsUpdate = true;
   }
 
-  _makeSignTexture(title, subtitle, accentHex, opts = {}) {
+  _makeSignCanvas(title, subtitle, accentHex, opts = {}) {
     const w = opts.width || 512;
     const h = opts.height || 160;
     const canvas = document.createElement('canvas');
@@ -864,10 +909,7 @@ export class Environment {
       ctx.fillText(opts.arrow, cx, cy + 2);
     }
 
-    const tex = new THREE.CanvasTexture(canvas);
-    if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    return tex;
+    return canvas;
   }
 
   buildWallSignage(depts) {
@@ -881,28 +923,9 @@ export class Environment {
       metalness: 0.82,
       envMapIntensity: 1.35,
     });
+    const signs = [];
     const addSign = (x, y, z, rotY, width, height, title, subtitle, accent, arrow) => {
-      const tex = this._makeSignTexture(title, subtitle, accent, { arrow });
-      // Backlit acrylic face: lit by the scene, with a faint self-glow so the
-      // lettering stays readable in corridors without looking like a sticker.
-      const mat = new THREE.MeshStandardMaterial({
-        map: tex,
-        emissive: new THREE.Color(0xffffff),
-        emissiveMap: tex,
-        emissiveIntensity: 0.3,
-        roughness: 0.34,
-        metalness: 0.06,
-        envMapIntensity: 1.2,
-      });
-      const sign = new THREE.Group();
-      sign.position.set(x, y, z);
-      sign.rotation.y = rotY;
-      // 6 cm deep extruded housing with a bevelled metal edge
-      const backing = new THREE.Mesh(new THREE.BoxGeometry(width + 0.09, height + 0.09, 0.06), frameMat);
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
-      face.position.z = 0.036;
-      sign.add(backing, face);
-      group.add(sign);
+      signs.push({ x, y, z, rotY, width, height, title, subtitle, accent, arrow });
     };
 
     for (const d of depts) {
@@ -931,21 +954,85 @@ export class Environment {
     addSign(-10.75, 2.22, 9.16, 0, 2.45, 0.74, 'West Wing Depts', 'WAY TO · GM / CARD / ORTH', '#2A9D8F', '↑');
     addSign(10.75, 2.22, 9.16, 0, 2.45, 0.74, 'East Wing Depts', 'WAY TO · DERM / OPHT / ENT', '#5DA9E9', '↑');
 
+    // All aluminium housings share one instanced box (1 draw call instead of
+    // one per sign). The 40 backlit faces are packed into one texture atlas
+    // and merged into a single mesh (1 draw call + 1 texture instead of 40).
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const backingMesh = new THREE.InstancedMesh(unitBox, frameMat, signs.length);
+    backingMesh.name = 'WALL_SIGNAGE_BACKINGS';
+    const dummy = new THREE.Object3D();
+    const cols = 4, cellW = 512, cellH = 160;
+    const rows = Math.max(1, Math.ceil(signs.length / cols));
+    const atlas = document.createElement('canvas');
+    atlas.width = cols * cellW;
+    atlas.height = rows * cellH;
+    const actx = atlas.getContext('2d');
+    const pos = new Float32Array(signs.length * 4 * 3);
+    const nor = new Float32Array(signs.length * 4 * 3);
+    const uv = new Float32Array(signs.length * 4 * 2);
+    const idx = new Uint16Array(signs.length * 6);
+    let p = 0, n = 0, u = 0, ix = 0;
+    signs.forEach((s, i) => {
+      // Render the sign to its own canvas, then copy into the atlas cell.
+      const cellX = (i % cols) * cellW, cellY = Math.floor(i / cols) * cellH;
+      actx.drawImage(this._makeSignCanvas(s.title, s.subtitle, s.accent, { arrow: s.arrow }), cellX, cellY);
+      const u0 = cellX / atlas.width, u1 = (cellX + cellW) / atlas.width;
+      const v1 = 1 - cellY / atlas.height, v0 = 1 - (cellY + cellH) / atlas.height;
+
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.set(0, s.rotY, 0);
+      dummy.scale.set(s.width + 0.09, s.height + 0.09, 0.06);
+      dummy.updateMatrix();
+      backingMesh.setMatrixAt(i, dummy.matrix);
+
+      const fx = s.x + Math.sin(s.rotY) * 0.036;
+      const fz = s.z + Math.cos(s.rotY) * 0.036;
+      const hw = s.width / 2, hh = s.height / 2;
+      const c = Math.cos(s.rotY), sn = Math.sin(s.rotY);
+      // Corners: TL, TR, BL, BR (rotated plane facing +Z in local space).
+      const corners = [[-hw, hh, u0, v1], [hw, hh, u1, v1], [-hw, -hh, u0, v0], [hw, -hh, u1, v0]];
+      for (const [lx, ly, uu, vv] of corners) {
+        pos[p++] = fx + lx * c;
+        pos[p++] = s.y + ly;
+        pos[p++] = fz - lx * sn;
+        nor[n++] = sn; nor[n++] = 0; nor[n++] = c;
+        uv[u++] = uu; uv[u++] = vv;
+      }
+      const b = i * 4;
+      idx[ix++] = b; idx[ix++] = b + 2; idx[ix++] = b + 3;
+      idx[ix++] = b; idx[ix++] = b + 3; idx[ix++] = b + 1;
+    });
+    backingMesh.instanceMatrix.needsUpdate = true;
+    if (backingMesh.computeBoundingSphere) backingMesh.computeBoundingSphere();
+    backingMesh.castShadow = false;
+    backingMesh.receiveShadow = false;
+    group.add(backingMesh);
+
+    const atlasTex = new THREE.CanvasTexture(atlas);
+    if ('colorSpace' in atlasTex) atlasTex.colorSpace = THREE.SRGBColorSpace;
+    atlasTex.anisotropy = 4;
+    const faceGeo = new THREE.BufferGeometry();
+    faceGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    faceGeo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    faceGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    faceGeo.setIndex(new THREE.BufferAttribute(idx, 1));
+    if (faceGeo.computeBoundingSphere) faceGeo.computeBoundingSphere();
+    const faces = new THREE.Mesh(faceGeo, new THREE.MeshBasicMaterial({ map: atlasTex, toneMapped: false }));
+    faces.name = 'WALL_SIGNAGE_FACE';
+    faces.castShadow = false;
+    faces.receiveShadow = false;
+    group.add(faces);
+
     this.root.add(group);
   }
 
   buildCeilingLighting() {
     const group = new THREE.Group();
     group.name = 'CEILING_LED_STRIPS';
-    const stripMat = new THREE.MeshBasicMaterial({ color: 0xfff8ea });
+    const stripMat = new THREE.MeshBasicMaterial({ color: 0xfff8ea, toneMapped: false });
     const housingMat = new THREE.MeshStandardMaterial({ color: 0xdbe6e3, roughness: 0.45, metalness: 0.3 });
-    const addStrip = (x, z, w, d) => {
-      const hMesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), housingMat);
-      hMesh.position.set(x, 3.535, z);
-      const lMesh = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.025, d - 0.08), stripMat);
-      lMesh.position.set(x, 3.51, z);
-      group.add(hMesh, lMesh);
-    };
+    const strips = [];
+    const addStrip = (x, z, w, d) => strips.push({ x, z, w, d });
     // Warm recessed LED linear bars along Corridor A, Corridor B & central spine
     for (const z of [-15.5, -2.5]) {
       for (const x of [-26, -15, 0, 15, 26]) addStrip(x, z, 4.2, 0.24);
@@ -953,6 +1040,31 @@ export class Environment {
     // Reception & main lobby accent light bars
     for (const x of [-12, 0, 12]) addStrip(x, 12.2, 4.6, 0.26);
     for (const x of [-10, 10]) addStrip(x, 16.8, 3.8, 0.24);
+
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const housings = new THREE.InstancedMesh(unitBox, housingMat, strips.length);
+    const bars = new THREE.InstancedMesh(unitBox, stripMat, strips.length);
+    housings.name = 'CEILING_LED_HOUSINGS';
+    bars.name = 'CEILING_LED_BARS';
+    const dummy = new THREE.Object3D();
+    strips.forEach((s, i) => {
+      dummy.position.set(s.x, 3.535, s.z);
+      dummy.scale.set(s.w, 0.05, s.d);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      housings.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(s.x, 3.51, s.z);
+      dummy.scale.set(s.w - 0.08, 0.025, s.d - 0.08);
+      dummy.updateMatrix();
+      bars.setMatrixAt(i, dummy.matrix);
+    });
+    housings.instanceMatrix.needsUpdate = true;
+    bars.instanceMatrix.needsUpdate = true;
+    if (housings.computeBoundingSphere) housings.computeBoundingSphere();
+    if (bars.computeBoundingSphere) bars.computeBoundingSphere();
+    housings.castShadow = false;
+    bars.castShadow = false;
+    group.add(housings, bars);
     this.root.add(group);
   }
 

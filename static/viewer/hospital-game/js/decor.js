@@ -3,6 +3,7 @@
 // spinning ceiling fans and coloured LED/point lighting. It also clears the
 // benches that used to sit in the middle of the central walkway.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"Segoe UI", "Trebuchet MS", Arial, sans-serif';
 const WALL_GAP = 0.045;
@@ -326,7 +327,15 @@ export class HospitalDecor {
     this.nameplates = 0;
     this.steamSprites = [];
     this.ceilingGroup = null;
+    this.ceilingMat = null;
     this.ceilingPanels = 0;
+    this._boardSpecs = [];
+    this._bannerSpecs = [];
+    this._unitBox = new THREE.BoxGeometry(1, 1, 1);
+    this._unitPlane = new THREE.PlaneGeometry(1, 1);
+    this._dummy = new THREE.Object3D();
+    this._fanBlades = null;
+    this._fanDummy = new THREE.Object3D();
     this.cctv = [];
     this.tvSpots = [];
     this.tvLights = [];
@@ -368,57 +377,164 @@ export class HospitalDecor {
   }
 
   _boardMat(tex, glow = 0.22) {
-    return new THREE.MeshStandardMaterial({
-      map: tex, roughness: 0.58, metalness: 0.02,
-      emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: glow,
-    });
+    // Printed wall boards are self-lit effectively; an unlit basic texture
+    // avoids paying for a Standard PBR shader on every poster.
+    return new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
   }
 
   _addBoard(x, y, z, rotY, tex, w = 1.24, h = 1.55, frameColor = 0x263238) {
-    const g = new THREE.Group();
-    g.position.set(x, y, z);
-    g.rotation.y = rotY;
-    const back = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.12, h + 0.12, 0.06),
-      new THREE.MeshStandardMaterial({ color: frameColor, roughness: 0.42, metalness: 0.45 })
-    );
-    back.castShadow = false; back.receiveShadow = false;
-    g.add(back);
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this._boardMat(tex));
-    front.position.z = 0.034;
-    g.add(front);
-    // thin gold inner edge
-    const edge = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.04, h + 0.04, 0.012),
-      new THREE.MeshStandardMaterial({ color: 0xd8b56a, roughness: 0.3, metalness: 0.8 })
-    );
-    edge.position.z = 0.026;
-    g.add(edge);
-    this.group.add(g);
-    this.posters.push(g);
+    // Collect specs so all frames/edges are built as two instanced meshes
+    // (2 draw calls instead of 2 per poster) and the faces share one plane.
+    const spec = { x, y, z, rotY, tex, w, h, frameColor };
+    this._boardSpecs.push(spec);
+    this.posters.push(spec);
+  }
+
+  _flushBoards() {
+    const specs = this._boardSpecs;
+    if (!specs.length) return;
+    const dummy = this._dummy;
+    const frameMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xd8b56a });
+    const backs = new THREE.InstancedMesh(this._unitBox, frameMat, specs.length);
+    const edges = new THREE.InstancedMesh(this._unitBox, edgeMat, specs.length);
+    backs.name = 'DECOR_board_frames';
+    edges.name = 'DECOR_board_edges';
+    const color = new THREE.Color();
+    specs.forEach((s, i) => {
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.rotation.set(0, s.rotY, 0);
+      dummy.scale.set(s.w + 0.12, s.h + 0.12, 0.06);
+      dummy.updateMatrix();
+      backs.setMatrixAt(i, dummy.matrix);
+      backs.setColorAt(i, color.setHex(s.frameColor));
+
+      const ex = s.x + Math.sin(s.rotY) * 0.026;
+      const ez = s.z + Math.cos(s.rotY) * 0.026;
+      dummy.position.set(ex, s.y, ez);
+      dummy.scale.set(s.w + 0.04, s.h + 0.04, 0.012);
+      dummy.updateMatrix();
+      edges.setMatrixAt(i, dummy.matrix);
+    });
+    backs.instanceMatrix.needsUpdate = true;
+    edges.instanceMatrix.needsUpdate = true;
+    if (backs.instanceColor) backs.instanceColor.needsUpdate = true;
+    if (backs.computeBoundingSphere) backs.computeBoundingSphere();
+    if (edges.computeBoundingSphere) edges.computeBoundingSphere();
+    this.group.add(backs, edges);
+
+    // Faces that reuse a poster texture are drawn from one instanced plane
+    // (26 shared canvases -> 26 draw calls instead of 80 unique materials).
+    const byTex = new Map();
+    for (const s of specs) {
+      let bucket = byTex.get(s.tex);
+      if (!bucket) {
+        bucket = { mat: this._boardMat(s.tex), list: [] };
+        byTex.set(s.tex, bucket);
+      }
+      bucket.list.push(s);
+    }
+    for (const { mat, list } of byTex.values()) {
+      const faces = new THREE.InstancedMesh(this._unitPlane, mat, list.length);
+      faces.name = 'DECOR_poster_face';
+      list.forEach((s, i) => {
+        dummy.position.set(
+          s.x + Math.sin(s.rotY) * 0.034,
+          s.y,
+          s.z + Math.cos(s.rotY) * 0.034
+        );
+        dummy.rotation.set(0, s.rotY, 0);
+        dummy.scale.set(s.w, s.h, 1);
+        dummy.updateMatrix();
+        faces.setMatrixAt(i, dummy.matrix);
+      });
+      faces.instanceMatrix.needsUpdate = true;
+      if (faces.computeBoundingSphere) faces.computeBoundingSphere();
+      this.group.add(faces);
+    }
+    this._boardSpecs = [];
   }
 
   _addBanner(x, y, z, rotY, tex, w, h = 0.44) {
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex, roughness: 0.5, metalness: 0.05,
-      emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.5,
+    const railX = x + Math.sin(rotY) * 0.04;
+    const railZ = z + Math.cos(rotY) * 0.04;
+    this._bannerSpecs.push({
+      x, y, z, rotY, tex, w, h,
+      railX, railY: y - h / 2 - 0.045, railZ,
     });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    m.position.set(x, y, z);
-    m.rotation.y = rotY;
-    this.group.add(m);
-    // slim glowing rail under each frieze
-    const rail = new THREE.Mesh(
-      new THREE.BoxGeometry(w, 0.035, 0.05),
-      new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x5fd8ff, emissiveIntensity: 1.8, roughness: 0.4 })
-    );
-    rail.position.set(
-      x + Math.sin(rotY) * 0.04,
-      y - h / 2 - 0.045,
-      z + Math.cos(rotY) * 0.04
-    );
-    rail.rotation.y = rotY;
-    this.group.add(rail);
+  }
+
+  _flushBanners() {
+    const specs = this._bannerSpecs;
+    if (!specs.length) return;
+    const railMat = new THREE.MeshBasicMaterial({ color: 0xb9f1ff, toneMapped: false });
+    const rails = new THREE.InstancedMesh(this._unitBox, railMat, specs.length);
+    rails.name = 'DECOR_banner_rails';
+    const dummy = this._dummy;
+    // Pack the high frieze strips into a single atlas and one merged mesh:
+    // 1 draw call + 1 texture instead of one textured mesh per frieze.
+    const cellH = 96, atlasW = 1024;
+    const cellOf = new Map();
+    const unique = [];
+    for (const s of specs) {
+      if (!cellOf.has(s.tex)) {
+        cellOf.set(s.tex, unique.length);
+        unique.push(s.tex);
+      }
+    }
+    const atlasH = unique.length * cellH;
+    const atlasCanvas = document.createElement('canvas');
+    atlasCanvas.width = atlasW;
+    atlasCanvas.height = atlasH;
+    const actx = atlasCanvas.getContext('2d');
+    unique.forEach((tex, i) => actx.drawImage(tex.image, 0, i * cellH));
+    const atlasTex = new THREE.CanvasTexture(atlasCanvas);
+    atlasTex.colorSpace = THREE.SRGBColorSpace;
+    atlasTex.anisotropy = 4;
+    const pos = new Float32Array(specs.length * 4 * 3);
+    const nor = new Float32Array(specs.length * 4 * 3);
+    const uv = new Float32Array(specs.length * 4 * 2);
+    const idx = new Uint16Array(specs.length * 6);
+    let p = 0, n = 0, u = 0, ix = 0;
+    specs.forEach((s, i) => {
+      const c = Math.cos(s.rotY), sn = Math.sin(s.rotY);
+      const hw = s.w / 2, hh = s.h / 2;
+      const row = cellOf.get(s.tex);
+      const vTop = 1 - (row * cellH) / atlasH;
+      const vBot = 1 - ((row + 1) * cellH) / atlasH;
+      const corners = [[-hw, hh, 0, vTop], [hw, hh, 1, vTop], [-hw, -hh, 0, vBot], [hw, -hh, 1, vBot]];
+      for (const [lx, ly, uu, vv] of corners) {
+        pos[p++] = s.x + lx * c;
+        pos[p++] = s.y + ly;
+        pos[p++] = s.z - lx * sn;
+        nor[n++] = sn; nor[n++] = 0; nor[n++] = c;
+        uv[u++] = uu; uv[u++] = vv;
+      }
+      const b = i * 4;
+      idx[ix++] = b; idx[ix++] = b + 2; idx[ix++] = b + 3;
+      idx[ix++] = b; idx[ix++] = b + 3; idx[ix++] = b + 1;
+
+      dummy.position.set(s.railX, s.railY, s.railZ);
+      dummy.rotation.set(0, s.rotY, 0);
+      dummy.scale.set(s.w, 0.035, 0.05);
+      dummy.updateMatrix();
+      rails.setMatrixAt(i, dummy.matrix);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    if (geo.computeBoundingSphere) geo.computeBoundingSphere();
+    const faces = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: atlasTex, toneMapped: false }));
+    faces.name = 'DECOR_frieze';
+    faces.castShadow = false;
+    faces.receiveShadow = false;
+    this.group.add(faces);
+    rails.instanceMatrix.needsUpdate = true;
+    if (rails.computeBoundingSphere) rails.computeBoundingSphere();
+    this.group.add(rails);
+    this._bannerSpecs = [];
   }
 
   async _buildWallArt() {
@@ -510,6 +626,7 @@ export class HospitalDecor {
       ['BILL', 10.75, 4, 10, 8.86, Math.PI, 3.14, Math.PI / 2, healthTex[5]],
       ['IMAG', 26.25, 4, 11, 8.86, Math.PI, 18.64, Math.PI / 2, healthTex[2]],
     ];
+    const stripSpecs = [];
     for (const [code, cx, cz, idx, bz, brot, sx, srot, sideTex] of roomInfo) {
       // Center of the back wall
       this._addBoard(cx, 2.22, bz, brot, disTex[idx], 1.34, 1.32, 0x37474f);
@@ -517,15 +634,30 @@ export class HospitalDecor {
       this._addBoard(sx, 2.22, cz, srot, sideTex, 1.3, 1.45, 0x455a64);
       // High colour strip near the top of the back wall
       const d = DISEASES[idx];
-      const strip = new THREE.Mesh(
-        new THREE.BoxGeometry(10.5, 0.09, 0.05),
-        new THREE.MeshStandardMaterial({ color: d.color, emissive: d.color, emissiveIntensity: 1.2, roughness: 0.4 })
-      );
       const nx = Math.sin(brot) * 0.05, nz = Math.cos(brot) * 0.05;
-      strip.position.set(cx + nx, 3.2, bz + nz);
-      strip.rotation.y = brot;
-      this.group.add(strip);
+      stripSpecs.push({ x: cx + nx, z: bz + nz, brot, color: d.color });
     }
+    this._flushBoards();
+
+    // 12 high colour strips as one instanced unlit mesh (was 12 unique
+    // standard-material meshes + geometries).
+    const stripMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    const strips = new THREE.InstancedMesh(this._unitBox, stripMat, stripSpecs.length);
+    strips.name = 'DECOR_room_strips';
+    const dummy = this._dummy;
+    const color = new THREE.Color();
+    stripSpecs.forEach((s, i) => {
+      dummy.position.set(s.x, 3.2, s.z);
+      dummy.rotation.set(0, s.brot, 0);
+      dummy.scale.set(10.5, 0.09, 0.05);
+      dummy.updateMatrix();
+      strips.setMatrixAt(i, dummy.matrix);
+      strips.setColorAt(i, color.setHex(s.color));
+    });
+    strips.instanceMatrix.needsUpdate = true;
+    if (strips.instanceColor) strips.instanceColor.needsUpdate = true;
+    if (strips.computeBoundingSphere) strips.computeBoundingSphere();
+    this.group.add(strips);
   }
 
   _buildBanners() {
@@ -563,23 +695,16 @@ export class HospitalDecor {
     side(2.86, -22, 9.8, -Math.PI / 2, 4);
     side(2.86, -9, 9.6, -Math.PI / 2, 8);
     side(2.86, 4, 9.6, -Math.PI / 2, 12);
+    this._flushBanners();
   }
 
   _buildCeilingAndLights() {
     const beamMat = new THREE.MeshStandardMaterial({ color: 0xf2f6f8, roughness: 0.55, metalness: 0.1 });
     const ledColors = [0x67e8f9, 0xfde68a, 0xa7f3d0, 0xc4b5fd, 0xfbcfe8, 0x93c5fd];
+    const beams = [];
     const addBeam = (w, d, x, z, colorIdx) => {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), beamMat);
-      beam.position.set(x, 3.47, z);
-      this.group.add(beam);
-      const col = ledColors[colorIdx % ledColors.length];
-      const led = new THREE.Mesh(
-        new THREE.BoxGeometry(Math.max(1.4, (w > d ? w * 0.55 : w * 0.5)), 0.035, Math.max(0.06, Math.min(w, d) * 0.45)),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.9, roughness: 0.35 })
-      );
-      led.position.set(x, 3.385, z);
-      this.group.add(led);
-      this.lightStrips.push({ mat: led.material, base: 1.9, phase: x * 0.21 + z * 0.13 });
+      beams.push({ w, d, x, z, color: ledColors[colorIdx % ledColors.length] });
+      this.lightStrips.push({ mat: null, base: 1.9, phase: x * 0.21 + z * 0.13 });
     };
 
     // Lobby cross beams
@@ -594,54 +719,82 @@ export class HospitalDecor {
     // Corridor B beams
     [-26.25, -18.5, -10.75, 0, 10.75, 18.5, 26.25].forEach((x, i) => addBeam(0.16, 3.0, x, -2.5, i + 3));
 
-    // Spinning ceiling fans hung from beams
+    const dummy = this._dummy;
+    const color = new THREE.Color();
+    // 23 beams + 23 LED strips -> 2 instanced draw calls (was 46 meshes).
+    const beamMesh = new THREE.InstancedMesh(this._unitBox, beamMat, beams.length);
+    beamMesh.name = 'DECOR_ceiling_beams';
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    this._ledMat = ledMat;
+    const ledMesh = new THREE.InstancedMesh(this._unitBox, ledMat, beams.length);
+    ledMesh.name = 'DECOR_ceiling_led_strips';
+    beams.forEach((b, i) => {
+      dummy.position.set(b.x, 3.47, b.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(b.w, 0.14, b.d);
+      dummy.updateMatrix();
+      beamMesh.setMatrixAt(i, dummy.matrix);
+      const lw = Math.max(1.4, (b.w > b.d ? b.w * 0.55 : b.w * 0.5));
+      const ld = Math.max(0.06, Math.min(b.w, b.d) * 0.45);
+      dummy.position.set(b.x, 3.385, b.z);
+      dummy.scale.set(lw, 0.035, ld);
+      dummy.updateMatrix();
+      ledMesh.setMatrixAt(i, dummy.matrix);
+      ledMesh.setColorAt(i, color.setHex(b.color));
+    });
+    beamMesh.instanceMatrix.needsUpdate = true;
+    ledMesh.instanceMatrix.needsUpdate = true;
+    if (ledMesh.instanceColor) ledMesh.instanceColor.needsUpdate = true;
+    if (beamMesh.computeBoundingSphere) beamMesh.computeBoundingSphere();
+    if (ledMesh.computeBoundingSphere) ledMesh.computeBoundingSphere();
+    this.group.add(beamMesh, ledMesh);
+
+    // Spinning ceiling fans: static rods/hubs/bulbs are instanced and the 40
+    // rotor blades are updated as one instanced mesh (4 draw calls total
+    // instead of 80 meshes with a new geometry for every fan).
     const bladeMat = new THREE.MeshStandardMaterial({ color: 0x5b3a29, roughness: 0.6, metalness: 0.15 });
     const metalMat = new THREE.MeshStandardMaterial({ color: 0xd7dee3, roughness: 0.35, metalness: 0.7 });
-    const addFan = (x, z, color = 0xbfe9ff, scale = 1) => {
-      const root = new THREE.Group();
-      root.position.set(x, 3.46, z);
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.34, 8), metalMat);
-      rod.position.y = -0.17; root.add(rod);
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.11, 12), metalMat);
-      hub.position.y = -0.36; root.add(hub);
-      const rotor = new THREE.Group();
-      rotor.position.y = -0.41;
-      for (let i = 0; i < 4; i++) {
-        const arm = new THREE.Group();
-        arm.rotation.y = (i * Math.PI) / 2;
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.022, 0.14), bladeMat);
-        blade.position.x = 0.37;
-        arm.add(blade);
-        rotor.add(arm);
-      }
-      root.add(rotor);
-      const bulb = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.095, 0.075, 0.08, 12),
-        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: color, emissiveIntensity: 1.6, roughness: 0.3 })
-      );
-      bulb.position.y = -0.45; root.add(bulb);
-      root.scale.setScalar(scale);
-      if (scale < 1) { root.position.y = 3.46; }
-      this.group.add(root);
-      this.fans.push({ rotor, speed: 2.6 + Math.random() * 1.3, phase: Math.random() * 6 });
-    };
-    addFan(-8, 14.2, 0xffe0ad);
-    addFan(8, 14.2, 0x9fe8ff);
-    addFan(0, 11.8, 0xffffff);
-    addFan(0, 17.0, 0xa7f3d0);
-    addFan(0, 5.0, 0x93c5fd);
-    addFan(0, -9.5, 0xc4b5fd);
-    addFan(-18.5, -15.5, 0xfde68a);
-    addFan(18.5, -15.5, 0xa7f3d0);
-    addFan(-18.5, -2.5, 0x9fe8ff);
-    addFan(18.5, -2.5, 0xfbcfe8);
+    const fanDefs = [
+      [-8, 14.2, 0xffe0ad], [8, 14.2, 0x9fe8ff], [0, 11.8, 0xffffff],
+      [0, 17.0, 0xa7f3d0], [0, 5.0, 0x93c5fd], [0, -9.5, 0xc4b5fd],
+      [-18.5, -15.5, 0xfde68a], [18.5, -15.5, 0xa7f3d0],
+      [-18.5, -2.5, 0x9fe8ff], [18.5, -2.5, 0xfbcfe8],
+    ];
+    const rodMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.022, 0.022, 0.34, 8), metalMat, fanDefs.length);
+    const hubMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.13, 0.11, 12), metalMat, fanDefs.length);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    const bulbMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.095, 0.075, 0.08, 12), bulbMat, fanDefs.length);
+    const bladeGeo = new THREE.BoxGeometry(0.58, 0.022, 0.14);
+    const blades = new THREE.InstancedMesh(bladeGeo, bladeMat, fanDefs.length * 4);
+    rodMesh.name = 'DECOR_fan_rods';
+    hubMesh.name = 'DECOR_fan_hubs';
+    bulbMesh.name = 'DECOR_fan_bulbs';
+    blades.name = 'DECOR_fan_blades';
+    this._fanBlades = blades;
+    fanDefs.forEach(([x, z, c], i) => {
+      dummy.position.set(x, 3.46 - 0.17, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+      rodMesh.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x, 3.46 - 0.36, z); dummy.updateMatrix();
+      hubMesh.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(x, 3.46 - 0.45, z); dummy.updateMatrix();
+      bulbMesh.setMatrixAt(i, dummy.matrix);
+      bulbMesh.setColorAt(i, color.setHex(c));
+      this.fans.push({ x, z, angle: Math.random() * 6.28, speed: 2.6 + Math.random() * 1.3, phase: Math.random() * 6 });
+    });
+    rodMesh.instanceMatrix.needsUpdate = true;
+    hubMesh.instanceMatrix.needsUpdate = true;
+    bulbMesh.instanceMatrix.needsUpdate = true;
+    if (bulbMesh.instanceColor) bulbMesh.instanceColor.needsUpdate = true;
+    if (blades.computeBoundingSphere) blades.computeBoundingSphere();
+    this._updateFanBlades();
+    this.group.add(rodMesh, hubMesh, bulbMesh, blades);
 
-    // Soft coloured point lights in the main public areas.
+    // One soft coloured point light in the main lobby. The other coloured
+    // pools are represented by the emissive LED strips/bulbs; dropping six
+    // per-pixel point lights to one is a large fragment-shader saving on
+    // integrated GPUs.
     const lights = [
       { pos: [0, 3.0, 14.0], color: 0xffd9a8, intensity: 22, dist: 26 },
-      { pos: [0, 3.0, 1.5], color: 0x9fdcff, intensity: 18, dist: 22 },
-      { pos: [0, 3.0, -15.3], color: 0xc4b5fd, intensity: 20, dist: 24 },
-      { pos: [0, 3.0, -2.5], color: 0x9ff5df, intensity: 16, dist: 20 },
     ];
     for (const l of lights) {
       const pl = new THREE.PointLight(l.color, l.intensity, l.dist, 2);
@@ -650,23 +803,107 @@ export class HospitalDecor {
       this.pointLights.push(pl);
     }
 
-    // Coloured low strip lights along the top of the lobby wall.
+    // Coloured low strip lights along the top of the lobby wall (instanced).
     const stripCols = [0x38bdf8, 0xfbbf24, 0x34d399, 0xf472b6, 0xa78bfa];
-    for (let i = 0; i < 5; i++) {
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(10.5, 0.05, 0.05),
-        new THREE.MeshStandardMaterial({ color: stripCols[i], emissive: stripCols[i], emissiveIntensity: 1.5, roughness: 0.3 })
-      );
-      m.position.set(-26 + i * 13, 2.92, 9.2);
-      this.group.add(m);
+    const wallStrips = new THREE.InstancedMesh(this._unitBox, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), stripCols.length);
+    wallStrips.name = 'DECOR_lobby_wall_strips';
+    stripCols.forEach((c, i) => {
+      dummy.position.set(-26 + i * 13, 2.92, 9.2);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(10.5, 0.05, 0.05);
+      dummy.updateMatrix();
+      wallStrips.setMatrixAt(i, dummy.matrix);
+      wallStrips.setColorAt(i, color.setHex(c));
+    });
+    wallStrips.instanceMatrix.needsUpdate = true;
+    if (wallStrips.instanceColor) wallStrips.instanceColor.needsUpdate = true;
+    if (wallStrips.computeBoundingSphere) wallStrips.computeBoundingSphere();
+    this.group.add(wallStrips);
+  }
+
+  _updateFanBlades() {
+    const blades = this._fanBlades;
+    if (!blades) return;
+    const dummy = this._dummy;
+    let idx = 0;
+    for (const f of this.fans) {
+      for (let i = 0; i < 4; i++) {
+        const a = f.angle + (i * Math.PI) / 2;
+        dummy.position.set(f.x + Math.cos(a) * 0.37, 3.46 - 0.41, f.z - Math.sin(a) * 0.37);
+        dummy.rotation.set(0, a, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        blades.setMatrixAt(idx++, dummy.matrix);
+      }
     }
+    blades.instanceMatrix.needsUpdate = true;
   }
 
   // Realistic tabletop details: coffee mugs, doctor files, name plates, pens,
   // magazines, snacks, medicine bottles, laptops and desktop plants. Repeated
   // items use instanced meshes so the whole set costs only a few draw calls.
+  // Pack all desk nameplates into one atlas + merged mesh (1 draw call and
+  // 1 texture instead of one textured Standard-material mesh per desk).
+  _flushNameplates(specs) {
+    if (!specs.length) return;
+    const cw = 256, ch = 80, cols = 4;
+    const rows = Math.ceil(specs.length / cols);
+    const canvas = document.createElement('canvas');
+    canvas.width = cols * cw;
+    canvas.height = rows * ch;
+    const ctx = canvas.getContext('2d');
+    const pos = new Float32Array(specs.length * 4 * 3);
+    const nor = new Float32Array(specs.length * 4 * 3);
+    const uv = new Float32Array(specs.length * 4 * 2);
+    const idx = new Uint16Array(specs.length * 6);
+    const dummy = new THREE.Object3D();
+    const v = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    const hw = 0.135, hh = 0.0425;
+    const local = [[-hw, hh], [hw, hh], [-hw, -hh], [hw, -hh]];
+    let p = 0, nn = 0, u = 0, ix = 0;
+    specs.forEach((s, i) => {
+      const cx = (i % cols) * cw;
+      const cy = Math.floor(i / cols) * ch;
+      ctx.drawImage(s.tex.image, cx, cy);
+      const u0 = cx / canvas.width, u1 = (cx + cw) / canvas.width;
+      const vTop = 1 - cy / canvas.height, vBot = 1 - (cy + ch) / canvas.height;
+      const cellUv = [[u0, vTop], [u1, vTop], [u0, vBot], [u1, vBot]];
+      dummy.position.set(s.x, s.y + 0.055, s.z);
+      dummy.rotation.order = 'YXZ';
+      dummy.rotation.set(-0.28, s.ry, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      n.set(0, 0, 1).applyQuaternion(dummy.quaternion).normalize();
+      for (let k = 0; k < 4; k++) {
+        v.set(local[k][0], local[k][1], 0).applyMatrix4(dummy.matrix);
+        pos[p++] = v.x; pos[p++] = v.y; pos[p++] = v.z;
+        nor[nn++] = n.x; nor[nn++] = n.y; nor[nn++] = n.z;
+        uv[u++] = cellUv[k][0]; uv[u++] = cellUv[k][1];
+      }
+      const b = i * 4;
+      idx[ix++] = b; idx[ix++] = b + 2; idx[ix++] = b + 3;
+      idx[ix++] = b; idx[ix++] = b + 3; idx[ix++] = b + 1;
+    });
+    const atlas = new THREE.CanvasTexture(canvas);
+    atlas.colorSpace = THREE.SRGBColorSpace;
+    atlas.anisotropy = 4;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    if (geo.computeBoundingSphere) geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.5, metalness: 0.05 }));
+    mesh.name = 'DECOR_nameplates';
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    this.group.add(mesh);
+  }
+
   _buildTableDetails() {
     const specs = {};
+    const nameplateSpecs = [];
     const add = (cat, x, y, z, sx, sy, sz, color, ry = 0, rx = 0, rz = 0) => {
       (specs[cat] || (specs[cat] = [])).push({ x, y, z, sx, sy, sz, color, ry, rx, rz });
     };
@@ -763,14 +1000,7 @@ export class HospitalDecor {
         ctx.font = 'bold 24px ' + FONT; ctx.fillText(title, 34, 30);
         ctx.fillStyle = '#546b78'; ctx.font = '600 15px ' + FONT; ctx.fillText(sub, 34, 56);
       });
-      const face = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.27, 0.085),
-        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.05 })
-      );
-      face.position.set(x, y + 0.055, z);
-      face.rotation.order = 'YXZ';
-      face.rotation.set(-0.28, ry, 0);
-      this.group.add(face);
+      nameplateSpecs.push({ x, y, z, ry, tex });
       const nx = Math.sin(ry) * 0.01, nz = Math.cos(ry) * 0.01;
       addBox(x - nx, y + 0.052, z - nz, 0.285, 0.095, 0.018, 0x2b3238, ry, -0.28, 0);
       this.nameplates++;
@@ -887,6 +1117,8 @@ export class HospitalDecor {
       addMagazine(x, y, z + 0.11, Math.PI / 2, side < 0 ? 0x3b82f6 : 0xdb2777);
     }
 
+    this._flushNameplates(nameplateSpecs);
+
     // ---- Build the instanced meshes ----
     const geo = {
       box: new THREE.BoxGeometry(1, 1, 1),
@@ -982,24 +1214,35 @@ export class HospitalDecor {
     });
     tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
     tileTex.repeat.set(64, 44);
-    this.ceilingMat = new THREE.MeshStandardMaterial({
-      map: tileTex, color: 0xffffff, roughness: 0.9, metalness: 0,
-      emissive: 0xdde8e5, emissiveIntensity: 0.38,
+    // Large full-screen ceiling plane: unlit baked tint instead of a PBR
+    // Standard shader covering the whole walk-view screen.
+    this.ceilingMat = new THREE.MeshBasicMaterial({
+      map: tileTex, color: 0xd6e0dd, toneMapped: false,
     });
     const slab = new THREE.Mesh(new THREE.BoxGeometry(68.3, 0.06, 48.4), this.ceilingMat);
     slab.position.set(0, 3.59, -3);
-    slab.castShadow = false; slab.receiveShadow = true;
+    slab.castShadow = false; slab.receiveShadow = false;
     g.add(slab);
     // Perimeter cove that closes the small gap above the outer walls.
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe2eae8, roughness: 0.65, metalness: 0.08 });
-    const trim = (w, d, x, z) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.29, d), trimMat);
-      m.position.set(x, 3.415, z); m.castShadow = false; g.add(m);
-    };
-    trim(68.3, 0.34, 0, -26.58);
-    trim(68.3, 0.34, 0, 20.53);
-    trim(0.34, 48.0, -33.73, -3);
-    trim(0.34, 48.0, 33.73, -3);
+    const trimMat = new THREE.MeshBasicMaterial({ color: 0xd4dfdc, toneMapped: false });
+    const trimSpecs = [
+      [68.3, 0.34, 0, -26.58], [68.3, 0.34, 0, 20.53],
+      [0.34, 48.0, -33.73, -3], [0.34, 48.0, 33.73, -3],
+    ];
+    const trims = new THREE.InstancedMesh(this._unitBox, trimMat, trimSpecs.length);
+    trims.name = 'DECOR_ceiling_trim';
+    const dummy = this._dummy;
+    trimSpecs.forEach(([w, d, x, z], i) => {
+      dummy.position.set(x, 3.415, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(w, 0.29, d);
+      dummy.updateMatrix();
+      trims.setMatrixAt(i, dummy.matrix);
+    });
+    trims.instanceMatrix.needsUpdate = true;
+    if (trims.computeBoundingSphere) trims.computeBoundingSphere();
+    trims.castShadow = false;
+    g.add(trims);
   }
 
   // Flush recessed LED ceiling panel lights in the lobby, spine and all rooms.
@@ -1036,7 +1279,9 @@ export class HospitalDecor {
     this.ceilingPanels = panels.length;
   }
 
-  // Ceiling CCTV cameras that slowly sweep the lobby and corridors.
+  // Ceiling CCTV cameras that slowly sweep the lobby and corridors. All six
+  // cameras share instanced parts: one static mount mesh plus four head-part
+  // meshes (5 draw calls instead of 48 per-part meshes).
   _buildCCTV() {
     const mountMat = new THREE.MeshStandardMaterial({ color: 0x1f2933, roughness: 0.45, metalness: 0.6 });
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.5 });
@@ -1055,20 +1300,67 @@ export class HospitalDecor {
       [-14.5, -16.35, 0, 0.45, 0.8], [14.5, -16.35, 0, 0.45, 2.4],
       [-14.5, -3.55, 0, 0.45, 3.1], [14.5, -3.55, 0, 0.45, 4.2],
     ];
-    for (const [x, z, yaw, swing, phase] of spots) {
-      const g = new THREE.Group(); g.position.set(x, 0, z);
-      const plate = new THREE.Mesh(plateGeo, mountMat); plate.position.y = 3.545; g.add(plate);
-      const stem = new THREE.Mesh(stemGeo, mountMat); stem.position.y = 3.405; g.add(stem);
-      const joint = new THREE.Mesh(jointGeo, mountMat); joint.position.y = 3.265; g.add(joint);
-      const head = new THREE.Group(); head.position.set(0, 3.24, 0); head.rotation.y = yaw;
-      const body = new THREE.Mesh(camGeo, bodyMat); body.position.y = -0.01; head.add(body);
-      const hood = new THREE.Mesh(hoodGeo, mountMat); hood.position.set(0, 0.055, 0); head.add(hood);
-      const lens = new THREE.Mesh(lensGeo, lensMat); lens.rotation.x = Math.PI / 2; lens.position.set(0, -0.01, 0.166); head.add(lens);
-      const ring = new THREE.Mesh(ringGeo, mountMat); ring.position.set(0, -0.01, 0.186); head.add(ring);
-      const led = new THREE.Mesh(ledGeo, ledMat); led.position.set(0.048, 0.03, 0.155); head.add(led);
-      g.add(head);
-      this.group.add(g);
-      this.cctv.push({ head, baseYaw: yaw, swing, phase });
+    const n = spots.length;
+    const dummy = new THREE.Object3D();
+    // Static ceiling mounts (plate + stem + joint), merged per camera type.
+    const mountGeo = mergeGeometries([
+      plateGeo.clone().translate(0, 3.545, 0),
+      stemGeo.clone().translate(0, 3.405, 0),
+      jointGeo.clone().translate(0, 3.265, 0),
+    ], false);
+    const mounts = new THREE.InstancedMesh(mountGeo, mountMat, n);
+    mounts.name = 'DECOR_cctv_mounts';
+    // Head parts are parented (in effect) to a head pivot at (x, 3.24, z)
+    // with animated X/Y rotation.
+    const bodyGeo = camGeo.clone().translate(0, -0.01, 0);
+    const hoodRingGeo = mergeGeometries([
+      hoodGeo.clone().translate(0, 0.055, 0),
+      ringGeo.clone().rotateX(Math.PI / 2).translate(0, -0.01, 0.186),
+    ], false);
+    const lensHeadGeo = lensGeo.clone().rotateX(Math.PI / 2).translate(0, -0.01, 0.166);
+    const ledHeadGeo = ledGeo.clone().translate(0.048, 0.03, 0.155);
+    const bodyInst = new THREE.InstancedMesh(bodyGeo, bodyMat, n);
+    const hoodRingInst = new THREE.InstancedMesh(hoodRingGeo, mountMat, n);
+    const lensInst = new THREE.InstancedMesh(lensHeadGeo, lensMat, n);
+    const ledInst = new THREE.InstancedMesh(ledHeadGeo, ledMat, n);
+    bodyInst.name = 'DECOR_cctv_bodies';
+    hoodRingInst.name = 'DECOR_cctv_hoods';
+    lensInst.name = 'DECOR_cctv_lenses';
+    ledInst.name = 'DECOR_cctv_leds';
+    this._cctvHeads = [bodyInst, hoodRingInst, lensInst, ledInst];
+    spots.forEach(([x, z, yaw, swing, phase], i) => {
+      dummy.position.set(x, 0, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      mounts.setMatrixAt(i, dummy.matrix);
+      this.cctv.push({ x, z, baseYaw: yaw, swing, phase });
+    });
+    mounts.instanceMatrix.needsUpdate = true;
+    if (mounts.computeBoundingSphere) mounts.computeBoundingSphere();
+    this.group.add(mounts, bodyInst, hoodRingInst, lensInst, ledInst);
+    this._updateCCTV(0);
+  }
+
+  _updateCCTV(t) {
+    const heads = this._cctvHeads;
+    if (!heads) return;
+    const dummy = this._dummy;
+    for (let i = 0; i < this.cctv.length; i++) {
+      const c = this.cctv[i];
+      dummy.position.set(c.x, 3.24, c.z);
+      dummy.rotation.set(
+        0.17 + Math.sin(t * 0.37 + c.phase) * 0.06,
+        c.baseYaw + Math.sin(t * 0.5 + c.phase) * c.swing,
+        0
+      );
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      for (const h of heads) h.setMatrixAt(i, dummy.matrix);
+    }
+    for (const h of heads) {
+      h.instanceMatrix.needsUpdate = true;
+      if (h.computeBoundingSphere) h.computeBoundingSphere();
     }
   }
 
@@ -1088,26 +1380,47 @@ export class HospitalDecor {
     this.tvLed = ledMat;
     const screenGeo = new THREE.PlaneGeometry(1.38, 0.76);
     const bezelGeo = new THREE.BoxGeometry(1.54, 0.88, 0.07);
+    const ledGeo = new THREE.SphereGeometry(0.011, 8, 6);
+    const poleGeo = mergeGeometries([
+      new THREE.CylinderGeometry(0.11, 0.11, 0.025, 16).translate(0, 3.545, 0),
+      new THREE.CylinderGeometry(0.028, 0.028, 0.50, 10).translate(0, 3.29, 0),
+      new THREE.BoxGeometry(0.30, 0.10, 0.13).translate(0, 3.04, 0),
+    ], false);
     const spots = [{ x: -17, z: 16.05, yaw: Math.PI }, { x: 17, z: 16.05, yaw: Math.PI }];
-    for (const s of spots) {
-      const g = new THREE.Group();
-      g.name = 'PROP_LobbyTV';
-      g.position.set(s.x, 2.62, s.z);
-      g.rotation.y = s.yaw;
-      const bezel = new THREE.Mesh(bezelGeo, bezelMat); g.add(bezel);
-      const screen = new THREE.Mesh(screenGeo, screenMat); screen.position.z = 0.039; g.add(screen);
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), ledMat); led.position.set(0.70, -0.40, 0.046); g.add(led);
-      const mount = new THREE.Group(); mount.position.set(s.x, 0, s.z);
-      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 16), poleMat); plate.position.y = 3.545; mount.add(plate);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.50, 10), poleMat); pole.position.y = 3.29; mount.add(pole);
-      const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.10, 0.13), poleMat); clamp.position.y = 3.04; mount.add(clamp);
-      this.group.add(mount, g);
+    const n = spots.length;
+    // Both lobby TVs share instanced bezels/screens/LEDs + one merged mount
+    // batch (4 draw calls instead of 12 per-part meshes).
+    const bezels = new THREE.InstancedMesh(bezelGeo, bezelMat, n);
+    const screens = new THREE.InstancedMesh(screenGeo, screenMat, n);
+    const leds = new THREE.InstancedMesh(ledGeo, ledMat, n);
+    const mounts = new THREE.InstancedMesh(poleGeo, poleMat, n);
+    bezels.name = 'DECOR_tv_bezels';
+    screens.name = 'DECOR_tv_screens';
+    leds.name = 'DECOR_tv_leds';
+    mounts.name = 'DECOR_tv_mounts';
+    const d = new THREE.Object3D();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    const one = new THREE.Vector3(1, 1, 1);
+    const local = new THREE.Vector3();
+    spots.forEach((s, i) => {
+      q.setFromEuler(e.set(0, s.yaw, 0));
+      d.position.set(s.x, 2.62, s.z); d.quaternion.copy(q); d.scale.copy(one); d.updateMatrix();
+      bezels.setMatrixAt(i, d.matrix);
+      local.set(0, 0, 0.039).applyQuaternion(q);
+      d.position.set(s.x + local.x, 2.62 + local.y, s.z + local.z); d.updateMatrix();
+      screens.setMatrixAt(i, d.matrix);
+      local.set(0.70, -0.40, 0.046).applyQuaternion(q);
+      d.position.set(s.x + local.x, 2.62 + local.y, s.z + local.z); d.updateMatrix();
+      leds.setMatrixAt(i, d.matrix);
+      d.position.set(s.x, 0, s.z); d.quaternion.identity(); d.updateMatrix();
+      mounts.setMatrixAt(i, d.matrix);
       this.tvSpots.push({ x: s.x, z: s.z, y: 2.05 });
-      const pl = new THREE.PointLight(0xbfe3ff, 3.2, 6.5, 2);
-      pl.position.set(s.x, 2.55, s.z - 0.35);
-      this.scene.add(pl);
-      this.tvLights.push(pl);
-      this.pointLights.push(pl);
+    });
+    for (const m of [bezels, screens, leds, mounts]) {
+      m.instanceMatrix.needsUpdate = true;
+      if (m.computeBoundingSphere) m.computeBoundingSphere();
+      this.group.add(m);
     }
     this.tvChannel = 0;
     this._drawTv(0);
@@ -1189,22 +1502,26 @@ export class HospitalDecor {
 
   update(dt) {
     if (!Number.isFinite(dt) || dt <= 0) return;
-    for (const f of this.fans) f.rotor.rotation.y += dt * f.speed;
+    if (document.hidden) return;
     const t = performance.now() * 0.001;
     // Ceiling is on in walk view and cinematic tour; hidden only in the
     // detached 3D / top overview cameras so the rooms stay visible there.
     const game = window.__game;
     const ov = game && game.overviewCamera;
-    if (this.ceilingGroup) this.ceilingGroup.visible = !(ov && ov.active && ov.presetName !== 'cinematic');
-    if (this.ceilingMat) this.ceilingMat.emissiveIntensity = 0.37 + Math.sin(t * 0.7) * 0.025;
-    for (const c of this.cctv) {
-      c.head.rotation.y = c.baseYaw + Math.sin(t * 0.5 + c.phase) * c.swing;
-      c.head.rotation.x = 0.17 + Math.sin(t * 0.37 + c.phase) * 0.06;
+    const topOverview = !!(ov && ov.active && ov.presetName !== 'cinematic');
+    if (this.ceilingGroup) this.ceilingGroup.visible = !topOverview;
+    this._updateCCTV(t);
+    // Redraw the 640x360 TV canvas at ~1.3 Hz instead of 5 Hz and skip it
+    // entirely while the lobby is not on screen (detached overview).
+    if (!topOverview) {
+      this.tvTimer += dt;
+      if (this.tvTimer >= 0.75) { this.tvTimer = 0; this._drawTv(t); }
     }
-    this.tvTimer += dt;
-    if (this.tvTimer >= 0.2) { this.tvTimer = 0; this._drawTv(t); }
-    for (const s of this.lightStrips) {
-      s.mat.emissiveIntensity = s.base + Math.sin(t * 0.9 + s.phase) * 0.22;
+    for (const f of this.fans) f.angle = (f.angle + dt * f.speed) % (Math.PI * 2);
+    if (this._fanBlades) this._updateFanBlades();
+    if (this._ledMat) {
+      const k = 0.94 + Math.sin(t * 0.9) * 0.06;
+      this._ledMat.color.setRGB(k, k, k);
     }
     for (const s of this.steamSprites) {
       const k = ((t * 0.5 + s.phase) % 1 + 1) % 1;

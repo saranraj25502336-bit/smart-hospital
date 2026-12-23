@@ -1,18 +1,18 @@
 // SM Smart Hospital - Third-person hospital exploration game bootstrap.
 import * as THREE from 'three';
-import { Environment, meshoptReady } from './environment.js?v=17';
+import { Environment, meshoptReady } from './environment.js?v=19';
 import { createHuman } from './character.js?v=5';
 import { Player } from './player.js?v=6';
 import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=23';
-import { WheelchairPair } from './wheelchair.js?v=5';
-import { WaitingPeople } from './waiting-people.js?v=8';
-import { HospitalDecor } from './decor.js?v=7';
+import { WheelchairPair } from './wheelchair.js?v=15';
+import { WaitingPeople } from './waiting-people.js?v=11';
+import { HospitalDecor } from './decor.js?v=10';
 import { InteractionSystem } from './interactions.js?v=10';
-import { EnhancedNPCSystem } from './npcs-enhanced.js?v=16';
-import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=19';
+import { EnhancedNPCSystem } from './npcs-enhanced.js?v=20';
+import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=21';
 import { AmbientAudio } from './audio.js?v=6';
 import { InputController } from './input.js?v=6';
-import { HospitalProps } from './props.js?v=18';
+import { HospitalProps } from './props.js?v=21';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
@@ -36,7 +36,9 @@ renderer.setClearColor(0xdfeaee, 1);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.88;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// PCFSoft is a 9-tap blur per shadowed fragment; standard PCF is much cheaper
+// on integrated GPUs and still looks soft at the small 512-1024 shadow maps.
+renderer.shadowMap.type = lowEndCpu ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xdce8ec);
@@ -47,7 +49,7 @@ scene.add(hemi);
 const keyLight = new THREE.DirectionalLight(0xfff8ee, 1.62);
 keyLight.position.set(24, 36, 18);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.mapSize.set(lowEndCpu ? 512 : 1024, lowEndCpu ? 512 : 1024);
 keyLight.shadow.camera.left = -40;
 keyLight.shadow.camera.right = 40;
 keyLight.shadow.camera.top = 38;
@@ -332,19 +334,24 @@ function setOverviewPreset(name) {
   audio.ui();
 }
 
-function applyQuality(q) {
-  state.quality = q;
-  // Auto keeps the frame rate fast on laptops and phones: lower pixel ratio
-  // and a smaller shadow map. High restores full sharpness.
-  let pr = Math.min(window.devicePixelRatio || 1, 1.25);
-  let sm = 1024;
-  if (q === 'balanced') { pr = Math.min(window.devicePixelRatio || 1, 1.0); sm = 512; }
-  else if (q === 'high') { pr = Math.min(window.devicePixelRatio || 1, 1.85); sm = 2048; }
-  else if (input && input.mobile) { pr = Math.min(window.devicePixelRatio || 1, 1.0); sm = 512; }
+function applyRenderSettings(pr, sm) {
   renderer.setPixelRatio(pr);
   if (keyLight.shadow.map) { keyLight.shadow.map.dispose(); keyLight.shadow.map = null; }
   keyLight.shadow.mapSize.set(sm, sm);
   resize();
+}
+
+function applyQuality(q) {
+  state.quality = q;
+  // Auto keeps the frame rate fast on laptops and phones: lower pixel ratio
+  // and a smaller shadow map. Low-core machines start straight on the lighter
+  // preset (native 1.0x, 512 shadow map) so the first seconds aren't sluggish.
+  let pr = Math.min(window.devicePixelRatio || 1, lowEndCpu ? 1.0 : 1.25);
+  let sm = lowEndCpu ? 512 : 1024;
+  if (q === 'balanced') { pr = Math.min(window.devicePixelRatio || 1, 1.0); sm = 512; }
+  else if (q === 'high') { pr = Math.min(window.devicePixelRatio || 1, 1.85); sm = 2048; }
+  else if (input && input.mobile) { pr = Math.min(window.devicePixelRatio || 1, 1.0); sm = 512; }
+  applyRenderSettings(pr, sm);
 }
 
 // --- adaptive performance guard -----------------------------------------------
@@ -355,31 +362,37 @@ let perfStage = 0;
 let perfClock = 0;
 // dt arrives as wall-clock time (not the frame-clamped sim step) so slow
 // machines still reach each checkpoint on time.
+// Keep the auto mode's internal step-down independent from the user-facing
+// quality select: changing the renderer settings here must not flip
+// state.quality away from 'auto' or the later stages would never run.
 function autoPerfGuard(dt) {
-  if (!state.started || state.paused || state.quality !== 'auto') return;
+  if (document.hidden || state.paused || state.quality !== 'auto') return;
+  if (!Number.isFinite(fpsSmooth) || fpsSmooth <= 0) return;
   perfClock += dt;
-  if (perfStage === 0 && perfClock > 4) {
+  // Ignore frames that were throttled while the tab was occluded/hidden.
+  if (dt > 0.4) return;
+  if (perfStage === 0 && perfClock > 2.5) {
     perfStage = 1;
     if (fpsSmooth < 34) {
-      applyQuality('balanced');
+      applyRenderSettings(Math.min(window.devicePixelRatio || 1, 1.0), 512);
       const q = $('set-quality');
       if (q) q.value = 'balanced';
     }
-  } else if (perfStage === 1 && perfClock > 10) {
+  } else if (perfStage === 1 && perfClock > 5.5) {
     perfStage = 2;
-    if (fpsSmooth < 24 && renderer.shadowMap.enabled) {
+    if (fpsSmooth < 28 && renderer.shadowMap.enabled) {
+      // Switching the light's castShadow off changes the shadow count in the
+      // lights state, which makes Three.js recompile affected materials on
+      // demand. The old full-scene material.needsUpdate storm froze for many
+      // frames at once, so it is intentionally gone.
       renderer.shadowMap.enabled = false;
+      renderer.shadowMap.autoUpdate = false;
       keyLight.castShadow = false;
-      scene.traverse((o) => {
-        if (!o.material) return;
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        for (const m of mats) m.needsUpdate = true;
-      });
     }
-  } else if (perfStage === 2 && perfClock > 16) {
+  } else if (perfStage === 2 && perfClock > 10) {
     perfStage = 3;
     // Last resort for very weak GPUs: render below native resolution.
-    if (fpsSmooth < 18) renderer.setPixelRatio(0.75);
+    if (fpsSmooth < 22) renderer.setPixelRatio(0.75);
   }
 }
 
@@ -566,9 +579,13 @@ function talkToNpc(npc) {
 const AUTO_GREET_ROLES = new Set(['doctor', 'nurse', 'receptionist', 'security']);
 const autoGreetAt = new Map();
 let autoGreetBlockUntil = 0;
+let _autoGreetScanAt = 0;
 function updateAutoGreet() {
   if (!state.started || state.paused || state.infoOpen || (overview && overview.active) || !enhancedNpcs || !player) return;
   const now = performance.now();
+  // Scanning the whole crowd for the nearest greeter doesn't need 60 Hz.
+  if (now - _autoGreetScanAt < 250) return;
+  _autoGreetScanAt = now;
   if (now < autoGreetBlockUntil) return;
   if (npcCaption && npcCaption.until > now) return;
   let near = null;
@@ -584,9 +601,13 @@ function updateAutoGreet() {
   talkToNpc(near);
 }
 
+let _npcOverlayAt = 0;
 function updateNpcOverlay() {
   if (!npcCaption) return;
-  if (performance.now() > npcCaption.until) {
+  const now = performance.now();
+  if (now - _npcOverlayAt < 33) return;
+  _npcOverlayAt = now;
+  if (now > npcCaption.until) {
     npcCaption = null;
     $('npc-caption')?.classList.add('hidden');
     $('npc-bubble')?.classList.add('hidden');
@@ -824,8 +845,13 @@ function renderCorridorPreview(dept) {
   });
 }
 
+let _deptLabelsAt = 0;
 function updateDeptLabels() {
   if (!nav.deptLabels || !nav.deptLabels.length || !player) return;
+  const now = performance.now();
+  // HTML label projection only needs ~30 Hz; the camera still moves at 60 FPS.
+  if (now - _deptLabelsAt < 33) return;
+  _deptLabelsAt = now;
   camera.getWorldDirection(_navCamDir);
   const w = window.innerWidth, h = window.innerHeight;
   const ovActive = !!(overview && overview.active);
@@ -1232,22 +1258,33 @@ function updateNavigation() {
   }
 
   const dirX = dx / (dWp || 1), dirZ = dz / (dWp || 1);
-  const fx = -Math.sin(tpc.yaw), fz = -Math.cos(tpc.yaw);
-  const rx = Math.cos(tpc.yaw), rz = -Math.sin(tpc.yaw);
-  const rel = Math.atan2(dirX * rx + dirZ * rz, dirX * fx + dirZ * fz);
-  const arrowEl = $('nav-arrow');
-  if (arrowEl) arrowEl.style.transform = 'rotate(' + (rel * 180 / Math.PI - 90).toFixed(1) + 'deg)';
-
   const goalDist = Math.hypot(nav.goal.x - p.x, nav.goal.z - p.z);
-  const remDist = computeRemainingDistance(p.x, p.z);
-  const distEl = $('nav-dist');
-  if (distEl) distEl.textContent = Math.max(1, Math.round(remDist)) + ' m';
+  // DOM text/rotation updates are throttled to ~12 Hz and skip redundant writes.
+  if (now - (nav._domAt || 0) > 80) {
+    nav._domAt = now;
+    const fx = -Math.sin(tpc.yaw), fz = -Math.cos(tpc.yaw);
+    const rx = Math.cos(tpc.yaw), rz = -Math.sin(tpc.yaw);
+    const rel = Math.atan2(dirX * rx + dirZ * rz, dirX * fx + dirZ * fz);
+    const arrowEl = $('nav-arrow');
+    if (arrowEl) {
+      const tf = 'rotate(' + (rel * 180 / Math.PI - 90).toFixed(1) + 'deg)';
+      if (tf !== nav._arrowTf) { arrowEl.style.transform = tf; nav._arrowTf = tf; }
+    }
 
-  const inst = computeTurnInstruction(p.x, p.z);
-  if (inst !== nav.lastInstruction) {
-    nav.lastInstruction = inst;
-    const instEl = $('nav-instruction');
-    if (instEl) instEl.textContent = inst;
+    const remDist = computeRemainingDistance(p.x, p.z);
+    const distTxt = Math.max(1, Math.round(remDist)) + ' m';
+    if (distTxt !== nav._distTxt) {
+      nav._distTxt = distTxt;
+      const distEl = $('nav-dist');
+      if (distEl) distEl.textContent = distTxt;
+    }
+
+    const inst = computeTurnInstruction(p.x, p.z);
+    if (inst !== nav.lastInstruction) {
+      nav.lastInstruction = inst;
+      const instEl = $('nav-instruction');
+      if (instEl) instEl.textContent = inst;
+    }
   }
 
   if (goalDist < 1.55) {
@@ -1547,8 +1584,11 @@ function simulate(dt, overrideMove) {
 }
 
 function frame() {
-  frameCount++;
   const dtRaw = tpcClock.getDelta();
+  // rAF is throttled to ~1 Hz in hidden/occluded tabs; skip updates entirely
+  // and don't let that fake "low FPS" fool the quality guard.
+  if (document.hidden || dtRaw > 0.5) return;
+  frameCount++;
   const dt = Math.min(dtRaw, 0.05);
   if (hospitalProps) hospitalProps.update(dt);
   if (hospitalDecor) hospitalDecor.update(dt);
@@ -1650,7 +1690,9 @@ function frame() {
       wheelchair.overviewActive = !!(overview && overview.active);
       if (!state.paused) wheelchair.update(dt, state.started ? player.pos : null);
     }
-    if (waitingPeople && !state.paused) waitingPeople.update(dt);
+    if (waitingPeople && !state.paused) {
+      waitingPeople.update(dt, (overview && overview.active) ? null : (state.started ? player.pos : null));
+    }
     renderer.render(scene, camera);
     drawCalls = renderer.info.render.calls;
     renderedTris = renderer.info.render.triangles;
@@ -1877,36 +1919,39 @@ async function boot() {
     window.__game.audio = audio;
 
     // The heavy cast (roaming staff/patients, wheelchair pair, seated lobby
-    // crowd) is built in the background while the player already sees the
-    // lobby, so the first paint and the playable scene arrive much sooner on
-    // slow machines. Every consumer guards on the systems' ready flags, so
+    // crowd) is built after the first playable frame, not during it. Starting
+    // these downloads a little later keeps the page responsive on slow links
+    // and low-end machines. Every consumer guards on the ready flags, so
     // update() calls are safe before each init() resolves.
-    enhancedNpcs = new EnhancedNPCSystem(scene, env, data, lowEndCpu ? 0.65 : 1);
+    enhancedNpcs = new EnhancedNPCSystem(scene, env, data, lowEndCpu ? 0.5 : 1);
     window.__game.npcsSystem = enhancedNpcs;
     wheelchair = new WheelchairPair(scene);
     window.__game.wheelchair = wheelchair;
     waitingPeople = new WaitingPeople(scene, env);
     window.__game.waitingPeople = waitingPeople;
-    Promise.allSettled([
-      enhancedNpcs.initialize(),
-      wheelchair.init(),
-      waitingPeople.init(),
-    ]).then((results) => {
-      results.forEach((r) => {
-        if (r.status === 'rejected') console.warn('Background cast step failed:', r.reason);
-      });
-      // Reserve the seated people's chairs so roaming NPCs leave them alone.
-      const navSeats = enhancedNpcs && enhancedNpcs.navGraph ? enhancedNpcs.navGraph.seats : null;
-      if (navSeats) {
-        for (const person of waitingPeople.people) {
-          const seat = navSeats.find((s) => !s.taken
-            && Math.abs(s.x - person.seat.x) < 0.35
-            && Math.abs(s.z - person.seat.z) < 0.35);
-          if (seat) seat.taken = waitingPeople;
+    const startBackgroundCast = () => {
+      Promise.allSettled([
+        enhancedNpcs.initialize(),
+        wheelchair.init(),
+        waitingPeople.init(),
+      ]).then((results) => {
+        results.forEach((r) => {
+          if (r.status === 'rejected') console.warn('Background cast step failed:', r.reason);
+        });
+        // Reserve the seated people's chairs so roaming NPCs leave them alone.
+        const navSeats = enhancedNpcs && enhancedNpcs.navGraph ? enhancedNpcs.navGraph.seats : null;
+        if (navSeats) {
+          for (const person of waitingPeople.people) {
+            const seat = navSeats.find((s) => !s.taken
+              && Math.abs(s.x - person.seat.x) < 0.35
+              && Math.abs(s.z - person.seat.z) < 0.35);
+            if (seat) seat.taken = waitingPeople;
+          }
         }
-      }
-      console.log('Main: Background lobby cast ready');
-    });
+        console.log('Main: Background lobby cast ready');
+      });
+    };
+    setTimeout(startBackgroundCast, lowEndCpu ? 2600 : 1400);
 
     const ui = {
       setPrompt,
@@ -1997,8 +2042,8 @@ async function boot() {
     state.ready = true;
     window.__game.ready = true;
     if (autoStart) startGame();
-    // Quietly warm the remaining character models after the game is on screen.
-    setTimeout(() => { characterLoader.preloadAll().catch(() => {}); }, 6000);
+    // Quietly warm any remaining character models only after the game settles.
+    setTimeout(() => { characterLoader.preloadAll().catch(() => {}); }, lowEndCpu ? 14000 : 9000);
   } catch (err) {
     console.error('Game failed to start', err);
     window.__game.error = String(err && err.message ? err.message : err);

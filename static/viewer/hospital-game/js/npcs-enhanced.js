@@ -3,7 +3,7 @@
 // role-based animations, and GLB character integration.
 
 import * as THREE from 'three';
-import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=19';
+import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=21';
 import { damp, dampAngle } from './collision.js?v=5';
 import { createHuman } from './character.js?v=5';
 
@@ -653,6 +653,11 @@ class EnhancedNPC {
     // Perception
     this.perceptionRadius = 8;
     this.lastPlayerInteraction = 0;
+    this.nearbyNPCs = [];
+    this._nearbyPool = [];
+    this._perceptionTimer = Math.random() * 0.35;
+    this._perceptionSkew = Math.random() * 0.18;
+    this.distanceToPlayer = 0;
 
     // Initial seated state for NPCs that spawn on a bench
     if (config.seat) {
@@ -791,8 +796,8 @@ class EnhancedNPC {
       }
     }
 
-    // Update perception
-    this._updatePerception(playerPos, allNPCs);
+    // Update perception (nearby-NPC scan is throttled to ~3 Hz per NPC)
+    this._updatePerception(dt, playerPos, allNPCs);
 
     // State machine
     this._updateStateMachine(dt, playerPos, allNPCs);
@@ -808,34 +813,56 @@ class EnhancedNPC {
     // Animation
     this._updateAnimation(dt);
 
-    // Character update (procedural pose + look-at). Far characters update
-    // every second frame to keep the frame rate fast on phones.
+    // Character update (procedural pose + look-at). Character animation is the
+    // most expensive CPU work on the page: skip it for culled characters and
+    // run mid-distance people at half rate (with matching dt). Nobody sees the
+    // hidden ones, so a quarter-rate update keeps their phase alive cheaply.
     this._animTick = (this._animTick || 0) + 1;
-    if (this.distanceToPlayer < 16 || (this._animTick & 1) === 0) {
-      this.character.update(this.distanceToPlayer < 16 ? dt : dt * 2);
+    const hidden = this.character.root.visible === false;
+    if (hidden) {
+      if ((this._animTick & 15) === 0) this.character.update(dt * 16);
+    } else if (this.distanceToPlayer < 16) {
+      this.character.update(dt);
+    } else if ((this._animTick & 1) === 0) {
+      this.character.update(dt * 2);
     }
   }
 
-  _updatePerception(playerPos, allNPCs) {
+  _updatePerception(dt, playerPos, allNPCs) {
     this.playerPosRef = playerPos;
-    // Player distance
+    // Player distance is needed by state/animation logic every frame (cheap).
     this.distanceToPlayer = Math.hypot(this.position.x - playerPos.x, this.position.z - playerPos.z);
 
-    // Nearby NPCs
-    this.nearbyNPCs = [];
+    this._perceptionTimer -= dt;
+    if (this._perceptionTimer > 0) return;
+    this._perceptionTimer = 0.32 + (this._perceptionSkew || 0);
+
+    // Nearby NPCs (reuse the array + entries so no garbage is produced)
+    const nearby = this.nearbyNPCs;
+    nearby.length = 0;
+    let used = 0;
     for (const other of allNPCs) {
       if (other === this) continue;
       const dist = Math.hypot(other.position.x - this.position.x, other.position.z - this.position.z);
       if (dist < this.perceptionRadius) {
-        this.nearbyNPCs.push({ npc: other, distance: dist });
+        let entry = this._nearbyPool[used];
+        if (!entry) {
+          entry = { npc: other, distance: dist };
+          this._nearbyPool[used] = entry;
+        } else {
+          entry.npc = other;
+          entry.distance = dist;
+        }
+        used++;
+        nearby.push(entry);
         this.knownNPCs.add(other.id);
         const fam = this.familiarity.get(other.id) || 0;
-        this.familiarity.set(other.id, Math.min(1, fam + 0.001));
+        if (fam < 1) this.familiarity.set(other.id, Math.min(1, fam + 0.016));
       }
     }
 
     // Sort by distance
-    this.nearbyNPCs.sort((a, b) => a.distance - b.distance);
+    nearby.sort((a, b) => a.distance - b.distance);
   }
 
   _updateStateMachine(dt, playerPos, allNPCs) {
@@ -2040,10 +2067,29 @@ export class EnhancedNPCSystem {
 
     // Weaker machines get a lighter crowd: fewer roaming staff/patients means
     // fewer skinned meshes and less AI per frame, at almost no visual cost.
+    // Core characters (stationary reception/security, per-department doctors,
+    // nurses and patients, chef, janitor) stay; anonymous wanderers are sampled
+    // down (~1 in 4 on a 4-core laptop) so the crowd really shrinks from ~61 to
+    // ~34 instead of every single-count config being kept at Math.max(1, ...).
     if (this.countBudget < 1) {
+      const keepEvery = Math.max(2, Math.round(1 / Math.max(0.12, this.countBudget * 0.45)));
+      let anonymousIndex = 0;
+      const kept = [];
       for (const c of configs) {
-        c.count = Math.max(1, Math.round((c.count || 1) * this.countBudget));
+        const core = !!(c.stationary || c.department || c.positions
+          || c.role === NPC_ROLES.CHEF || c.role === NPC_ROLES.JANITOR
+          || c.role === NPC_ROLES.RECEPTIONIST);
+        if (core) {
+          const n = c.count || 1;
+          c.count = Math.max(1, Math.round(n * Math.min(1, this.countBudget + 0.5)));
+          kept.push(c);
+        } else if ((anonymousIndex++ % keepEvery) === 0) {
+          c.count = Math.max(1, Math.floor((c.count || 1) * this.countBudget));
+          kept.push(c);
+        }
       }
+      configs.length = 0;
+      configs.push(...kept);
     }
     return configs;
   }
@@ -2242,6 +2288,10 @@ export class EnhancedNPCSystem {
         placed.push({ x: npc.position.x, z: npc.position.z });
         this.npcs.push(npc);
         this.group.add(character.root);
+        // Yield a macrotask after each spawn. Cached character creation resolves
+        // in microtasks, so without this every NPC skeleton clone runs in one
+        // long task and freezes a frame for hundreds of milliseconds.
+        await new Promise((resolve) => setTimeout(resolve, 0));
       }
     }
 
@@ -2340,13 +2390,13 @@ export class EnhancedNPCSystem {
     const showAll = !started || !!(g && g.overviewActive);
     const maxDist2 = (g && g.state && g.state.mobile) ? 20 * 20 : 26 * 26;
     for (const npc of this.npcs) {
-      npc.update(dt, playerPos, this.npcs);
       const root = npc.character && npc.character.root;
       if (root) {
         const dx = npc.position.x - playerPos.x;
         const dz = npc.position.z - playerPos.z;
         root.visible = showAll || (dx * dx + dz * dz) < maxDist2;
       }
+      npc.update(dt, playerPos, this.npcs);
     }
 
     // Grounding shadows under the player + every visible character.
@@ -2425,11 +2475,17 @@ export class EnhancedNPCSystem {
   }
 
   getCircles() {
-    return this.npcs.map(npc => ({
-      x: npc.position.x,
-      z: npc.position.z,
-      radius: 0.5,
-    }));
+    // Reused array/objects: this runs every simulation step for player collision.
+    if (!this._circles) this._circles = [];
+    const arr = this._circles;
+    for (let i = 0; i < this.npcs.length; i++) {
+      const npc = this.npcs[i];
+      let c = arr[i];
+      if (!c) { c = arr[i] = { x: 0, z: 0, radius: 0.5 }; }
+      c.x = npc.position.x; c.z = npc.position.z; c.radius = 0.5;
+    }
+    arr.length = this.npcs.length;
+    return arr;
   }
 
   // Cleanup
