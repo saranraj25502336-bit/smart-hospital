@@ -304,23 +304,9 @@ hospital-system/
 ├── static/
 │   ├── css/                        # Stylesheets
 │   ├── js/                         # JavaScript files
-│   ├── images/                     # Images
-│   └── uploads/                    # Uploaded files
-├── templates/                      # HTML templates
-│   ├── index.html
-│   ├── register.html
-│   ├── dashboard.html
-│   ├── appointments.html
-│   ├── doctor_dashboard.html
-│   ├── doctor_patient.html
-│   ├── find_patient.html
-│   ├── admin_login.html
-│   ├── admin_train.html
-│   ├── 404.html
-│   ├── 500.html
-│   └── partials/                   # Reusable template parts
-└── api/                            # PHP API (legacy)
-    └── chat.php
+│   ├── uploads/                    # Uploaded files
+│   └── viewer/                     # 3D hospital game and assets
+└── templates/                      # HTML templates
 ```
 
 ---

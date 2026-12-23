@@ -6,6 +6,11 @@
   <title>SM Smart Hospital · 3D Explorer</title>
   <link rel="icon" href="/static/img/logo-smart-hospital.png">
   <link rel="preload" href="/hospital-model" as="fetch" crossorigin="anonymous">
+  <link rel="modulepreload" href="/static/viewer/hospital-game/vendor/three/three.module.js">
+  <link rel="modulepreload" href="/static/viewer/hospital-game/vendor/three/addons/loaders/GLTFLoader.js">
+  <link rel="modulepreload" href="/static/viewer/hospital-game/vendor/three/addons/libs/meshopt_decoder.module.js">
+  <link rel="modulepreload" href="/static/viewer/hospital-game/vendor/three/addons/utils/BufferGeometryUtils.js">
+  <link rel="modulepreload" href="/static/viewer/hospital-game/vendor/three/addons/utils/SkeletonUtils.js">
   <link rel="stylesheet" href="/static/viewer/hospital-game/styles.css?v=12">
   <script type="importmap">
   {
@@ -261,7 +266,7 @@
     <p id="loading-text">Loading SM Smart Hospital model…</p>
   </div>
 
-  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=73"></script>
+  <script type="module" src="/static/viewer/hospital-game/js/main.js?v=75"></script>
 </body>
 </html>
 

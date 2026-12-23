@@ -28,9 +28,9 @@ if len(sys.argv) > 1:
     sys.exit(0)
 
 for p in [
-    'static/models/hospital/05_general_medicine/doctor_consultation_room.glb',
-    'static/models/hospital/08_imaging/xray_imaging_room.glb',
-    'static/models/hospital/01_building/hospital_building_exterior.glb',
+    'static/models/new/car-kit-ambulance.glb',
+    'static/models/new/q-animals-2-Cat.glb',
+    'static/models/new/wr_waiting_chair.glb',
 ]:
     names(p)
 

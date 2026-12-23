@@ -41,7 +41,7 @@
 | S9 | app.py | all POST APIs | No CSRF token (only SameSite=Lax). | CSRF token middleware - Phase 1.1. | High | PLANNED |
 | S10 | app.py | `/doctor/update-patient`, `/add-prescription`, `/doctor/patient/<id>`, `/api/records/<id>` | Any doctor can view/update ANY patient - no boundary between doctors. | Role/permission checks keyed to assigned patients. | High | PLANNED |
 | S11 | app.py | `register()` | No registration rate limit; duplicate face registration is detected but API not throttled. | Rate limit + optional captcha. | Medium | PLANNED |
-| S12 | config.php / config.py | API keys | Working Groq key hardcoded in `config.php` inside the repo. | Move to env vars only (.env is gitignored). | Medium | PARTIAL |
+| S12 | config.py | API keys | Legacy PHP `config.php` with a hardcoded key was removed; Flask reads `GROQ_API_KEY` from environment only. | Keep secrets in env vars only (.env is gitignored). | Medium | FIXED |
 | S13 | .env | secret key | Default `change-this-to-a-random-secret-key`. | Generate a strong SECRET_KEY. | Medium | ACTION REQUIRED |
 | S14 | templates + chatbot.js | chat rendering | Old bubbles used innerHTML with raw text (XSS). | New shared chatbot.js escapes HTML and only applies safe formatting. | High | FIXED |
 | S15 | app.py | cookies | HttpOnly + SameSite=Lax set; Secure only when not DEBUG. | Keep Secure in production behind HTTPS; document. | Medium | DOC |
@@ -112,7 +112,7 @@
 
 ## External credentials / hardware still required
 
-- Groq API key (working key in `config.php` / `.env`).
+- Groq API key (environment variable `GROQ_API_KEY` in `.env`).
 - SMTP + Fast2SMS credentials for real notifications (optional, disabled by default).
 - Camera for face enrollment / recognition (test on real device).
 - HTTPS certificate for production.

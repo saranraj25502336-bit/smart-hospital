@@ -16,7 +16,6 @@ Run: `python tests/test_smart_checkin.py` (also pytest-compatible)
 **Result: 7 / 7 PASS (0 failed)** · Test data is cleaned up after each run.
 
 ## Manual / live verification performed during development
-- PHP lint: `api/chat.php`, `config.php` — no syntax errors.
 - Python syntax (AST) on `app.py`, `database.py`, `chatbot.py`, all `modules/*`, `tests/*`.
 - Migrations 001 + 002: idempotent, **33 statements / 0 failed** on final run.
 - Live Groq chatbot: short, **bold-key-answer** replies in English and Hindi (+ earlier Tamil/Spanish).

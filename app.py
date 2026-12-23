@@ -85,7 +85,7 @@ def _map_is_not_rate_limited():
     """
     path = request.path
     return (path == '/map' or path.startswith('/api/map')
-            or path == '/simulation' or path.startswith('/api/simulation')
+            or path == '/simulation'
             or path == '/hospital' or path == '/hospital-model'
             or path.startswith('/static/')
             or path == '/healthz')
@@ -106,6 +106,37 @@ app.register_blueprint(calls_bp)
 app.register_blueprint(voice_booking_bp)
 app.register_blueprint(voice_receptionist_bp)
 app.after_request(add_security_headers)
+
+
+# Serve pre-compressed .glb.gz files for static GLB models. The browser decodes
+# Content-Encoding: gzip transparently, so GLTFLoader keeps using the normal
+# .glb URL while transfer sizes drop (props ~3.8 MB -> 2.5 MB).
+_ORIGINAL_STATIC_VIEW = app.view_functions.get('static')
+
+
+def _serve_static_precompressed(filename):
+    if _ORIGINAL_STATIC_VIEW is None:
+        from flask import abort
+        abort(404)
+    if filename.lower().endswith('.glb'):
+        accepts_gzip = 'gzip' in (request.headers.get('Accept-Encoding') or '').lower()
+        gz_path = os.path.join(app.static_folder, filename + '.gz')
+        if accepts_gzip and os.path.isfile(gz_path):
+            response = send_from_directory(
+                app.static_folder,
+                filename + '.gz',
+                mimetype='model/gltf-binary',
+                conditional=True,
+                max_age=604800,
+            )
+            response.headers['Content-Encoding'] = 'gzip'
+            response.headers['Vary'] = 'Accept-Encoding'
+            return response
+    return _ORIGINAL_STATIC_VIEW(filename=filename)
+
+
+if _ORIGINAL_STATIC_VIEW is not None:
+    app.view_functions['static'] = _serve_static_precompressed
 
 
 @app.context_processor

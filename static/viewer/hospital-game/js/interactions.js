@@ -12,35 +12,22 @@ export class InteractionSystem {
     this.decor = decor;
     this.props = props;
     this.items = [];
+    this.baseItems = [];
     this.current = null;
     this.time = 0;
 
     // Doors
     for (const d of env.doors) {
-      this.items.push({
+      this.baseItems.push({
         id: 'door_' + d.code, type: 'door', dept: d.code, name: d.name,
         x: d.x, z: d.z, y: 1.55, radius: 2.05, color: '#0f766e', door: d,
       });
     }
     // Equipment, info points and counters from game_data.json
     for (const it of data.interactables) {
-      this.items.push(Object.assign({}, it));
+      this.baseItems.push(Object.assign({}, it));
     }
-    // Interactive campus props (ambulance siren, parked car horn, lobby cat).
-    if (props && props.interactables) {
-      for (const extra of props.interactables) {
-        this.items.push(Object.assign({}, extra));
-      }
-    }
-    // Lobby TVs can be switched on / off and change channel with E.
-    if (decor && decor.tvSpots) {
-      decor.tvSpots.forEach((spot, i) => {
-        this.items.push({
-          id: 'tv_lobby_' + i, type: 'tv', name: 'Lobby TV', prompt: 'Switch lobby TV channel',
-          x: spot.x, z: spot.z, y: spot.y || 2.05, radius: 2.8, color: '#6366f1',
-        });
-      });
-    }
+    this.refreshDynamicItems();
 
     // Shared floating interaction marker (billboard ring)
     const ringGeo = new THREE.TorusGeometry(0.23, 0.024, 6, 24);
@@ -50,6 +37,29 @@ export class InteractionSystem {
     this.marker.visible = false;
     this.marker.frustumCulled = false;
     scene.add(this.marker);
+  }
+
+  // Props and decor are streamed in after the first frame; rebuild the extra
+  // interaction points (ambulance/cat/cars/TVs) when they finish loading.
+  refreshDynamicItems() {
+    const items = this.baseItems.map((it) => Object.assign({}, it));
+    // Interactive campus props (ambulance siren, parked car horn, lobby cat).
+    if (this.props && this.props.interactables) {
+      for (const extra of this.props.interactables) {
+        items.push(Object.assign({}, extra));
+      }
+    }
+    // Lobby TVs can be switched on / off and change channel with E.
+    if (this.decor && this.decor.tvSpots) {
+      this.decor.tvSpots.forEach((spot, i) => {
+        items.push({
+          id: 'tv_lobby_' + i, type: 'tv', name: 'Lobby TV', prompt: 'Switch lobby TV channel',
+          x: spot.x, z: spot.z, y: spot.y || 2.05, radius: 2.8, color: '#6366f1',
+        });
+      });
+    }
+    this.items = items;
+    this.current = null;
   }
 
   update(dt, playerPos, camObj) {

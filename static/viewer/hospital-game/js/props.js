@@ -12,7 +12,6 @@ const PROP_ROOT = '/static/models/new/';
 const PROP_VERSION = '2';
 
 export const PROP_FILES = [
-  '3d-grass-mat.glb',
   'avatar-show-Arm_Chair.glb',
   'avatar-show-Long_Chair.glb',
   'avatar-show-Spectator_Chair.glb',
@@ -299,19 +298,15 @@ export class HospitalProps {
   async load() {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    const GRASS_FILE = '3d-grass-mat.glb';
     const results = await Promise.allSettled(
-      PROP_FILES.map((file) => {
-        // The 1.7 MB / 18k-triangle grass mat is no longer downloaded: the
-        // lawns use a lightweight tiled texture (see _addGrassGround).
-        if (file === GRASS_FILE) return Promise.resolve(null);
-        return loader.loadAsync(PROP_ROOT + encodeURIComponent(file) + '?v=' + PROP_VERSION);
-      })
+      PROP_FILES.map((file) =>
+        loader.loadAsync(PROP_ROOT + encodeURIComponent(file) + '?v=' + PROP_VERSION)
+      )
     );
     results.forEach((res, i) => {
       const file = PROP_FILES[i];
       if (res.status === 'fulfilled') {
-        if (res.value) this.loaded[file] = res.value;
+        this.loaded[file] = res.value;
       } else {
         this.errors.push({ file, message: String(res.reason && res.reason.message ? res.reason.message : res.reason) });
         console.error('[HospitalProps] Failed to load ' + file, res.reason);
@@ -719,7 +714,7 @@ export class HospitalProps {
         return beacon;
       };
       this.beacons.push({ red: addBeacon(redMat, -0.42), blue: addBeacon(blueMat, 0.42) });
-    } else if (/(sedan|perodua|suv|taxi)/i.test(file)) {
+    } else if (/(sedan|suv|taxi)/i.test(file)) {
       this.interactables.push({
         id: 'car_' + this.placed.length, type: 'car', dept: 'PUB',
         name: 'Parked car', prompt: 'Honk the car horn',

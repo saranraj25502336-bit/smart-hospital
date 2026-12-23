@@ -1,5 +1,5 @@
 """Read-only GLB inspector: reports bbox size, mesh/material/texture stats, animations
-and compression extensions for every .glb under static/models/hospital."""
+and compression extensions for every .glb under static/models."""
 import json
 import os
 import struct
@@ -55,7 +55,7 @@ def transform(m, p):
 
 
 def main():
-    root = sys.argv[1] if len(sys.argv) > 1 else 'static/models/hospital'
+    root = sys.argv[1] if len(sys.argv) > 1 else 'static/models'
     for dirpath, _dirs, files in sorted(os.walk(root)):
         for name in sorted(files):
             if not name.lower().endswith('.glb'):

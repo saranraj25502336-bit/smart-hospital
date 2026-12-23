@@ -7,12 +7,12 @@ import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './came
 import { WheelchairPair } from './wheelchair.js?v=15';
 import { WaitingPeople } from './waiting-people.js?v=11';
 import { HospitalDecor } from './decor.js?v=10';
-import { InteractionSystem } from './interactions.js?v=10';
+import { InteractionSystem } from './interactions.js?v=11';
 import { EnhancedNPCSystem } from './npcs-enhanced.js?v=20';
 import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=21';
 import { AmbientAudio } from './audio.js?v=6';
 import { InputController } from './input.js?v=6';
-import { HospitalProps } from './props.js?v=21';
+import { HospitalProps } from './props.js?v=22';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
@@ -1728,6 +1728,7 @@ function teleport(x, z, yaw) {
 
 window.__game = {
   ready: false,
+  dressingReady: false,
   error: null,
   get started() { return state.started; },
   get paused() { return state.paused; },
@@ -1862,21 +1863,13 @@ async function boot() {
     env = new Environment(scene, renderer);
     window.__game.env = env;
 
-    // Load the new décor props concurrently with the hospital shell; collision
-    // proxies are appended to env.boxes before the NPC NavGraph is built.
+    // Build the prop/decor managers now (cheap) but defer their downloads until
+    // the first playable frame. That keeps several MB of furniture/posters off
+    // the critical path to the hospital opening.
     hospitalProps = new HospitalProps(scene, env);
     window.__game.props = hospitalProps;
-    const propsPromise = hospitalProps.load().catch((err) => {
-      console.warn('Main: Hospital props unavailable:', err);
-    });
-
-    // Wall posters, top-doctor boards, coloured lights, fans and the clear
-    // central walkway are built alongside the props (before the NPC nav grid).
     hospitalDecor = new HospitalDecor(scene, env, renderer);
     window.__game.decor = hospitalDecor;
-    const decorPromise = hospitalDecor.init().catch((err) => {
-      console.warn('Main: Hospital decor unavailable:', err);
-    });
 
     loadingText.textContent = 'Loading hospital model…';
     // Only the player model is needed at start. Loading all ~30 character GLBs
@@ -1910,9 +1903,9 @@ async function boot() {
     overview = new CinematicOverviewCamera(camera);
     window.__game.overviewCamera = overview;
 
-    await Promise.all([propsPromise, decorPromise]);
     // The shell model is loaded now, so clear the centre-walkway benches from
-    // both the scene and the collision boxes before the NPC nav grid is built.
+    // both the scene and the collision boxes before the first frame and before
+    // the deferred props/decor (and NPC nav grid) are built.
     hospitalDecor.removeWalkwayFurniture();
 
     audio = new AmbientAudio();
@@ -1951,7 +1944,6 @@ async function boot() {
         console.log('Main: Background lobby cast ready');
       });
     };
-    setTimeout(startBackgroundCast, lowEndCpu ? 2600 : 1400);
 
     const ui = {
       setPrompt,
@@ -2041,6 +2033,27 @@ async function boot() {
     loadingEl.classList.add('hidden');
     state.ready = true;
     window.__game.ready = true;
+
+    // Stream furniture, wall art, ceiling details and exterior props after the
+    // hospital is already open. Their collision boxes/TVs are merged into the
+    // live interaction system before the background cast builds its nav grid.
+    const dressingPromise = Promise.all([
+      hospitalProps.load().catch((err) => {
+        console.warn('Main: Hospital props unavailable:', err);
+      }),
+      hospitalDecor.init().catch((err) => {
+        console.warn('Main: Hospital decor unavailable:', err);
+      }),
+    ]).then(() => {
+      hospitalDecor.removeWalkwayFurniture();
+      if (interactions) interactions.refreshDynamicItems();
+      window.__game.dressingReady = true;
+    });
+    const castDelay = lowEndCpu ? 2600 : 1400;
+    setTimeout(() => {
+      dressingPromise.then(startBackgroundCast);
+    }, castDelay);
+
     if (autoStart) startGame();
     // Quietly warm any remaining character models only after the game settles.
     setTimeout(() => { characterLoader.preloadAll().catch(() => {}); }, lowEndCpu ? 14000 : 9000);

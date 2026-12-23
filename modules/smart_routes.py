@@ -768,15 +768,6 @@ def simulation_page():
     return redirect('/hospital')
 
 
-@smart_bp.route('/api/simulation/state')
-def api_simulation_state():
-    """Today's queue, departments and corridor graph for the 3D simulation."""
-    from modules import simulation
-    response = jsonify(simulation.state())
-    response.headers['Cache-Control'] = 'no-store'
-    return response
-
-
 @smart_bp.route('/api/map/<int:department_id>')
 def api_hospital_map(department_id):
     """Route, floor data and directions from a start point to a department."""

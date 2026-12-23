@@ -29,7 +29,6 @@ modules/
   call_routes.py, call_jobs.py, callgate_service.py   Call automation
   checkin_service.py, routing_engine.py, queue_management.py, qr_service.py
   audit.py, analytics.py, journey.py, realtime.py, hospital_map.py
-  simulation.py, tts_service.py
 notifications.py            SMS / email notifications
 chatbot.py                  Medical chatbot + Whisper transcription helpers
 face_*.py, recognition_service.py, hf_face_client.py   Optional face feature

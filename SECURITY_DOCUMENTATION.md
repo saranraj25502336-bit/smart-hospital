@@ -30,9 +30,8 @@
 1. Set strong `SECRET_KEY` and change default admin password (`admin123`).
 2. Change every doctor's default password `doctor123`.
 3. Store admin password as a bcrypt hash in env (`ADMIN_PASSWORD_HASH`) instead of plaintext.
-4. Move the Groq key out of `config.php` into environment only.
-5. Enable HTTPS (see DEPLOYMENT_GUIDE.md) so `Secure` cookies apply.
-6. Encrypt face templates at rest and enforce biometric consent capture during enrollment.
-7. Add CAPTCHA/rate-limit on public registration.
-8. Add per-patient doctor authorization boundaries (doctor ↔ assigned patients) — currently any logged-in
+4. Enable HTTPS (see DEPLOYMENT_GUIDE.md) so `Secure` cookies apply.
+5. Encrypt face templates at rest and enforce biometric consent capture during enrollment.
+6. Add CAPTCHA/rate-limit on public registration.
+7. Add per-patient doctor authorization boundaries (doctor ↔ assigned patients) — currently any logged-in
    doctor can view any patient via `/doctor/patient/<id>` and `/api/records/<id>`.

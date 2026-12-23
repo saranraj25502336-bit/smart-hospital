@@ -1,6 +1,6 @@
-/* Shows the new MediCare AI simulation inside the "Getting there" card.
- * The 2D and 3D views share one card, and the 3D view is the same
- * /simulation page used by staff (no second 3D implementation).
+/* Shows the live 3D hospital simulation inside the "Getting there" card.
+ * The 2D and 3D views share one card; the 3D view is the same /hospital
+ * page used by staff (no second 3D implementation).
  */
 (function () {
     'use strict';
@@ -17,7 +17,7 @@
     var iframe = null;
 
     function simulationUrl() {
-        return '/simulation?embed=1' + (deptId ? '&dept=' + encodeURIComponent(deptId) : '');
+        return '/hospital?embed=1' + (deptId ? '&dept=' + encodeURIComponent(deptId) : '');
     }
 
     function ensureFrame() {
