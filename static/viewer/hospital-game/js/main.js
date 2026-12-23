@@ -7,12 +7,12 @@ import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './came
 import { WheelchairPair } from './wheelchair.js?v=15';
 import { WaitingPeople } from './waiting-people.js?v=11';
 import { HospitalDecor } from './decor.js?v=11';
-import { InteractionSystem } from './interactions.js?v=11';
+import { InteractionSystem } from './interactions.js?v=12';
 import { EnhancedNPCSystem } from './npcs-enhanced.js?v=20';
-import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=21';
+import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=22';
 import { AmbientAudio } from './audio.js?v=6';
-import { InputController } from './input.js?v=6';
-import { HospitalProps } from './props.js?v=23';
+import { InputController } from './input.js?v=7';
+import { HospitalProps } from './props.js?v=24';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
@@ -123,6 +123,7 @@ const state = {
   paused: false,
   infoOpen: false,
   quality: 'auto',
+  goto: null,
   idleTime: 0,
   location: { name: 'Main Lobby', color: '#8FD3C1' },
 };
@@ -301,6 +302,7 @@ function updateOverviewUI() {
 
 function enterOverview(preset = 'full') {
   if (!overview || !player || !state.started) return;
+  state.goto = null;
   if (state.infoOpen) closeInfo();
   if (state.paused) {
     state.paused = false;
@@ -1098,6 +1100,7 @@ function setNavTarget(code, silent) {
   if (!data || !player) return null;
   const dept = (data.departments || []).find(d => d.code === code);
   if (!dept) return null;
+  state.goto = null;
   $('arrival-banner')?.classList.add('hidden');
   if (overview && overview.active) exitOverview({ requestPointer: false, silent: true });
 
@@ -1163,6 +1166,7 @@ function setNavTarget(code, silent) {
 }
 
 function clearNavigation() {
+  state.goto = null;
   nav.dept = null;
   nav.goal = null;
   nav.path = [];
@@ -1520,6 +1524,7 @@ function startGame() {
 
 function openPause() {
   if (!state.started || state.paused) return;
+  state.goto = null;
   if (state.infoOpen) closeInfo();
   if (overview && overview.active) exitOverview({ requestPointer: false, silent: true });
   state.paused = true;
@@ -1564,6 +1569,188 @@ function respawn() {
   updateLocation();
 }
 
+// --- click / tap interaction --------------------------------------------------
+// One click or tap on the 3D view can: talk to a person, use a door or object,
+// pick a department (shows the route) or walk to a spot on the floor. It uses
+// the same navigation graph and interaction system as the keyboard, so it adds
+// no extra models or downloads.
+const _tapRay = new THREE.Raycaster();
+const _tapNDC = new THREE.Vector2();
+const _tapPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _tapHit = new THREE.Vector3();
+const _tapProj = new THREE.Vector3();
+
+function projectToScreen(x, y, z) {
+  _tapProj.set(x, y, z);
+  const dist = _tapProj.distanceTo(camera.position);
+  _tapProj.project(camera);
+  if (_tapProj.z > 1 || _tapProj.z < -1) return null;
+  return {
+    x: (_tapProj.x * 0.5 + 0.5) * window.innerWidth,
+    y: (-_tapProj.y * 0.5 + 0.5) * window.innerHeight,
+    dist,
+  };
+}
+
+function buildWalkPath(tx, tz) {
+  if (!enhancedNpcs || !enhancedNpcs.navGraph || !player) return null;
+  let raw = null;
+  try { raw = enhancedNpcs.navGraph.findPath(player.pos.x, player.pos.z, tx, tz); } catch (err) { raw = null; }
+  if (!raw || !raw.length) return null;
+  const path = simplifyNavPath(raw).filter((p) => Math.hypot(p.x - tx, p.z - tz) > 0.35);
+  path.push({ x: tx, z: tz });
+  return path;
+}
+
+function startGoto(tx, tz, onArrive) {
+  const path = buildWalkPath(tx, tz);
+  if (!path) {
+    toast('No walking route to that spot from here.');
+    return false;
+  }
+  state.goto = { path, onArrive: onArrive || null };
+  return true;
+}
+
+// Returns a camera-relative move vector (or null when the walk has ended).
+function stepGoto() {
+  const g = state.goto;
+  if (!g || !player || !tpc) return null;
+  const p = player.pos;
+  while (g.path.length > 1 && Math.hypot(g.path[0].x - p.x, g.path[0].z - p.z) < 0.55) g.path.shift();
+  const wp = g.path[0];
+  const dx = wp.x - p.x, dz = wp.z - p.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 0.42) {
+    state.goto = null;
+    if (g.onArrive) g.onArrive();
+    return null;
+  }
+  const dirX = dx / dist, dirZ = dz / dist;
+  const yaw = tpc.controlYaw;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const forward = dirX * fx + dirZ * fz;
+  const right = dirX * rx + dirZ * rz;
+  // Slow down near the end point so the player stops cleanly on the spot.
+  const scale = dist < 1.2 ? Math.max(0.35, dist / 1.2) : 1;
+  return { forward: forward * scale, right: right * scale, sprint: false, jump: false };
+}
+
+function toggleDoorFromTap(door) {
+  if (!door || !env) return;
+  if (door.open) {
+    if (!env.closeDoor(door, player.pos)) { toast('Step clear of the doorway before you close the door.'); audio.ui(); return; }
+    audio.door(false);
+  } else {
+    env.toggleDoor(door);
+    audio.door(true);
+  }
+}
+
+function handleSceneTap(clientX, clientY) {
+  if (!state.started || state.paused || state.infoOpen || !player || !tpc) return;
+  if (overview && overview.active) return;
+  const mobile = !!(input && input.mobile);
+  let best = null;
+  const consider = (kind, ref, sx, sy, z, hitDist, limit) => {
+    if (!sx) return;
+    const screenD = Math.hypot(sx - clientX, sy - clientY);
+    if (screenD > limit) return;
+    if (!best || screenD < best.screenD) best = { kind, ref, dist: hitDist, screenD };
+  };
+
+  if (enhancedNpcs && enhancedNpcs.npcs) {
+    for (const npc of enhancedNpcs.npcs) {
+      const root = npc.character && npc.character.root;
+      if (!root || root.visible === false || !npc.position) continue;
+      const pr = projectToScreen(npc.position.x, 1.05, npc.position.z);
+      if (!pr) continue;
+      consider('npc', npc, pr.x, pr.y, pr.z, pr.dist, mobile ? 46 : 36);
+    }
+  }
+  if (env && env.doors) {
+    for (const door of env.doors) {
+      const pr = projectToScreen(door.x, 1.35, door.z);
+      if (!pr) continue;
+      consider('door', door, pr.x, pr.y, pr.z, pr.dist, mobile ? 44 : 34);
+    }
+  }
+  if (interactions && interactions.items) {
+    for (const it of interactions.items) {
+      const pr = projectToScreen(it.x, it.y || 1.3, it.z);
+      if (!pr) continue;
+      consider('item', it, pr.x, pr.y, pr.z, pr.dist, mobile ? 40 : 30);
+    }
+  }
+
+  if (best) {
+    if (best.kind === 'npc') {
+      const npc = best.ref;
+      if (best.dist <= 3.2) talkToNpc(npc);
+      else startGoto(npc.position.x, npc.position.z, () => {
+        if (npc.position && player && Math.hypot(npc.position.x - player.pos.x, npc.position.z - player.pos.z) < 4.2) talkToNpc(npc);
+      });
+      return;
+    }
+    if (best.kind === 'door') {
+      const door = best.ref;
+      if (best.dist <= 2.7) toggleDoorFromTap(door);
+      else {
+        const side = door.side || 1;
+        startGoto(door.x, door.z - side * 1.15, () => toggleDoorFromTap(door));
+      }
+      return;
+    }
+    if (best.kind === 'item') {
+      const it = best.ref;
+      const radius = it.radius || 2.4;
+      if (best.dist <= radius) {
+        interactions.activate(it, player.pos);
+        interactions.update(0, player.pos, tpc);
+      } else {
+        const d = Math.max(0.01, Math.hypot(it.x - player.pos.x, it.z - player.pos.z));
+        const stop = Math.max(0.2, d - (radius - 0.6)) / d;
+        const tx = player.pos.x + (it.x - player.pos.x) * stop;
+        const tz = player.pos.z + (it.z - player.pos.z) * stop;
+        startGoto(tx, tz, () => interactions.activate(it, player.pos));
+      }
+      return;
+    }
+  }
+
+  // Ground hit: department room -> show route and walk to the door;
+  // anywhere else -> walk to that floor spot with the nav graph.
+  const rect = canvas.getBoundingClientRect();
+  _tapNDC.set(
+    ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+    -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
+  );
+  _tapRay.setFromCamera(_tapNDC, camera);
+  if (!_tapRay.ray.intersectPlane(_tapPlane, _tapHit)) return;
+  const wx = _tapHit.x, wz = _tapHit.z;
+  if (Math.abs(wx) > 34.2 || wz < -27.2 || wz > 21.2) return;
+
+  const dept = (data && data.departments ? data.departments : []).find(
+    (d) => Math.abs(wx - d.cx) <= 7.62 && Math.abs(wz - d.cz) <= 4.88
+  );
+  if (dept) {
+    const code = setNavTarget(dept.code);
+    if (code && nav.goal && nav.path && nav.path.length) {
+      const path = nav.path.map((p) => ({ x: p.x, z: p.z }));
+      path.push({ x: nav.goal.x, z: nav.goal.z });
+      state.goto = { path, onArrive: null };
+    }
+    return;
+  }
+
+  if (!enhancedNpcs || !enhancedNpcs.navGraph) {
+    toast('Navigation is still loading — try again in a moment.');
+    return;
+  }
+  startGoto(wx, wz, null);
+}
+
 // --- per-frame update ---------------------------------------------------------
 function simulate(dt, overrideMove) {
   if (!env || !player || !tpc) return;
@@ -1573,7 +1760,17 @@ function simulate(dt, overrideMove) {
     tpc.update(dt, player.pos, env.getBoxes());
     return;
   }
-  const move = overrideMove || input.getMove();
+  let move = overrideMove || input.getMove();
+  if (!overrideMove && state.goto) {
+    // Any manual movement key / joystick takes control back from click-to-walk.
+    const manual = Math.abs(move.forward) > 0.05 || Math.abs(move.right) > 0.05;
+    if (manual) {
+      state.goto = null;
+    } else {
+      const auto = stepGoto();
+      if (auto) move = auto;
+    }
+  }
   const jump = overrideMove ? !!overrideMove.jump : input.consumePress('jump');
   if (!overrideMove) move.jump = jump;
   if (jump && player.grounded) audio.jump();
@@ -1652,6 +1849,7 @@ function frame() {
         const move = input.getMove();
         overview.pan(move.forward, move.right, dt, move.sprint);
         input.consumePress('interact');
+        input.consumeTap();
         // Space pauses / resumes the cinematic tour (glide to a stop, not a cut).
         if (input.consumePress('jump') && overview.presetName === 'cinematic') {
           overview.toggleTourPause();
@@ -1679,6 +1877,12 @@ function frame() {
           input.consumeZoom();
           input.consumePress('camCycle');
           if (input.consumePress('interact')) closeInfo();
+        }
+        if (!state.infoOpen) {
+          const tap = input.consumeTap();
+          if (tap) handleSceneTap(tap.x, tap.y);
+        } else {
+          input.consumeTap();
         }
         simulate(dt);
       }
@@ -1728,6 +1932,7 @@ function frame() {
 // --- debug/test API -----------------------------------------------------------
 function teleport(x, z, yaw) {
   if (!player) return;
+  state.goto = null;
   if (overview && overview.active) exitOverview({ requestPointer: false, silent: true });
   player.teleport(x, z, yaw === undefined ? player.yaw : yaw);
   if (tpc) {

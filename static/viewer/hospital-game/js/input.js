@@ -19,6 +19,8 @@ export class InputController {
     this.pointerLocked = false;
     this.suppressUnlock = false;
     this.dragging = false;
+    this.tap = null; // { x, y }: short click/tap without dragging
+    this.downAt = null;
     this.joyId = null;
     this.lookId = null;
     this.lookLast = { x: 0, y: 0 };
@@ -54,9 +56,20 @@ export class InputController {
     canvas.addEventListener('mousedown', (e) => {
       if (!this.active || this.mobile) return;
       this.dragging = true;
+      this.downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
       e.preventDefault();
     });
-    window.addEventListener('mouseup', () => { this.dragging = false; });
+    canvas.addEventListener('mouseup', (e) => {
+      if (this.downAt && e.button === 0) {
+        const dx = e.clientX - this.downAt.x, dy = e.clientY - this.downAt.y;
+        if (Math.hypot(dx, dy) < 7 && performance.now() - this.downAt.t < 420) {
+          this.tap = { x: e.clientX, y: e.clientY };
+        }
+      }
+      this.downAt = null;
+      this.dragging = false;
+    });
+    window.addEventListener('mouseup', () => { this.dragging = false; this.downAt = null; });
     document.addEventListener('mousemove', (e) => {
       if (!this.active || this.mobile) return;
       if (this.pointerLocked) {
@@ -134,10 +147,14 @@ export class InputController {
       joyZone.addEventListener('pointercancel', endJoy);
     }
     if (lookZone) {
+      let tapStart = null;
+      let tapMoved = 0;
       lookZone.addEventListener('pointerdown', (e) => {
         if (this.lookId !== null) return;
         this.lookId = e.pointerId;
         this.lookLast.x = e.clientX; this.lookLast.y = e.clientY;
+        tapStart = { x: e.clientX, y: e.clientY, t: performance.now() };
+        tapMoved = 0;
         try { lookZone.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
         e.preventDefault();
       });
@@ -146,12 +163,17 @@ export class InputController {
         const dx = e.clientX - this.lookLast.x;
         const dy = e.clientY - this.lookLast.y;
         this.lookLast.x = e.clientX; this.lookLast.y = e.clientY;
+        tapMoved += Math.abs(dx) + Math.abs(dy);
         this.lookAccum.dx += dx * 1.15;
         this.lookAccum.dy += dy * 1.15;
         e.preventDefault();
       });
       const endLook = (e) => {
         if (e.pointerId !== this.lookId) return;
+        if (tapStart && e.type === 'pointerup' && tapMoved < 8 && performance.now() - tapStart.t < 420) {
+          this.tap = { x: e.clientX, y: e.clientY };
+        }
+        tapStart = null;
         this.lookId = null;
       };
       lookZone.addEventListener('pointerup', endLook);
@@ -219,6 +241,12 @@ export class InputController {
     if (!this.pressed[name]) return false;
     this.pressed[name] = false;
     return true;
+  }
+
+  consumeTap() {
+    const t = this.tap;
+    this.tap = null;
+    return t;
   }
 
   getMove() {

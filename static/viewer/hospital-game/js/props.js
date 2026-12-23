@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const PROP_ROOT = '/static/models/new/';
-const PROP_VERSION = '2';
+const PROP_VERSION = '3';
 
 export const PROP_FILES = [
   'avatar-show-Arm_Chair.glb',
@@ -31,8 +31,6 @@ export const PROP_FILES = [
   'furniture-bits-lamp_table.glb',
   'holiday-kit-bench.glb',
   'q-animals-2-Cat.glb',
-  'q-fantasy-props-Bed_Twin2.glb',
-  'q-medieval-megakit-Balcony_Cross_Corner.glb',
   'retro-booth-Computer_Structure.glb',
   'tomb-chaser-2-Column01_Art.glb',
   'car-kit-sedan.glb',
@@ -103,9 +101,6 @@ const LAYOUT = [
   { file: 'retro-booth-Computer_Structure.glb', places: [
     { x: 19.8, z: 18.9, ry: 0, scale: 0.13 },
   ] },
-  { file: 'q-medieval-megakit-Balcony_Cross_Corner.glb', places: [
-    { x: 28.6, z: 18.1, ry: 0, scale: 0.82 },
-  ] },
 
   // ---- Lifelike lobby details ---------------------------------------------
   { file: 'q-animals-2-Cat.glb', places: [
@@ -149,7 +144,7 @@ const LAYOUT = [
   { file: 'furniture-bits-bed_single_A.glb', places: [
     { x: -25.3, z: -6.8, ry: 0, scale: 1.0 },
   ] },
-  { file: 'q-fantasy-props-Bed_Twin2.glb', places: [
+  { file: 'furniture-bits-bed_single_A.glb', places: [
     { x: -20.7, z: -24.0, ry: 0, scale: 1.0 },
   ] },
 
@@ -298,11 +293,23 @@ export class HospitalProps {
   async load() {
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    const results = await Promise.allSettled(
-      PROP_FILES.map((file) =>
-        loader.loadAsync(PROP_ROOT + encodeURIComponent(file) + '?v=' + PROP_VERSION)
-      )
-    );
+    // Stream the props with only 3 downloads in flight at a time. Loading all
+    // 30+ GLBs at once saturated the connection and froze the first seconds.
+    const results = new Array(PROP_FILES.length);
+    let nextIndex = 0;
+    const worker = async () => {
+      while (nextIndex < PROP_FILES.length) {
+        const i = nextIndex++;
+        const file = PROP_FILES[i];
+        try {
+          const value = await loader.loadAsync(PROP_ROOT + encodeURIComponent(file) + '?v=' + PROP_VERSION);
+          results[i] = { status: 'fulfilled', value };
+        } catch (reason) {
+          results[i] = { status: 'rejected', reason };
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
     results.forEach((res, i) => {
       const file = PROP_FILES[i];
       if (res.status === 'fulfilled') {

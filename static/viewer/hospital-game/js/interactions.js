@@ -116,6 +116,13 @@ export class InteractionSystem {
   interact(playerPos) {
     const it = this.current;
     if (!it) return null;
+    return this.activate(it, playerPos);
+  }
+
+  // Run the action of one interaction point. Used by the E key and by click/tap
+  // on an on-screen object so both paths share the same behaviour.
+  activate(it, playerPos) {
+    if (!it) return null;
     if (it.type === 'door') {
       const door = it.door;
       if (door.open) {

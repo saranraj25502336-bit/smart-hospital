@@ -1979,6 +1979,32 @@ class CharacterLoader {
     this.loader.setMeshoptDecoder(MeshoptDecoder);
     this.gltfCache = new Map(); // Cache raw GLTF data
     this.loadingPromises = new Map();
+    // Only a couple of GLBs download/parse at once: firing all ~15 at the same
+    // time flooded the single server worker and delayed the first frame.
+    this.maxParallel = 2;
+    this._active = 0;
+    this._queue = [];
+  }
+
+  _schedule(task) {
+    return new Promise((resolve, reject) => {
+      const run = () => {
+        this._active++;
+        Promise.resolve().then(task).then(
+          (v) => { this._active--; this._drain(); resolve(v); },
+          (e) => { this._active--; this._drain(); reject(e); }
+        );
+      };
+      if (this._active < this.maxParallel) run();
+      else this._queue.push(run);
+    });
+  }
+
+  _drain() {
+    while (this._active < this.maxParallel && this._queue.length) {
+      const next = this._queue.shift();
+      next();
+    }
   }
 
   // Parse a GLB once and cache it by model file name so roles that share a model
@@ -2018,9 +2044,9 @@ class CharacterLoader {
 
   async _loadGLTF(url) {
     await meshoptReady;
-    return new Promise((resolve, reject) => {
+    return this._schedule(() => new Promise((resolve, reject) => {
       this.loader.load(url, resolve, undefined, reject);
-    });
+    }));
   }
 
   _createCharacterFromGLTF(gltf, options) {
