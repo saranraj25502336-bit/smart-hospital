@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 export class InteractionSystem {
-  constructor(scene, data, env, ui, audio, camera, npcs, decor = null) {
+  constructor(scene, data, env, ui, audio, camera, npcs, decor = null, props = null) {
     this.scene = scene;
     this.env = env;
     this.ui = ui;
@@ -10,6 +10,7 @@ export class InteractionSystem {
     this.camera = camera;
     this.npcs = npcs;
     this.decor = decor;
+    this.props = props;
     this.items = [];
     this.current = null;
     this.time = 0;
@@ -24,6 +25,12 @@ export class InteractionSystem {
     // Equipment, info points and counters from game_data.json
     for (const it of data.interactables) {
       this.items.push(Object.assign({}, it));
+    }
+    // Interactive campus props (ambulance siren, parked car horn, lobby cat).
+    if (props && props.interactables) {
+      for (const extra of props.interactables) {
+        this.items.push(Object.assign({}, extra));
+      }
     }
     // Lobby TVs can be switched on / off and change channel with E.
     if (decor && decor.tvSpots) {
@@ -120,6 +127,23 @@ export class InteractionSystem {
       this.audio.ui();
       this.ui.toast('Lobby TV: ' + channel);
       return 'tv_channel';
+    }
+    if (it.type === 'siren') {
+      const on = this.props && this.props.setSiren ? this.props.setSiren(!this.props.sirenOn) : false;
+      if (this.audio && this.audio.setSiren) this.audio.setSiren(on);
+      this.ui.toast(on ? 'Ambulance siren on' : 'Ambulance siren off');
+      return on ? 'siren_on' : 'siren_off';
+    }
+    if (it.type === 'car') {
+      if (this.audio && this.audio.honk) this.audio.honk();
+      this.ui.toast('Beep beep! Please drive slowly on the campus.');
+      return 'car_honk';
+    }
+    if (it.type === 'pet') {
+      if (this.props && this.props.petCat) this.props.petCat();
+      if (this.audio && this.audio.meow) this.audio.meow();
+      this.ui.toast('The clinic cat purrs happily.');
+      return 'pet_cat';
     }
     if (it.type === 'npc') {
       this.audio.ui();

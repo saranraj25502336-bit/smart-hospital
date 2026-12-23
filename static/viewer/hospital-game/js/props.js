@@ -12,6 +12,7 @@ const PROP_ROOT = '/static/models/new/';
 const PROP_VERSION = '1';
 
 export const PROP_FILES = [
+  '3d-grass-mat.glb',
   'avatar-show-Arm_Chair.glb',
   'avatar-show-Long_Chair.glb',
   'avatar-show-Spectator_Chair.glb',
@@ -39,6 +40,11 @@ export const PROP_FILES = [
   '3d-tree-fruit.glb',
   '3d-silver-sedan-car-with-black-wheels.glb',
   '3d-red-perodua-bezza-sedan-car.glb',
+  'car-kit-sedan.glb',
+  'car-kit-suv.glb',
+  'car-kit-taxi.glb',
+  'coaster-kit-tree-large.glb',
+  'toy-car-kit-tree.glb',
   'transit-bench-01.glb',
   'wr_reception_chair.glb',
   'wr_reception_phone.glb',
@@ -235,6 +241,46 @@ const LAYOUT = [
     { x: 6.0, z: -41.0, ry: 1.1, scale: 6.2, collide: false },
     { x: 32.0, z: -41.0, ry: 2.7, scale: 6.5, collide: false },
   ] },
+
+  // ---- Exterior fill: more cars, taxis, trees and park greenery -----------
+  // Front parking lot, boulevard and rear staff lot now look busy instead of empty.
+  { file: 'car-kit-suv.glb', places: [
+    { x: 25.5, z: 29.0, ry: 0, scale: 1.45, collide: false },
+    { x: -31.0, z: 29.0, ry: 0, scale: 1.45, collide: false },
+    { x: -34.0, z: -33.2, ry: PI, scale: 1.45, collide: false },
+    { x: 28.4, z: -33.2, ry: PI, scale: 1.45, collide: false },
+  ] },
+  { file: 'car-kit-sedan.glb', places: [
+    { x: -17.5, z: -33.2, ry: PI, scale: 1.45, collide: false },
+    { x: -10.5, z: -33.2, ry: PI, scale: 1.45, collide: false },
+    { x: 4.5, z: -33.2, ry: PI, scale: 1.45, collide: false },
+    { x: 24.0, z: -33.2, ry: PI, scale: 1.45, collide: false },
+    { x: -29.0, z: 32.0, ry: HALF_PI, scale: 1.45, collide: false },
+  ] },
+  { file: 'car-kit-taxi.glb', places: [
+    { x: -29.0, z: 38.0, ry: HALF_PI, scale: 1.45, collide: false },
+    { x: 29.0, z: 38.0, ry: -HALF_PI, scale: 1.45, collide: false },
+  ] },
+  { file: 'coaster-kit-tree-large.glb', places: [
+    { x: -50.0, z: 34.0, ry: 0.5, fitHeight: 7.5, collide: false },
+    { x: 50.0, z: 34.0, ry: 1.7, fitHeight: 7.2, collide: false },
+    { x: -50.0, z: -34.0, ry: 2.2, fitHeight: 8.0, collide: false },
+    { x: 50.0, z: -34.0, ry: 0.9, fitHeight: 7.6, collide: false },
+    { x: -50.0, z: 12.0, ry: 1.1, fitHeight: 7.0, collide: false },
+    { x: 50.0, z: 12.0, ry: 2.6, fitHeight: 7.4, collide: false },
+    { x: -50.0, z: -12.0, ry: 0.8, fitHeight: 7.2, collide: false },
+    { x: 50.0, z: -12.0, ry: 2.0, fitHeight: 7.0, collide: false },
+  ] },
+  { file: 'toy-car-kit-tree.glb', places: [
+    { x: -30.0, z: 41.5, ry: 0.4, fitHeight: 5.0, collide: false },
+    { x: 30.0, z: 41.5, ry: 1.8, fitHeight: 5.2, collide: false },
+    { x: -50.0, z: -20.0, ry: 2.4, fitHeight: 5.4, collide: false },
+    { x: 50.0, z: -20.0, ry: 0.7, fitHeight: 5.0, collide: false },
+    { x: -50.0, z: 26.0, ry: 1.3, fitHeight: 4.8, collide: false },
+    { x: 50.0, z: 26.0, ry: 2.9, fitHeight: 5.1, collide: false },
+    { x: -50.0, z: -2.0, ry: 1.0, fitHeight: 4.6, collide: false },
+    { x: 50.0, z: -2.0, ry: 2.2, fitHeight: 4.9, collide: false },
+  ] },
 ];
 
 // Small woven-fabric texture so the procedural waiting chairs read as real
@@ -287,6 +333,11 @@ export class HospitalProps {
     this.cat = null;
     this.placed = [];
     this.errors = [];
+    this.interactables = [];
+    this.beacons = [];
+    this.sirenOn = false;
+    this.catBaseY = 0;
+    this.catHop = 0;
     this.ready = false;
   }
 
@@ -320,6 +371,64 @@ export class HospitalProps {
 
     this.ready = true;
     return this;
+  }
+
+  _addGrassGround(ext) {
+    const gltf = this.loaded['3d-grass-mat.glb'];
+    if (!gltf) return;
+    let srcMesh = null;
+    gltf.scene.traverse((o) => { if (!srcMesh && o.isMesh && o.geometry) srcMesh = o; });
+    if (!srcMesh) return;
+
+    const geo = srcMesh.geometry;
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const mat = srcMesh.material && srcMesh.material.clone ? srcMesh.material.clone() : srcMesh.material;
+    if (mat) {
+      if (mat.map) {
+        mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping;
+        mat.map.anisotropy = 4;
+        if ('colorSpace' in mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
+        mat.map.needsUpdate = true;
+      }
+      mat.side = THREE.DoubleSide;
+      mat.roughness = 1.0;
+      mat.metalness = 0.0;
+      if ('envMapIntensity' in mat) mat.envMapIntensity = 0.4;
+      mat.needsUpdate = true;
+    }
+
+    // 14 m lawn patches around the front, rear and side lawns. The footprint
+    // tiles the ground, while the short height scale keeps blades at lawn height.
+    const TILE = 14;
+    const SY = 1.7;
+    const baseY = -0.042;
+    const spots = [];
+    for (let x = -49; x <= 49; x += TILE) spots.push([x, 46]);
+    for (let z = -25; z <= 17; z += TILE) {
+      spots.push([-52, z]);
+      spots.push([52, z]);
+    }
+    for (let x = -49; x <= 49; x += TILE) spots.push([x, -46]);
+
+    const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
+    mesh.name = 'CAMPUS_GRASS_GROUND';
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const p = new THREE.Vector3();
+    const s = new THREE.Vector3(TILE, SY, TILE);
+    const lift = baseY - bb.min.y * SY;
+    spots.forEach((spot, i) => {
+      p.set(spot[0], lift, spot[1]);
+      m.compose(p, q, s);
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    ext.add(mesh);
+    this.groundTiles = spots.length;
   }
 
   _makeCampusSignTexture(line1, line2, bgHex, accentHex) {
@@ -379,6 +488,10 @@ export class HospitalProps {
     lawn.position.set(0, -0.04, 2);
     lawn.receiveShadow = true;
     ext.add(lawn);
+
+    // 1b. Campus ground set: the grass-mat GLB is tiled as instanced lawn
+    // patches around the building and roads, so the ground is real 3D grass.
+    this._addGrassGround(ext);
 
     // 2. Concrete perimeter sidewalks & front plaza around the building
     const perimeterPad = new THREE.Mesh(new THREE.PlaneGeometry(73.6, 54.4), walkMat);
@@ -516,14 +629,24 @@ export class HospitalProps {
   }
 
   _place(file, gltf, place) {
-    const scale = place.scale != null ? place.scale : 1;
     const obj = cloneSkinned(gltf.scene);
     obj.name = 'PROP_' + file.replace(/\.glb$/i, '');
     obj.position.set(0, 0, 0);
     obj.rotation.set(0, place.ry || 0, 0);
+    let scale = place.scale != null ? place.scale : 1;
+    // Newer exterior models ship in their own units: fitHeight scales a model
+    // to a target real-world height (metres), so trees and props never float
+    // or come out giant.
+    if (place.fitHeight) {
+      obj.scale.setScalar(1);
+      obj.updateMatrixWorld(true);
+      const fitBox = new THREE.Box3().setFromObject(obj);
+      const fitH = fitBox.max.y - fitBox.min.y;
+      if (Number.isFinite(fitH) && fitH > 0.0001) scale = place.fitHeight / fitH;
+    }
     obj.scale.setScalar(scale);
     // High-poly exterior trees & cars skip shadow casting to keep FPS smooth on integrated GPUs.
-    const isHeavyExterior = /^3d-(palm-tree|tree-fruit|silver-sedan|red-perodua)|^car-kit-|^transit-bench|^wr_/i.test(file);
+    const isHeavyExterior = /^3d-(palm-tree|tree-fruit|silver-sedan|red-perodua)|^car-kit-|^coaster-kit|^toy-car-kit-tree|^transit-bench|^wr_/i.test(file);
     configureMesh(obj, !isHeavyExterior);
 
     // Measure at the origin so any authored pivot offset is compensated and
@@ -544,20 +667,54 @@ export class HospitalProps {
       action.play();
       this.mixers.push(mixer);
       this.cat = { object: obj, mixer, action, clipName: clip.name };
+      this.catBaseY = obj.position.y;
     }
 
     const collide = place.collide !== false;
+    const placeBox = new THREE.Box3().setFromObject(obj);
     if (collide) {
-      const box = new THREE.Box3().setFromObject(obj);
-      if (isFiniteBox(box)) {
+      if (isFiniteBox(placeBox)) {
         this.env.boxes.push({
-          minX: box.min.x, maxX: box.max.x,
-          minZ: box.min.z, maxZ: box.max.z,
-          minY: box.min.y, maxY: box.max.y,
+          minX: placeBox.min.x, maxX: placeBox.max.x,
+          minZ: placeBox.min.z, maxZ: placeBox.max.z,
+          minY: placeBox.min.y, maxY: placeBox.max.y,
           type: 'furniture',
           name: 'PROP_' + file.replace(/\.glb$/i, ''),
         });
       }
+    }
+
+    // Interactive exterior / lobby objects handled with the E key.
+    if (/^car-kit-ambulance/i.test(file)) {
+      this.interactables.push({
+        id: 'ambulance_' + this.placed.length, type: 'siren', dept: 'PUB',
+        name: 'Ambulance', prompt: 'Toggle ambulance siren',
+        x: place.x, z: place.z, y: 2.1, radius: 3.4, color: '#dc2626',
+      });
+      const topY = (isFiniteBox(placeBox) ? placeBox.max.y : 2.8) + 0.12;
+      const redMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xef4444, emissiveIntensity: 0.4, roughness: 0.3 });
+      const blueMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, emissive: 0x3b82f6, emissiveIntensity: 0.4, roughness: 0.3 });
+      const addBeacon = (mat2, dz) => {
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), mat2);
+        beacon.position.set(place.x, topY, place.z + dz);
+        beacon.castShadow = false;
+        beacon.visible = false;
+        this.group.add(beacon);
+        return beacon;
+      };
+      this.beacons.push({ red: addBeacon(redMat, -0.42), blue: addBeacon(blueMat, 0.42) });
+    } else if (/(sedan|perodua|suv|taxi)/i.test(file)) {
+      this.interactables.push({
+        id: 'car_' + this.placed.length, type: 'car', dept: 'PUB',
+        name: 'Parked car', prompt: 'Honk the car horn',
+        x: place.x, z: place.z, y: 1.2, radius: 2.8, color: '#2563eb',
+      });
+    } else if (/Cat/i.test(file)) {
+      this.interactables.push({
+        id: 'cat', type: 'pet', dept: 'PUB',
+        name: 'Clinic cat', prompt: 'Pet the cat',
+        x: place.x, z: place.z, y: 0.55, radius: 1.9, color: '#f59e0b',
+      });
     }
     this.placed.push({ file, x: place.x, z: place.z, collide });
   }
@@ -685,9 +842,37 @@ export class HospitalProps {
     this.group.add(wheelGroup);
   }
 
+  setSiren(on) {
+    this.sirenOn = !!on;
+    return this.sirenOn;
+  }
+
+  petCat() {
+    if (this.cat) this.catHop = 0.6;
+  }
+
   update(dt) {
     if (!Number.isFinite(dt) || dt <= 0) return;
     for (const mixer of this.mixers) mixer.update(dt);
+    // Flashing red / blue roof beacons while the ambulance siren is on.
+    if (this.beacons.length) {
+      this._beaconT = (this._beaconT || 0) + dt;
+      const phase = Math.floor(this._beaconT * 6) % 2;
+      const pulse = 1 + 0.16 * Math.sin(this._beaconT * 24);
+      for (const b of this.beacons) {
+        b.red.visible = this.sirenOn && phase === 0;
+        b.blue.visible = this.sirenOn && phase === 1;
+        b.red.scale.setScalar(pulse);
+        b.blue.scale.setScalar(pulse);
+      }
+    }
+    // Small happy hop when the player pets the lobby cat.
+    if (this.cat && this.catHop > 0) {
+      this.catHop = Math.max(0, this.catHop - dt);
+      const t = 1 - this.catHop / 0.6;
+      this.cat.object.position.y = this.catBaseY + Math.abs(Math.sin(t * Math.PI * 2)) * 0.05;
+      if (this.catHop === 0) this.cat.object.position.y = this.catBaseY;
+    }
   }
 }
 

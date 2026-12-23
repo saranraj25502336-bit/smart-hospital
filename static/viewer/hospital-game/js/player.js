@@ -81,9 +81,10 @@ export class Player {
         }
       }
     }
-    // Outer boundary safety clamp
-    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -33.45, 33.45);
-    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -26.45, 20.60);
+    // Campus boundary safety clamp. The building walls stop the player inside;
+    // this keeps them on the hospital grounds when they walk out the entrance.
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -60, 60);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -46, 48);
 
     // Vertical move (flat hospital floor at y = 0)
     this.pos.y += this.vy * dt;

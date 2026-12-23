@@ -1,18 +1,18 @@
 // SM Smart Hospital - Third-person hospital exploration game bootstrap.
 import * as THREE from 'three';
-import { Environment, meshoptReady } from './environment.js?v=16';
+import { Environment, meshoptReady } from './environment.js?v=17';
 import { createHuman } from './character.js?v=5';
-import { Player } from './player.js?v=5';
-import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=22';
+import { Player } from './player.js?v=6';
+import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=23';
 import { WheelchairPair } from './wheelchair.js?v=5';
 import { WaitingPeople } from './waiting-people.js?v=8';
 import { HospitalDecor } from './decor.js?v=7';
-import { InteractionSystem } from './interactions.js?v=9';
+import { InteractionSystem } from './interactions.js?v=10';
 import { EnhancedNPCSystem } from './npcs-enhanced.js?v=16';
 import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=19';
-import { AmbientAudio } from './audio.js?v=5';
+import { AmbientAudio } from './audio.js?v=6';
 import { InputController } from './input.js?v=6';
-import { HospitalProps } from './props.js?v=16';
+import { HospitalProps } from './props.js?v=18';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';
@@ -402,7 +402,9 @@ function updateLocation() {
     }
   }
   if (loc.name === 'Hospital') {
-    if (pz > 9) {
+    if (pz > 21.05) {
+      loc.name = pz > 24.4 ? 'Front Driveway & Parking' : 'Entrance Plaza';
+    } else if (pz > 9) {
       if (pz > 19.2 && Math.abs(px) < 3.4) loc.name = 'Main Entrance';
       else if (Math.abs(px) < 3.2 && pz < 19.2) loc.name = 'Central Spine';
       else if (pz > 13.8 && pz <= 18) loc.name = 'Waiting Area';
@@ -1498,6 +1500,7 @@ function respawn() {
   if (overview && overview.active) exitOverview({ requestPointer: false, silent: true });
   player.teleport(0, 16.0, Math.PI);
   tpc.yaw = 0;
+  tpc.controlYaw = 0;
   tpc.pitch = 0.22;
   tpc.resetZoom();
   tpc.initialized = false;
@@ -1524,12 +1527,15 @@ function simulate(dt, overrideMove) {
   if (jump && player.grounded) audio.jump();
   const boxes = env.getBoxes();
   const npcCircles = enhancedNpcs ? enhancedNpcs.getCircles() : [];
-  const stepped = player.update(dt, move, tpc.yaw, boxes, npcCircles);
+  // Walk relative to the look-control yaw (mouse look only). The camera itself
+  // can swing behind the walk direction without bending the path.
+  const stepped = player.update(dt, move, tpc.controlYaw, boxes, npcCircles);
   if (stepped) audio.footstep(player.sprinting);
   env.update(dt, player.pos);
   const drive = {
     forward: move.forward || 0, right: move.right || 0,
     moving: !!player.moving, sprinting: !!player.sprinting,
+    dirX: player.vel.x, dirZ: player.vel.y,
   };
   tpc.update(dt, player.pos, env.getBoxes(), false, drive);
   if (enhancedNpcs) enhancedNpcs.update(dt, player.pos);
@@ -1910,7 +1916,7 @@ async function boot() {
     };
     setupDepartments();
     setupMinimap();
-    interactions = new InteractionSystem(scene, data, env, ui, audio, tpc, enhancedNpcs, hospitalDecor);
+    interactions = new InteractionSystem(scene, data, env, ui, audio, tpc, enhancedNpcs, hospitalDecor, hospitalProps);
     window.__game.interactions = interactions;
     window.__game.npcsSystem = enhancedNpcs;
 

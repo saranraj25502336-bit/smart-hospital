@@ -517,7 +517,8 @@ export class Environment {
     addWall(-34.1, 34.1, -27.1, -26.7, 'outer_N');
     addWall(-34.1, -1.25, 20.7, 21.1, 'outer_S_L');
     addWall(1.25, 34.1, 20.7, 21.1, 'outer_S_R');
-    addWall(-1.25, 1.25, 20.85, 21.05, 'outer_entrance');
+    // The entrance opening is not a fixed wall: getBoxes() adds it back while
+    // the sliding glass leaves are closed, so the player can walk outside.
 
     // --- build room doors ------------------------------------------------
     const doorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.14, envMapIntensity: 1.05 });
@@ -965,6 +966,18 @@ export class Environment {
     const doors = this.doors;
     for (let i = 0; i < doors.length; i++) {
       if (doors[i].progress < 0.45) out.push(doors[i].box);
+    }
+    // Entrance glass doors: solid until the sliding leaves have opened enough.
+    const leaves = this.entranceLeaves;
+    let entranceOpen = leaves.length > 0;
+    for (let i = 0; i < leaves.length; i++) {
+      if ((leaves[i].progress || 0) < 0.45) { entranceOpen = false; break; }
+    }
+    if (!entranceOpen) {
+      if (!this._entranceBox) {
+        this._entranceBox = { minX: -1.25, maxX: 1.25, minZ: 20.85, maxZ: 21.05, minY: 0, maxY: 2.4, type: 'wall', name: 'outer_entrance' };
+      }
+      out.push(this._entranceBox);
     }
     return out;
   }

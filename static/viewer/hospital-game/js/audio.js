@@ -139,4 +139,48 @@ export class AmbientAudio {
     }
   }
   toast() { this.blip(420, 0.09, 0.035, 'triangle'); }
+
+  honk() {
+    this.blip(392, 0.28, 0.11, 'square');
+    this.blip(523, 0.28, 0.07, 'square');
+  }
+
+  meow() {
+    this.blip(520, 0.32, 0.07, 'triangle', 880);
+    setTimeout(() => this.blip(760, 0.22, 0.045, 'triangle', 520), 180);
+  }
+
+  // Looping two-tone ambulance siren; call with false to stop it.
+  setSiren(on) {
+    if (!this.ctx) return;
+    try {
+      if (on) {
+        if (this._siren) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(640, t);
+        const lfo = this.ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = 0.9;
+        const lfoGain = this.ctx.createGain();
+        lfoGain.gain.value = 170;
+        lfo.connect(lfoGain).connect(osc.frequency);
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.value = 760;
+        filt.Q.value = 1.1;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.055;
+        osc.connect(filt).connect(g).connect(this.master);
+        osc.start(t);
+        lfo.start(t);
+        this._siren = { osc, lfo };
+      } else if (this._siren) {
+        const s = this._siren;
+        this._siren = null;
+        try { s.osc.stop(); s.lfo.stop(); } catch (e) { /* ignore */ }
+      }
+    } catch (e) { this._siren = null; }
+  }
 }

@@ -247,6 +247,8 @@ export class ThirdPersonCamera {
     this.dom = domElement;
     this.modeIndex = 0;
     this.yaw = 0;            // direction from player to camera (0 = camera at +Z)
+    this.controlYaw = 0;     // input frame for walking: follows mouse look only, not auto-follow
+    this.autoFollow = true;  // swing behind the walking direction like a game camera
     this.pitch = 0.24;
     this.sensitivity = 1.0;
     this.zoomFactor = 0.0;   // -0.4 .. +0.6 multiplier
@@ -286,6 +288,7 @@ export class ThirdPersonCamera {
   rotate(dx, dy) {
     const s = 0.0022 * this.sensitivity;
     this.yaw -= dx * s;
+    this.controlYaw -= dx * s;
     this.pitch += dy * s;
     this.pitch = THREE.MathUtils.clamp(this.pitch, this.mode.pitchMin, this.mode.pitchMax);
     this._lookHold = 1.25;
@@ -293,6 +296,7 @@ export class ThirdPersonCamera {
 
   setAngles(yaw, pitch) {
     this.yaw = yaw;
+    this.controlYaw = yaw;
     if (pitch !== undefined) this.pitch = THREE.MathUtils.clamp(pitch, this.mode.pitchMin, this.mode.pitchMax);
   }
 
@@ -331,11 +335,38 @@ export class ThirdPersonCamera {
         const wantPitch = 0.23 + (this.collided ? 0.08 : 0) + (tight ? 0.05 : 0);
         this.pitch = damp(this.pitch, THREE.MathUtils.clamp(wantPitch, mode.pitchMin, mode.pitchMax), 1.7, dt);
       }
+      // Auto-follow camera: while the player walks, the camera turns smoothly
+      // to sit behind the walking direction. The walk direction comes from
+      // controlYaw (mouse look only), so the path stays straight while the
+      // camera swings around behind the character.
+      // Changing movement keys takes the current camera view as the new walk
+      // frame, so a new key press walks where the camera now looks.
+      const inputKey = mf.toFixed(2) + ',' + mr.toFixed(2);
+      if (movingNow && this._lastInputKey !== undefined && this._lastInputKey !== inputKey) {
+        this.controlYaw = this.yaw;
+      }
+      this._lastInputKey = movingNow ? inputKey : undefined;
+      if (this.autoFollow && movingNow && this._lookHold <= 0 && mode.id !== 'inspection') {
+        const vx = Number.isFinite(drive.dirX) ? drive.dirX : 0;
+        const vz = Number.isFinite(drive.dirZ) ? drive.dirZ : 0;
+        const speed = Math.hypot(vx, vz);
+        const allow = mf >= -0.05 || Math.abs(mr) > 0.35;
+        if (allow && speed > 0.45) {
+          const targetYaw = Math.atan2(-vx, -vz);
+          let dYaw = targetYaw - this.yaw;
+          while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+          while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+          const rate = drive.sprinting ? 4.2 : 3.2;
+          this.yaw += dYaw * (1 - Math.exp(-dt * rate));
+        }
+      }
       if (movingNow) this._bobPhase += dt * (drive.sprinting ? 11.5 : 8.5);
+      else this.controlYaw = this.yaw;
     } else if (Number.isFinite(dt) && dt > 0) {
       this._lead.x = damp(this._lead.x, 0, 4, dt);
       this._lead.y = damp(this._lead.y, 0, 4, dt);
       this._fovKick = damp(this._fovKick, 0, 5, dt);
+      this.controlYaw = this.yaw;
     }
     const baseDist = THREE.MathUtils.clamp(mode.dist * (1 + this.zoomFactor) * (1 + this._spaceK), mode.min, mode.max);
     const cosP = Math.cos(this.pitch);
@@ -377,7 +408,11 @@ export class ThirdPersonCamera {
     const desiredPos = this.tmpOffset.copy(this.tmpDesired).sub(this.tmpTarget).multiplyScalar(frac).add(this.tmpTarget);
     // Never go below floor or outside the building.
     desiredPos.y = Math.max(0.3, desiredPos.y);
-    desiredPos.z = Math.min(20.72, desiredPos.z);
+    // Keep the camera inside the building while the player is indoors; when
+    // the player walks out to the campus, let the camera follow outside too.
+    if (playerPos.z < 20.0) desiredPos.z = Math.min(20.72, desiredPos.z);
+    desiredPos.x = THREE.MathUtils.clamp(desiredPos.x, -66, 66);
+    desiredPos.z = THREE.MathUtils.clamp(desiredPos.z, -52, 58);
 
     if (instant || !this.initialized) {
       this.pos.copy(desiredPos);
@@ -418,7 +453,8 @@ export class ThirdPersonCamera {
       target: this.target.toArray().map((v) => +v.toFixed(3)),
       sensitivity: this.sensitivity,
       zoomFactor: this.zoomFactor,
-      autoFollow: true,
+      controlYaw: +this.controlYaw.toFixed(3),
+      autoFollow: this.autoFollow,
       spaceAdjust: +this._spaceK.toFixed(3),
       fovKick: +this._fovKick.toFixed(2),
       lead: [+this._lead.x.toFixed(2), +this._lead.y.toFixed(2)],
