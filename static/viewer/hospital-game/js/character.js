@@ -1,7 +1,7 @@
 // Procedural articulated human character with vertex-colour PBR material.
 // Faces +Z. Root origin is on the floor between the feet.
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as THREE from '../vendor/three/three.module.js';
+import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
 
 const HUMAN_MATERIAL = new THREE.MeshStandardMaterial({
   vertexColors: true,

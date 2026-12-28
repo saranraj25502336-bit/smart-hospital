@@ -112,17 +112,9 @@ Open `http://localhost:8080/.opencode/skills/create-3d/assets/preview.html?model
 
 **C. New Three.js scenes/pages** - follow the existing ES-module pattern in `static/viewer/hospital-game/index.html`:
 ```html
-<script type="importmap">
-{
-  "imports": {
-    "three": "/static/viewer/hospital-game/vendor/three/three.module.js",
-    "three/addons/": "/static/viewer/hospital-game/vendor/three/addons/"
-  }
-}
-</script>
 <script type="module" src="/static/viewer/hospital-game/js/your-scene.js?v=1"></script>
 ```
-- Use `import * as THREE from 'three'` and import loader addons from `three/addons/...`.
+- **Import the vendored Three.js with relative paths, not bare specifiers.** `import * as THREE from '../vendor/three/three.module.js'` and `import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js'` (from `js/` files). Bare `import ... from 'three'` only works through the page's `<script type="importmap">`, which browsers without import-map support (iOS Safari < 16.4, Firefox < 108, Chrome < 89, older Android WebViews/in-app browsers) cannot resolve - the page dies with `Failed to resolve module specifier "three"` and the `/hospital-model` preload never gets used. The vendored addons already import `../../three.module.js` directly for the same reason; keep it that way. The import map in `index.html` is only a safety net for snippets that still use bare specifiers.
 - Add `<link rel="modulepreload">` for heavy shared modules (`three.module.js`, loaders) in the page head.
 - Use `url_for('static', filename=...)` in Flask templates and increment `?v=N` in import/script URLs when editing JS.
 - Pause/stop the render loop and dispose geometry/material/renderer on `pagehide` if the page is embedded in an auto-refreshing dashboard.
@@ -139,7 +131,7 @@ Open `http://localhost:8080/.opencode/skills/create-3d/assets/preview.html?model
 - Put the origin at ground centre for props; keep node translations in the GLB (generator does this automatically so rotations stay intact).
 - Emissive/transparent materials: use `opacity < 1` (generator sets `alphaMode: BLEND`); avoid heavy blending over large surfaces.
 - Material count = shape count with `make_glb.py`; for big scenes reuse similar colors or merge parts to keep draw calls low.
-- Do not edit or regenerate anything inside `static/viewer/hospital-game/vendor/three/`; it is the vendored runtime.
+- Do not edit or regenerate anything inside `static/viewer/hospital-game/vendor/three/`; it is the vendored runtime. The only local change is that the addons' internal `from 'three'` was rewritten to `from '../../three.module.js'` so the page works without import maps - do not revert it to a bare specifier.
 - Clean up temporary preview files; keep assets under `static/models/new/` or `static/models/characters/` named in snake_case or matching the existing pack style (`ward_bed.glb`).
 - The generator is deterministic and safe to re-run; keep the spec JSON next to the asset (or in `.opencode/skills/create-3d/examples/`) so the model can be rebuilt later.
 

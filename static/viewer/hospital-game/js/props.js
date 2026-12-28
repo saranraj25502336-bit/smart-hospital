@@ -3,10 +3,10 @@
 // reception / lobby kiosks, columns, an ambulance outside the entrance and a
 // clinic cat) without blocking NPC navigation. Collision proxies are appended
 // to env.boxes before the NavGraph is built.
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import * as THREE from '../vendor/three/three.module.js';
+import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../vendor/three/addons/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from '../vendor/three/addons/utils/SkeletonUtils.js';
 
 const PROP_ROOT = '/static/models/new/';
 const PROP_VERSION = '3';

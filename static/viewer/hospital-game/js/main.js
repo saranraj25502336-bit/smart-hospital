@@ -1,18 +1,18 @@
 // SM Smart Hospital - Third-person hospital exploration game bootstrap.
-import * as THREE from 'three';
-import { Environment, meshoptReady } from './environment.js?v=20';
-import { createHuman } from './character.js?v=5';
-import { Player } from './player.js?v=6';
-import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=23';
-import { WheelchairPair } from './wheelchair.js?v=15';
-import { WaitingPeople } from './waiting-people.js?v=11';
-import { HospitalDecor } from './decor.js?v=11';
-import { InteractionSystem } from './interactions.js?v=12';
-import { EnhancedNPCSystem } from './npcs-enhanced.js?v=20';
-import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=22';
-import { AmbientAudio } from './audio.js?v=6';
-import { InputController } from './input.js?v=7';
-import { HospitalProps } from './props.js?v=24';
+import * as THREE from '../vendor/three/three.module.js';
+import { Environment, meshoptReady } from './environment.js?v=21';
+import { createHuman } from './character.js?v=6';
+import { Player } from './player.js?v=7';
+import { ThirdPersonCamera, CinematicOverviewCamera, CAMERA_MODES } from './camera.js?v=24';
+import { WheelchairPair } from './wheelchair.js?v=16';
+import { WaitingPeople } from './waiting-people.js?v=12';
+import { HospitalDecor } from './decor.js?v=12';
+import { InteractionSystem } from './interactions.js?v=13';
+import { EnhancedNPCSystem } from './npcs-enhanced.js?v=21';
+import { createPlayerCharacter, characterLoader } from './gltf-characters.js?v=23';
+import { AmbientAudio } from './audio.js?v=7';
+import { InputController } from './input.js?v=8';
+import { HospitalProps } from './props.js?v=25';
 
 const MODEL_URL = '/hospital-model';
 const DATA_URL = '/static/models/sculta/hospital/game_data.json';

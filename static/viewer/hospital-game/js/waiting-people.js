@@ -6,8 +6,8 @@
 // - Two pairs of cushioned armchairs in the main hall face each other at a
 //   comfortable talking distance, with a small coffee table beside each pair and
 //   a seated person in every chair (two adults and two children, unique models).
-import * as THREE from 'three';
-import { createNPCCharacter } from './gltf-characters.js?v=21';
+import * as THREE from '../vendor/three/three.module.js';
+import { createNPCCharacter } from './gltf-characters.js?v=23';
 
 const SITTER_POSES = [
   'sit_read', 'sit_phone', 'sit_wait',

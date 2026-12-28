@@ -2,8 +2,8 @@
 // every blank wall, high coloured department friezes, overhead cross beams,
 // spinning ceiling fans and coloured LED/point lighting. It also clears the
 // benches that used to sit in the middle of the central walkway.
-import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as THREE from '../vendor/three/three.module.js';
+import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
 
 const FONT = '"Segoe UI", "Trebuchet MS", Arial, sans-serif';
 const WALL_GAP = 0.045;

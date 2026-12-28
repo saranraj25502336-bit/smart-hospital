@@ -1,9 +1,9 @@
 // Loads the hospital GLB, merges static meshes by material, extracts doors,
 // entrance glass doors, furniture collision proxies and the analytic room walls.
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import * as THREE from '../vendor/three/three.module.js';
+import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
+import { MeshoptDecoder } from '../vendor/three/addons/libs/meshopt_decoder.module.js';
 
 // Resolves once the locally bundled meshopt decoder (WASM) is compiled and ready.
 // GLTFLoader.setMeshoptDecoder() is an *instance* method, so each loader created

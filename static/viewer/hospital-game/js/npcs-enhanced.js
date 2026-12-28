@@ -2,10 +2,10 @@
 // Replaces the basic NPCSystem with advanced pathfinding, social behaviors,
 // role-based animations, and GLB character integration.
 
-import * as THREE from 'three';
-import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=21';
-import { damp, dampAngle } from './collision.js?v=5';
-import { createHuman } from './character.js?v=5';
+import * as THREE from '../vendor/three/three.module.js';
+import { createNPCCharacter, characterLoader, GLTFCharacter, meshoptReady } from './gltf-characters.js?v=23';
+import { damp, dampAngle } from './collision.js?v=6';
+import { createHuman } from './character.js?v=6';
 
 // ============================================================================
 // BEHAVIOR TREES & STATE MACHINES

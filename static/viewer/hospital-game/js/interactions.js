@@ -1,5 +1,5 @@
 // Proximity interaction system: doors, reception, department info and equipment.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three/three.module.js';
 
 export class InteractionSystem {
   constructor(scene, data, env, ui, audio, camera, npcs, decor = null, props = null) {

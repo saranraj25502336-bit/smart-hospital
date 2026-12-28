@@ -9,10 +9,10 @@
 // root-space axis converted into the bone parent's space, so it does not depend
 // on the rig's arbitrary local bone axes.
 
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import * as THREE from '../vendor/three/three.module.js';
+import { GLTFLoader } from '../vendor/three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from '../vendor/three/addons/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from '../vendor/three/addons/utils/SkeletonUtils.js';
 
 const CHARACTER_ROOT = '/static/models/characters/';
 const CHARACTER_VERSION = '6';
