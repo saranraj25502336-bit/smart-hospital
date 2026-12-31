@@ -40,7 +40,10 @@
         turnId: 0,
         chunkTimer: null,
         silenceTimer: null,
-        speechFinalized: false
+        speechFinalized: false,
+        mediaRecorder: null,
+        audioChunks: [],
+        preferServerStt: false
     };
 
     /* ---------- Helpers ---------- */
@@ -426,6 +429,14 @@
             } catch (e) {}
             state.recognition = null;
         }
+        if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+            try {
+                state.mediaRecorder.onstop = null;
+                state.mediaRecorder.stop();
+            } catch (e) {}
+            state.mediaRecorder = null;
+        }
+        releaseMicStream();
     }
 
     function releaseMicStream() {
@@ -437,13 +448,94 @@
         }
     }
 
+    function startServerRecordingTurn() {
+        if (!state.active || state.micPaused || state.sending) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof window.MediaRecorder === 'undefined') {
+            setVoiceState(STATES.ERROR, 'Voice recognition unavailable — please type below');
+            toast('info', 'Your browser does not support voice recognition. You can continue typing in chat.');
+            return;
+        }
+        setVoiceState(STATES.LISTENING, 'Listening (server STT)...');
+        navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        }).then(function (stream) {
+            if (!state.active || state.micPaused || state.sending) {
+                stream.getTracks().forEach(function (t) { t.stop(); });
+                return;
+            }
+            state.mediaStream = stream;
+            state.audioChunks = [];
+            var mime = MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+                ? 'audio/webm;codecs=opus' : '';
+            var rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+            state.mediaRecorder = rec;
+            rec.ondataavailable = function (e) {
+                if (e.data && e.data.size > 0) state.audioChunks.push(e.data);
+            };
+            rec.onstop = function () {
+                var outMime = (rec.mimeType || mime || 'audio/webm').split(';')[0];
+                var blob = new Blob(state.audioChunks, { type: outMime });
+                state.mediaRecorder = null;
+                releaseMicStream();
+                if (!state.active || state.micPaused || blob.size < 256) {
+                    if (state.active && !state.micPaused) setVoiceState(STATES.LISTENING, 'Did not catch that — tap orb to speak');
+                    return;
+                }
+                setVoiceState(STATES.PROCESSING, 'Transcribing your voice...');
+                var reader = new FileReader();
+                reader.onloadend = function () {
+                    var b64 = String(reader.result || '').split(',')[1] || '';
+                    if (!b64) {
+                        setVoiceState(STATES.ERROR, 'Could not read audio');
+                        return;
+                    }
+                    state.sending = true;
+                    fetch('/chatbot/voice', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+                        body: JSON.stringify({ audio: b64, mime_type: outMime, language: selectedLangCode() || null })
+                    })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        state.sending = false;
+                        if (d && d.success && d.transcript) {
+                            if (typeof window.addChatbotMessage === 'function') window.addChatbotMessage(d.transcript, 'user', false);
+                            var reply = d.response || "Sorry, I couldn't process that.";
+                            if (typeof window.addChatbotMessage === 'function') window.addChatbotMessage(reply, 'bot', false);
+                            speakReply(reply, selectedLangCode() || 'en', null, function () {
+                                if (state.active && !state.micPaused) startRecognitionTurn();
+                            });
+                        } else {
+                            setVoiceState(STATES.LISTENING, (d && d.message) || 'Could not understand — tap orb to retry');
+                        }
+                    })
+                    .catch(function () {
+                        state.sending = false;
+                        setVoiceState(STATES.ERROR, 'Network error — tap orb to retry');
+                    });
+                };
+                reader.readAsDataURL(blob);
+            };
+            rec.start();
+            // Auto-stop after 7s if user finishes speaking (or user can tap orb sooner)
+            state.silenceTimer = setTimeout(function () {
+                if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+                    try { state.mediaRecorder.stop(); } catch (e) {}
+                }
+            }, 7000);
+        }).catch(function () {
+            setVoiceState(STATES.ERROR, 'Microphone permission denied');
+            toast('error', 'Please allow microphone access in your browser to use voice mode.');
+            state.micPaused = true;
+        });
+    }
+
     function startRecognitionTurn() {
         if (!state.active || state.micPaused || state.sending) return;
         stopRecognition();
 
-        if (!hasSpeechRecognition()) {
-            setVoiceState(STATES.ERROR, 'Speech recognition unavailable — please type below');
-            toast('info', 'Your browser does not support voice recognition. You can continue typing in chat.');
+        if (!hasSpeechRecognition() || state.preferServerStt) {
+            startServerRecordingTurn();
             return;
         }
 
@@ -525,12 +617,17 @@
                 state.micPaused = true;
                 return;
             }
-            if (code === 'network') {
-                setVoiceState(STATES.ERROR, 'Network error during speech recognition');
+            if (code === 'network' || code === 'language-not-supported') {
+                state.preferServerStt = true;
+                stopRecognition();
+                startServerRecordingTurn();
+                return;
+            }
+            if (code === 'aborted') {
                 return;
             }
             if (code === 'no-speech') {
-                setVoiceState(STATES.LISTENING, 'Did not catch that — speak again');
+                setVoiceState(STATES.LISTENING, 'Listening — speak closer to the mic');
             }
         };
 
@@ -709,6 +806,10 @@
             startRecognitionTurn();
             return;
         }
+        if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+            try { state.mediaRecorder.stop(); } catch (e) {}
+            return;
+        }
         stopRecognition();
         startRecognitionTurn();
     }
@@ -791,37 +892,8 @@
                     pn.style.display = 'block';
                 }
             }
-            if (!hasSpeechRecognition()) {
-                setVoiceState(STATES.ERROR, 'Voice recognition unsupported — type below');
-                toast('info', 'Browser speech recognition is unavailable. Please continue typing in the chatbox.');
-                return;
-            }
-            // Request mic permission cleanly once with echo/noise suppression before starting recognition
-            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                navigator.mediaDevices.getUserMedia({
-                    audio: {
-                        echoCancellation: true,
-                        noiseSuppression: true,
-                        autoGainControl: true,
-                        channelCount: 1
-                    }
-                })
-                    .then(function (stream) {
-                        state.mediaStream = stream;
-                        // Release raw stream and give OS audio driver a moment before SpeechRecognition claims the mic
-                        releaseMicStream();
-                        setTimeout(function () {
-                            if (state.active && !state.micPaused) startRecognitionTurn();
-                        }, 180);
-                    })
-                    .catch(function () {
-                        setVoiceState(STATES.ERROR, 'Microphone permission denied');
-                        toast('error', 'Please allow microphone permissions to use Start Voice.');
-                        state.micPaused = true;
-                    });
-            } else {
-                startRecognitionTurn();
-            }
+            // Start SpeechRecognition directly so we don't contend with getUserMedia on the mic hardware
+            startRecognitionTurn();
         })
         .catch(function () {
             state.active = false;
