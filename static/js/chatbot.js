@@ -60,6 +60,28 @@
     var audioChunks = [];
     var selectedVoiceURI = '';
     var DEFAULT_RATE = 0.8;
+    var speakTimer = null;
+    var speakToken = 0;
+
+    /* Shared global audio guard so chatbot.js, voice-receptionist.js, and
+       voice_booking.js never talk over each other or play a reply twice. */
+    function stopAllHospitalAudio(except) {
+        if (speakTimer) {
+            clearTimeout(speakTimer);
+            speakTimer = null;
+        }
+        speakToken += 1;
+        if (window.speechSynthesis) {
+            try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+        if (except !== 'receptionist' && window.MediCareVoice && typeof window.MediCareVoice.stopAudio === 'function') {
+            try { window.MediCareVoice.stopAudio(); } catch (e) {}
+        }
+        if (except !== 'booking' && window.VoiceBooking && typeof window.VoiceBooking.stopAudio === 'function') {
+            try { window.VoiceBooking.stopAudio(); } catch (e) {}
+        }
+    }
+    window.stopAllHospitalAudio = stopAllHospitalAudio;
 
     function notify(type, msg) {
         if (typeof window.showToast === 'function') window.showToast(type, msg);
@@ -122,7 +144,8 @@
             btn.type = 'button';
             btn.className = 'msg-speak-btn';
             btn.title = 'Play voice';
-            btn.innerHTML = '<i class="fas fa-volume-up"></i>';
+            btn.setAttribute('aria-label', 'Play voice');
+            btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>';
             btn.addEventListener('click', function () { speakText(text); });
             actions.appendChild(btn);
             wrap.appendChild(actions);
@@ -157,6 +180,7 @@
         var msg = input.value.trim();
         if (!msg) return;
         input.value = '';
+        stopAllHospitalAudio();
         if (window.MediCareVoice && typeof window.MediCareVoice.sendText === 'function') {
             window.MediCareVoice.sendText(msg);
             return;
@@ -293,9 +317,11 @@
     function speakText(text) {
         if (!window.speechSynthesis) return;
         if (!text || !text.trim()) return;
-        window.speechSynthesis.cancel();
+        // Stop any previous speech across all voice controllers so nothing plays twice
+        stopAllHospitalAudio('chatbot');
         var clean = String(text).replace(/[#*`>]/g, ' ').replace(/\s+/g, ' ').trim();
         if (!clean) return;
+        var myToken = speakToken;
         var utter = new SpeechSynthesisUtterance(clean);
         var voice = pickVoice(clean);
         if (voice) utter.voice = voice;
@@ -304,11 +330,15 @@
         utter.rate = rateValue();
         utter.pitch = 1.0;
         utter.volume = 1.0;
-        setTimeout(function () { window.speechSynthesis.speak(utter); }, 60);
+        speakTimer = setTimeout(function () {
+            speakTimer = null;
+            if (myToken !== speakToken) return;
+            try { window.speechSynthesis.speak(utter); } catch (e) {}
+        }, 60);
     }
 
     function stopSpeaking() {
-        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        stopAllHospitalAudio('chatbot');
     }
 
     function toggleTTS() {
@@ -389,7 +419,14 @@
     }
 
     function startFallbackRecording() {
-        navigator.mediaDevices.getUserMedia({ audio: true })
+        navigator.mediaDevices.getUserMedia({
+            audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+                channelCount: 1
+            }
+        })
             .then(function (stream) {
                 mediaRecorder = new MediaRecorder(stream);
                 audioChunks = [];
@@ -454,11 +491,11 @@
         var input = document.getElementById('chatbotInput');
         if (listening) {
             btn.classList.add('listening');
-            btn.innerHTML = '<i class="fas fa-microphone-alt"></i>';
+            btn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg>';
             if (input) input.placeholder = 'Listening...';
         } else {
             btn.classList.remove('listening');
-            btn.innerHTML = '<i class="fas fa-microphone"></i>';
+            btn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg>';
             if (input) input.placeholder = 'Type your message...';
         }
     }

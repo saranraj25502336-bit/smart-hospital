@@ -41,23 +41,24 @@
     border-radius: 4px;
 }
 
-/* ---------- Bigger panel while voice booking is open ---------- */
+/* ---------- Better proportioned panel while voice booking is open ---------- */
 .nh-site .chatbot-panel.vb-open,
 .chatbot-panel.vb-open {
     position: fixed;
     top: auto;
     left: auto;
     right: 20px;
-    bottom: 84px;
-    width: min(620px, calc(100vw - 32px));
-    height: min(760px, calc(100dvh - 112px));
+    bottom: 92px;
+    width: min(460px, calc(100vw - 32px));
+    height: min(680px, calc(100dvh - 112px));
     min-width: 0;
-    min-height: 420px;
+    min-height: 440px;
     max-width: calc(100vw - 32px);
     max-height: calc(100dvh - 112px);
     resize: none;
-    border-radius: 16px;
+    border-radius: 18px;
     overflow: hidden;
+    box-shadow: 0 22px 54px rgba(15, 23, 42, 0.24);
 }
 
 @media (max-width: 640px) {
@@ -141,8 +142,144 @@
 }
 
 .vb-icon-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.vb-icon-btn.is-muted { background: rgba(220, 38, 38, 0.28); border-color: rgba(254, 202, 202, 0.7); }
 .vb-icon-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .vb-icon-btn svg { width: 15px; height: 15px; }
+
+/* ---------- ChatGPT-style Voice Orb ---------- */
+.vb-orb-stage {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #f0f9ff 0%, #ecfeff 100%);
+    border: 1px solid #bae6fd;
+    flex-shrink: 0;
+}
+
+.vb-orb-btn {
+    position: relative;
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+}
+
+.vb-orb-btn:focus-visible {
+    outline: 2px solid #0284c7;
+    outline-offset: 4px;
+}
+
+.vb-orb-core {
+    position: relative;
+    z-index: 2;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #38bdf8, #0284c7 58%, #0f4c81 100%);
+    box-shadow: 0 8px 22px rgba(2, 132, 199, 0.35), inset 0 2px 8px rgba(255, 255, 255, 0.4);
+    display: grid;
+    place-items: center;
+    transition: transform 0.22s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.vb-orb-btn:hover .vb-orb-core {
+    transform: scale(1.05);
+}
+
+.vb-orb-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(2, 132, 199, 0.4);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.vb-orb-bars {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 20px;
+}
+
+.vb-orb-bars span {
+    width: 4px;
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    transition: height 0.15s ease;
+}
+
+.vb-orb-stage[data-mode="listening"] .vb-orb-core {
+    background: radial-gradient(circle at 30% 30%, #22d3ee, #0284c7 58%, #0369a1 100%);
+    box-shadow: 0 8px 26px rgba(8, 145, 178, 0.45);
+}
+.vb-orb-stage[data-mode="listening"] .vb-orb-ring { animation: vbRing 1.45s ease-out infinite; }
+.vb-orb-stage[data-mode="listening"] .vb-orb-ring--2 { animation-delay: 0.72s; }
+.vb-orb-stage[data-mode="listening"] .vb-orb-bars span { animation: vbBar 0.85s ease-in-out infinite; }
+.vb-orb-stage[data-mode="listening"] .vb-orb-bars span:nth-child(2) { animation-delay: 0.14s; }
+.vb-orb-stage[data-mode="listening"] .vb-orb-bars span:nth-child(3) { animation-delay: 0.28s; }
+.vb-orb-stage[data-mode="listening"] .vb-orb-bars span:nth-child(4) { animation-delay: 0.42s; }
+
+.vb-orb-stage[data-mode="speaking"] .vb-orb-core {
+    background: radial-gradient(circle at 30% 30%, #5eead4, #0d9488 60%, #115e59 100%);
+    box-shadow: 0 8px 26px rgba(13, 148, 136, 0.42);
+}
+.vb-orb-stage[data-mode="speaking"] .vb-orb-ring {
+    border-color: rgba(13, 148, 136, 0.45);
+    animation: vbRing 1.15s ease-out infinite;
+}
+.vb-orb-stage[data-mode="speaking"] .vb-orb-bars span { animation: vbBar 0.68s ease-in-out infinite; }
+.vb-orb-stage[data-mode="speaking"] .vb-orb-bars span:nth-child(2) { animation-delay: 0.1s; }
+.vb-orb-stage[data-mode="speaking"] .vb-orb-bars span:nth-child(3) { animation-delay: 0.22s; }
+.vb-orb-stage[data-mode="speaking"] .vb-orb-bars span:nth-child(4) { animation-delay: 0.34s; }
+
+.vb-orb-stage[data-mode="processing"] .vb-orb-core,
+.vb-orb-stage[data-mode="booking"] .vb-orb-core {
+    background: radial-gradient(circle at 30% 30%, #818cf8, #2563eb 60%, #1e3a8a 100%);
+    animation: vbPulse 1.15s ease-in-out infinite;
+}
+
+.vb-orb-stage[data-mode="error"] .vb-orb-core {
+    background: radial-gradient(circle at 30% 30%, #f87171, #dc2626 65%, #991b1b 100%);
+}
+
+.vb-orb-stage[data-mode="done"] .vb-orb-core {
+    background: radial-gradient(circle at 30% 30%, #4ade80, #16a34a 65%, #166534 100%);
+}
+
+.vb-orb-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.vb-orb-label {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: #0c4a6e;
+    line-height: 1.25;
+}
+
+.vb-orb-sub {
+    font-size: 0.79rem;
+    color: #475569;
+    line-height: 1.35;
+}
+
+@keyframes vbBar {
+    0%, 100% { height: 6px; }
+    50% { height: 20px; }
+}
 
 .vb-staff-note {
     margin: 12px 14px 0;

@@ -36,7 +36,9 @@
         browserStt: false,
         preferServer: false,
         sttChecked: false,
-        recognition: null
+        recognition: null,
+        silenceTimer: null,
+        orbMode: 'ready'
     };
 
     function $(id) { return document.getElementById(id); }
@@ -127,9 +129,33 @@
     };
 
     function setStatus(kind, text) {
-        if (!el.status) return;
-        el.status.className = 'vb-status vb-status--' + kind;
-        el.statusText.textContent = text || STATUS_LABELS[kind] || kind;
+        if (el.status) {
+            el.status.className = 'vb-status vb-status--' + kind;
+        }
+        if (el.statusText) {
+            el.statusText.textContent = text || STATUS_LABELS[kind] || kind;
+        }
+        state.orbMode = kind;
+        if (el.orbStage) {
+            el.orbStage.setAttribute('data-mode', kind);
+        }
+        if (el.orbLabel) {
+            var orbLabels = {
+                ready: 'Tap orb to speak',
+                listening: 'Listening...',
+                processing: 'Thinking...',
+                booking: 'Confirming...',
+                speaking: 'Speaking...',
+                done: 'Booked!',
+                error: 'Tap to retry'
+            };
+            el.orbLabel.textContent = orbLabels[kind] || (text || STATUS_LABELS[kind] || 'Ready');
+        }
+        if (el.orbSub) {
+            el.orbSub.textContent = (kind === 'listening')
+                ? 'Speak naturally — tap orb when done'
+                : (kind === 'speaking' ? 'Tap orb to interrupt and speak' : (text || ''));
+        }
         if (el.mic) {
             el.mic.classList.toggle('is-listening', kind === 'listening');
             el.mic.classList.toggle('is-speaking', kind === 'speaking');
@@ -343,6 +369,10 @@
 
     function speakReply(data) {
         return new Promise(function (resolve) {
+            // Stop any other voice controller (chatbot.js / voice-receptionist.js) so nothing plays twice
+            if (typeof window.stopAllHospitalAudio === 'function') {
+                window.stopAllHospitalAudio('booking');
+            }
             stopSpeaking(true);
             var myGen = state.speakGen;
             if (!data || state.muted || !String(data.reply || '').trim()) {
@@ -534,28 +564,59 @@
         var choice = (el.lang && el.lang.value) || 'auto';
         recog.lang = choice === 'ta' ? 'ta-IN' : (choice === 'en' ? 'en-IN' : 'en-IN');
         recog.interimResults = true;
-        recog.continuous = false;
+        // Continuous mode with silence debounce avoids cutting off the user mid-sentence
+        recog.continuous = true;
         recog.maxAlternatives = 1;
         var finalText = '';
+        var latestText = '';
         var gotError = false;
+        var committed = false;
+        if (state.silenceTimer) { clearTimeout(state.silenceTimer); state.silenceTimer = null; }
         state.recognition = recog;
         state.recording = true;
         state.recordStart = Date.now();
         setStatus('listening', 'Listening');
-        if (el.hint) el.hint.textContent = 'Listening... speak now.';
+        if (el.hint) {
+            el.hint.hidden = false;
+            el.hint.textContent = 'Listening... speak naturally.';
+        }
         setControls();
+
+        function commitSpeech() {
+            if (committed) return;
+            var text = (latestText || finalText || '').trim();
+            if (!text) return;
+            committed = true;
+            if (state.silenceTimer) { clearTimeout(state.silenceTimer); state.silenceTimer = null; }
+            state.recording = false;
+            state.recognition = null;
+            try { recog.onresult = null; recog.onend = null; recog.stop(); } catch (e) {}
+            setControls();
+            setStatus('processing', 'Processing');
+            sendText(text);
+        }
+
         recog.onresult = function (ev) {
             var interim = '';
             finalText = '';
             for (var i = 0; i < ev.results.length; i++) {
                 var txt = ev.results[i][0] ? ev.results[i][0].transcript : '';
-                if (ev.results[i].isFinal) finalText += txt;
+                if (ev.results[i].isFinal) finalText += txt + ' ';
                 else interim += txt;
             }
-            if (el.hint) el.hint.textContent = interim ? ('Hearing: ' + interim) : (finalText ? ('Heard: ' + finalText) : '');
+            latestText = (finalText + interim).trim();
+            if (el.hint) {
+                el.hint.hidden = !latestText;
+                el.hint.textContent = latestText ? ('Heard: "' + latestText + '"') : 'Listening...';
+            }
+            if (latestText) {
+                if (state.silenceTimer) clearTimeout(state.silenceTimer);
+                state.silenceTimer = setTimeout(commitSpeech, 1800);
+            }
         };
         recog.onerror = function (ev) {
             gotError = true;
+            if (state.silenceTimer) { clearTimeout(state.silenceTimer); state.silenceTimer = null; }
             var code = ev && ev.error ? ev.error : '';
             state.recording = false;
             state.recognition = null;
@@ -575,24 +636,27 @@
             if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
                 showError('Microphone permission is blocked or no microphone was found. Allow the microphone, or type below.');
             } else if (code === 'no-speech') {
-                showError('I did not hear anything. Tap the microphone and speak again.');
+                showError('I did not hear anything. Tap the orb and speak again.');
             } else if (code === 'network') {
                 showError('Browser speech recognition needs an internet connection. Check the connection, or type below.');
             } else {
-                showError('Speech recognition failed. Tap the microphone and try again, or type below.');
+                showError('Speech recognition failed. Tap the orb and try again, or type below.');
             }
         };
         recog.onend = function () {
+            if (state.silenceTimer) { clearTimeout(state.silenceTimer); state.silenceTimer = null; }
+            if (committed) return;
             state.recognition = null;
             state.recording = false;
             setControls();
             if (gotError) return;
-            var text = (finalText || '').trim();
+            var text = (latestText || finalText || '').trim();
             if (!text) {
                 setStatus('error', 'No speech heard');
-                showError('I did not catch any words. Tap the microphone and speak again, or type below.');
+                showError('I did not catch any words. Tap the orb and speak again, or type below.');
                 return;
             }
+            committed = true;
             setStatus('processing', 'Processing');
             sendText(text);
         };
@@ -637,7 +701,7 @@
             return;
         }
         navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
         }).then(function (stream) {
             if (state.busy || state.recording) {
                 stream.getTracks().forEach(function (t) { t.stop(); });
@@ -715,6 +779,10 @@
     }
 
     function stopRecording(cancel) {
+        if (state.silenceTimer) {
+            clearTimeout(state.silenceTimer);
+            state.silenceTimer = null;
+        }
         if (state.recognition) {
             var recog = state.recognition;
             state.recognition = null;
@@ -1029,15 +1097,40 @@
         el.textForm = $('vbTextForm');
         el.textInput = $('vbText');
         el.textSend = el.textForm ? el.textForm.querySelector('button[type="submit"]') : null;
+        el.orbStage = $('vbOrbStage');
+        el.orbBtn = $('vbOrbBtn');
+        el.orbLabel = $('vbOrbLabel');
+        el.orbSub = $('vbOrbSub');
+        el.muteBtn = $('vbMuteBtn');
 
         el.openBtn.addEventListener('click', openPanel);
         if (el.close) el.close.addEventListener('click', closePanel);
 
-        el.mic.addEventListener('click', function () {
+        function toggleVoiceTurn() {
             if (state.recording) { stopRecording(false); return; }
-            if (state.speaking) stopSpeaking();
+            if (state.speaking) {
+                stopSpeaking(true);
+                startRecording();
+                return;
+            }
             startRecording();
-        });
+        }
+
+        if (el.mic) el.mic.addEventListener('click', toggleVoiceTurn);
+        if (el.orbBtn) el.orbBtn.addEventListener('click', toggleVoiceTurn);
+        if (el.muteBtn) {
+            el.muteBtn.addEventListener('click', function () {
+                state.muted = !state.muted;
+                el.muteBtn.classList.toggle('is-muted', state.muted);
+                el.muteBtn.setAttribute('title', state.muted ? 'Unmute assistant voice' : 'Mute assistant voice');
+                el.muteBtn.setAttribute('aria-label', state.muted ? 'Unmute assistant voice' : 'Mute assistant voice');
+                el.muteBtn.innerHTML = state.muted
+                    ? '<i data-lucide="volume-x" aria-hidden="true"></i>'
+                    : '<i data-lucide="volume-2" aria-hidden="true"></i>';
+                paintIcons();
+                if (state.muted) stopSpeaking(false);
+            });
+        }
         el.lang.addEventListener('change', function () {
             // A new language starts a fresh briefing in that language.
             if (state.open && !state.busy && !state.recording) resetConversation();
@@ -1083,5 +1176,9 @@
         init();
     }
 
-    window.VoiceBooking = { open: openPanel, close: closePanel };
+    window.VoiceBooking = {
+        open: openPanel,
+        close: closePanel,
+        stopAudio: function () { stopSpeaking(true); }
+    };
 })();

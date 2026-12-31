@@ -2281,20 +2281,22 @@ body.nh-menu-open {
 }
 
 .nh-site .chatbot-panel {
-    width: min(400px, calc(100vw - 24px));
-    height: min(560px, calc(100dvh - 110px));
-    min-height: 360px;
+    width: min(420px, calc(100vw - 32px));
+    height: min(640px, calc(100dvh - 110px));
+    min-height: 400px;
     max-height: calc(100dvh - 96px);
-    min-width: 300px;
-    max-width: calc(100vw - 24px);
+    min-width: 320px;
+    max-width: calc(100vw - 32px);
     border-color: #d5e7df;
+    border-radius: 18px;
+    box-shadow: 0 22px 54px rgba(15, 23, 42, 0.22);
     transition: opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1),
                 transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (min-width: 641px) {
     .nh-site .chatbot-panel {
-        resize: both;
+        resize: none;
     }
 }
 

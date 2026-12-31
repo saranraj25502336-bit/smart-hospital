@@ -704,10 +704,11 @@
 }
 
 .chatbot-panel {
-    width: min(400px, calc(100vw - 24px));
-    height: min(560px, calc(100dvh - 110px));
-    min-height: 360px;
+    width: min(420px, calc(100vw - 32px));
+    height: min(640px, calc(100dvh - 110px));
+    min-height: 400px;
     max-height: calc(100dvh - 96px);
+    border-radius: 18px;
     border-color: #d5e7df;
 }
 

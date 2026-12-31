@@ -995,6 +995,7 @@
                         <option value="en">English</option>
                         <option value="ta">தமிழ் (Tamil)</option>
                     </select>
+                    <button type="button" class="vb-icon-btn" id="vbMuteBtn" title="Mute assistant voice" aria-label="Mute assistant voice"><i data-lucide="volume-2" aria-hidden="true"></i></button>
                     <button type="button" class="vb-icon-btn" id="vbClose" title="Back to chat" aria-label="Back to chat"><i data-lucide="x" aria-hidden="true"></i></button>
                 </div>
             </header>
@@ -1011,6 +1012,20 @@
                 <div class="vb-status-row">
                     <span class="vb-status vb-status--ready" id="vbStatus" role="status" aria-live="polite"><span class="vb-dot"></span><span id="vbStatusText">Ready</span></span>
                     <span class="vb-voice-tag" id="vbVoiceTag" hidden></span>
+                </div>
+
+                <div class="vb-orb-stage" id="vbOrbStage" data-mode="ready">
+                    <button type="button" class="vb-orb-btn" id="vbOrbBtn" aria-label="Tap to speak or interrupt">
+                        <span class="vb-orb-ring" aria-hidden="true"></span>
+                        <span class="vb-orb-ring vb-orb-ring--2" aria-hidden="true"></span>
+                        <span class="vb-orb-core" aria-hidden="true">
+                            <span class="vb-orb-bars"><span></span><span></span><span></span><span></span></span>
+                        </span>
+                    </button>
+                    <div class="vb-orb-meta">
+                        <strong class="vb-orb-label" id="vbOrbLabel">Tap orb to speak</strong>
+                        <span class="vb-orb-sub" id="vbOrbSub">Ask to book an appointment in English or Tamil</span>
+                    </div>
                 </div>
 
                 <p class="vb-hint" id="vbHint" hidden></p>
@@ -1103,8 +1118,8 @@
 <div class="toast-container" id="toastContainer"></div>
 
 <link rel="stylesheet" href="{{ url_for('static', filename='css/voice-receptionist.css') }}">
-<script src="{{ url_for('static', filename='js/chatbot.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/voice-receptionist.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/voice_booking.js', v='20261221a') }}" defer></script>
+<script src="{{ url_for('static', filename='js/chatbot.js', v='20261231') }}" defer></script>
+<script src="{{ url_for('static', filename='js/voice-receptionist.js', v='20261231') }}" defer></script>
+<script src="{{ url_for('static', filename='js/voice_booking.js', v='20261231') }}" defer></script>
 </body>
 </html>

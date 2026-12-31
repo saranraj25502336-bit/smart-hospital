@@ -38,7 +38,9 @@
         voices: [],
         sending: false,
         turnId: 0,
-        chunkTimer: null
+        chunkTimer: null,
+        silenceTimer: null,
+        speechFinalized: false
     };
 
     /* ---------- Helpers ---------- */
@@ -82,6 +84,18 @@
         }
     }
 
+    /* Inline SVGs so voice controls render crisply on both FontAwesome and Lucide pages */
+    var VR_ICONS = {
+        mic: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg>',
+        micOff: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" x2="22" y1="2" y2="22"></line><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"></path><path d="M5 10v2a7 7 0 0 0 12 5"></path><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"></path><path d="M9 9v3a3 3 0 0 0 5.12 2.12"></path><line x1="12" x2="12" y1="19" y2="22"></line></svg>',
+        volOn: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>',
+        volOff: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="22" x2="16" y1="9" y2="15"></line><line x1="16" x2="22" y1="9" y2="15"></line></svg>',
+        cc: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"></rect><path d="M7 15h4M15 15h2M7 11h2M13 11h4"></path></svg>',
+        phoneOff: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"></path><line x1="22" x2="2" y1="2" y2="22"></line></svg>',
+        alert: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" x2="12" y1="9" y2="13"></line><line x1="12" x2="12.01" y1="17" y2="17"></line></svg>',
+        spinner: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>'
+    };
+
     /* ---------- Inject inline Voice Mode bar inside existing #chatbotPanel ---------- */
     function ensureVoiceBar() {
         var existing = getEl('vrVoiceBar');
@@ -100,7 +114,7 @@
             '<div class="vr-voice-top">' +
                 '<div class="vr-status-group">' +
                     '<button type="button" class="vr-orb" id="vrOrbBtn" title="Tap to interrupt / speak" aria-label="Voice status orb">' +
-                        '<i class="fas fa-microphone" id="vrOrbIcon"></i>' +
+                        '<span id="vrOrbIcon" style="display:inline-flex;align-items:center;justify-content:center;">' + VR_ICONS.mic + '</span>' +
                     '</button>' +
                     '<div class="vr-status-text">' +
                         '<span class="vr-status-label" id="vrStatusLabel">Ready</span>' +
@@ -109,10 +123,10 @@
                     '<div class="vr-wave" aria-hidden="true"><span></span><span></span><span></span><span></span></div>' +
                 '</div>' +
                 '<div class="vr-controls">' +
-                    '<button type="button" class="vr-ctrl-btn" id="vrMicToggleBtn" title="Pause / Resume mic" aria-label="Pause or resume microphone"><i class="fas fa-microphone"></i></button>' +
-                    '<button type="button" class="vr-ctrl-btn" id="vrMuteBtn" title="Mute / Unmute voice reply" aria-label="Mute or unmute voice reply"><i class="fas fa-volume-up"></i></button>' +
-                    '<button type="button" class="vr-ctrl-btn" id="vrTranscriptBtn" title="Show / Hide live transcript" aria-label="Toggle live transcript"><i class="fas fa-closed-captioning"></i></button>' +
-                    '<button type="button" class="vr-ctrl-btn vr-end-btn" id="vrEndBtn" title="End Voice" aria-label="End voice mode"><i class="fas fa-phone-slash"></i> End</button>' +
+                    '<button type="button" class="vr-ctrl-btn" id="vrMicToggleBtn" title="Pause / Resume mic" aria-label="Pause or resume microphone">' + VR_ICONS.mic + '</button>' +
+                    '<button type="button" class="vr-ctrl-btn" id="vrMuteBtn" title="Mute / Unmute voice reply" aria-label="Mute or unmute voice reply">' + VR_ICONS.volOn + '</button>' +
+                    '<button type="button" class="vr-ctrl-btn" id="vrTranscriptBtn" title="Show / Hide live transcript" aria-label="Toggle live transcript">' + VR_ICONS.cc + '</button>' +
+                    '<button type="button" class="vr-ctrl-btn vr-end-btn" id="vrEndBtn" title="End Voice" aria-label="End voice mode">' + VR_ICONS.phoneOff + ' End</button>' +
                 '</div>' +
             '</div>' +
             '<div class="vr-transcript" id="vrTranscript" aria-live="polite"></div>' +
@@ -146,19 +160,19 @@
         var micBtn = getEl('micBtn');
 
         var map = {
-            IDLE: ['Ready', 'Press mic to speak', 'fa-microphone'],
-            CONNECTING: ['Connecting...', 'Initializing voice receptionist', 'fa-spinner fa-spin'],
-            LISTENING: ['Listening...', 'Speak naturally in Tamil or English', 'fa-microphone'],
-            PROCESSING: ['Thinking...', 'Checking hospital details', 'fa-circle-notch fa-spin'],
-            SPEAKING: ['Speaking...', 'Tap orb to interrupt', 'fa-volume-up'],
-            INTERRUPTED: ['Interrupted', 'Listening to you now', 'fa-microphone'],
-            ERROR: ['Voice issue', 'You can keep typing below', 'fa-exclamation-triangle'],
-            ENDED: ['Voice ended', 'Conversation saved in chat', 'fa-microphone-slash']
+            IDLE: ['Ready', 'Press mic to speak', VR_ICONS.mic],
+            CONNECTING: ['Connecting...', 'Initializing voice receptionist', VR_ICONS.spinner],
+            LISTENING: ['Listening...', 'Speak naturally in Tamil or English', VR_ICONS.mic],
+            PROCESSING: ['Thinking...', 'Checking hospital details', VR_ICONS.spinner],
+            SPEAKING: ['Speaking...', 'Tap orb to interrupt', VR_ICONS.volOn],
+            INTERRUPTED: ['Interrupted', 'Listening to you now', VR_ICONS.mic],
+            ERROR: ['Voice issue', 'You can keep typing below', VR_ICONS.alert],
+            ENDED: ['Voice ended', 'Conversation saved in chat', VR_ICONS.micOff]
         };
         var info = map[newState] || map.IDLE;
         if (labelEl) labelEl.textContent = info[0];
         if (subEl) subEl.textContent = subtitle || info[1];
-        if (orbIcon) orbIcon.className = 'fas ' + info[2];
+        if (orbIcon) orbIcon.innerHTML = info[2];
 
         if (micBtn) {
             micBtn.classList.toggle('vr-active', state.active && !state.micPaused);
@@ -285,6 +299,10 @@
             if (typeof onDone === 'function') onDone();
             return;
         }
+        // Cancel any other audio controller (chatbot.js / voice_booking.js) so nothing plays twice
+        if (typeof window.stopAllHospitalAudio === 'function') {
+            window.stopAllHospitalAudio('receptionist');
+        }
         stopSpeaking();
         // Prevent microphone from hearing the receptionist's own voice
         stopRecognition();
@@ -292,10 +310,10 @@
         var myTurnId = state.turnId;
         function safeDone() {
             if (myTurnId !== state.turnId) return;
-            // Brief tail guard so speaker echo doesn't trigger false recognition
+            // Echo tail guard so speaker output doesn't re-trigger recognition
             state.chunkTimer = setTimeout(function () {
                 if (myTurnId === state.turnId && typeof onDone === 'function') onDone();
-            }, 180);
+            }, 420);
         }
 
         // 1) Free neural server TTS (edge-tts: ta-IN-PallaviNeural / en-IN-NeerjaExpressiveNeural)
@@ -395,6 +413,10 @@
     function stopRecognition() {
         clearTimeout(state.restartTimer);
         state.restartTimer = null;
+        if (state.silenceTimer) {
+            clearTimeout(state.silenceTimer);
+            state.silenceTimer = null;
+        }
         if (state.recognition) {
             try {
                 state.recognition.onresult = null;
@@ -427,12 +449,34 @@
 
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         var recog = new SR();
-        recog.continuous = false;
+        // Continuous mode with smart silence debounce captures full sentences clearly
+        recog.continuous = true;
         recog.interimResults = true;
         recog.maxAlternatives = 1;
         recog.lang = speechLocale(selectedLangCode());
 
         var finalTranscript = '';
+        var latestCombined = '';
+        var submitted = false;
+        state.speechFinalized = false;
+
+        function commitTurn() {
+            if (submitted) return;
+            var spoken = (latestCombined || finalTranscript).trim();
+            if (!spoken) return;
+            submitted = true;
+            state.speechFinalized = true;
+            stopRecognition();
+            sendVoiceTurn(spoken);
+        }
+
+        function resetSilenceTimer() {
+            if (state.silenceTimer) clearTimeout(state.silenceTimer);
+            // Wait ~1.8s after user pauses before sending so mid-sentence pauses aren't cut off
+            state.silenceTimer = setTimeout(function () {
+                commitTurn();
+            }, 1800);
+        }
 
         recog.onstart = function () {
             if (state.active) {
@@ -448,15 +492,21 @@
                 setVoiceState(STATES.INTERRUPTED);
             }
             var interim = '';
-            for (var i = event.resultIndex; i < event.results.length; i++) {
-                var piece = event.results[i][0].transcript;
-                if (event.results[i].isFinal) {
+            finalTranscript = '';
+            for (var i = 0; i < event.results.length; i++) {
+                var res = event.results[i];
+                var piece = (res[0] && res[0].transcript) || '';
+                if (res.isFinal) {
                     finalTranscript += piece + ' ';
                 } else {
                     interim += piece;
                 }
             }
-            setTranscriptText((finalTranscript + interim).trim());
+            latestCombined = (finalTranscript + interim).trim();
+            setTranscriptText(latestCombined);
+            if (latestCombined) {
+                resetSilenceTimer();
+            }
         };
 
         recog.onerror = function (event) {
@@ -484,9 +534,15 @@
 
         recog.onend = function () {
             state.recognition = null;
-            var spoken = finalTranscript.trim();
+            if (state.silenceTimer) {
+                clearTimeout(state.silenceTimer);
+                state.silenceTimer = null;
+            }
+            if (submitted || state.speechFinalized) return;
+            var spoken = (latestCombined || finalTranscript).trim();
             if (!state.active || state.micPaused) return;
             if (spoken) {
+                submitted = true;
                 sendVoiceTurn(spoken);
             } else {
                 // Gentle auto-restart for turn-based conversation
@@ -661,9 +717,7 @@
         var btn = getEl('vrMicToggleBtn');
         if (btn) {
             btn.classList.toggle('is-muted', state.micPaused);
-            btn.innerHTML = state.micPaused
-                ? '<i class="fas fa-microphone-slash"></i>'
-                : '<i class="fas fa-microphone"></i>';
+            btn.innerHTML = state.micPaused ? VR_ICONS.micOff : VR_ICONS.mic;
         }
         if (state.micPaused) {
             stopRecognition();
@@ -678,9 +732,7 @@
         var btn = getEl('vrMuteBtn');
         if (btn) {
             btn.classList.toggle('is-muted', state.muted);
-            btn.innerHTML = state.muted
-                ? '<i class="fas fa-volume-mute"></i>'
-                : '<i class="fas fa-volume-up"></i>';
+            btn.innerHTML = state.muted ? VR_ICONS.volOff : VR_ICONS.volOn;
         }
         if (state.muted) stopSpeaking();
     }
@@ -742,9 +794,16 @@
                 toast('info', 'Browser speech recognition is unavailable. Please continue typing in the chatbox.');
                 return;
             }
-            // Request mic permission cleanly once before starting recognition
+            // Request mic permission cleanly once with echo/noise suppression before starting recognition
             if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                navigator.mediaDevices.getUserMedia({ audio: true })
+                navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true,
+                        channelCount: 1
+                    }
+                })
                     .then(function (stream) {
                         state.mediaStream = stream;
                         // Stop raw stream immediately so SpeechRecognition has exclusive mic access on mobile
@@ -808,6 +867,7 @@
         start: startVoiceMode,
         end: endVoiceMode,
         toggle: toggleVoiceMode,
+        stopAudio: stopSpeaking,
         sendText: function (text) { sendSharedMessage(text, 'text'); },
         isActive: function () { return state.active; },
         getState: function () { return state.voiceState; },
