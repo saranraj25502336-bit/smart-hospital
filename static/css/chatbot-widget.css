@@ -66,13 +66,13 @@
 }
 
 .chatbot-lang-select {
-    max-width: 96px;
-    padding: 6px 6px;
+    max-width: 84px;
+    padding: 5px 6px;
     border: 1px solid rgba(255, 255, 255, 0.35);
     border-radius: 8px;
     background: rgba(255, 255, 255, 0.14);
     color: #ffffff;
-    font-size: 0.68rem;
+    font-size: 0.7rem;
     font-family: inherit;
     cursor: pointer;
     outline: none;
