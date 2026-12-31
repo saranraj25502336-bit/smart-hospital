@@ -249,7 +249,7 @@
             </div>
             <div class="nh-hero-chips" aria-label="Hospital highlights">
                 <a class="nh-hero-chip" href="/checkin"><i data-lucide="scan-face" aria-hidden="true"></i> Face &amp; QR Check-in</a>
-                <button type="button" class="nh-hero-chip" onclick="if (window.MediCareVoice && typeof window.MediCareVoice.start === 'function') { window.MediCareVoice.start(); } else { var b = document.getElementById('vbOpenBtn'); if (b) { b.click(); } else { toggleChatbot(); } }"><i data-lucide="mic" aria-hidden="true"></i> Voice Booking</button>
+                <button type="button" class="nh-hero-chip" onclick="var b = document.getElementById('vbOpenBtn'); if (b) { b.click(); } else { toggleChatbot(); }"><i data-lucide="mic" aria-hidden="true"></i> Voice Booking</button>
                 <a class="nh-hero-chip" href="/hospital"><i data-lucide="box" aria-hidden="true"></i> 3D Hospital Map</a>
             </div>
             <p class="nh-hero-signin">Already a patient? <a href="#" data-open-login="patient">Sign in to the patient portal</a></p>
@@ -597,7 +597,7 @@
                 <span class="nh-svc-icon"><i data-lucide="mic" aria-hidden="true"></i></span>
                 <h3>Voice Booking</h3>
                 <p>Book appointments hands-free by speaking in Tamil or English.</p>
-                <button type="button" class="nh-svc-link" onclick="if (window.MediCareVoice && typeof window.MediCareVoice.start === 'function') { window.MediCareVoice.start(); } else { var b = document.getElementById('vbOpenBtn'); if (b) { b.click(); } else { toggleChatbot(); } }">Start voice booking <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+                <button type="button" class="nh-svc-link" onclick="var b = document.getElementById('vbOpenBtn'); if (b) { b.click(); } else { toggleChatbot(); }">Start voice booking <i data-lucide="arrow-right" aria-hidden="true"></i></button>
             </article>
 
             <article class="nh-svc">
@@ -979,6 +979,72 @@
 <!-- ================= CHATBOT ================= -->
 <div class="chatbot-widget" id="chatbotWidget">
     <div class="chatbot-panel" id="chatbotPanel">
+        <!-- Voice appointment booking (signed-in patients only). Overlays the chat panel. -->
+        <section class="vb-panel" id="vbPanel" aria-label="Voice appointment booking" hidden>
+            <header class="vb-head">
+                <div class="vb-head-title">
+                    <i data-lucide="calendar-plus" aria-hidden="true"></i>
+                    <div>
+                        <strong>Book Appointment</strong>
+                        <span>Patient voice booking</span>
+                    </div>
+                </div>
+                <div class="vb-head-tools">
+                    <select id="vbLang" class="vb-lang" aria-label="Booking language" title="Booking language">
+                        <option value="auto">Auto</option>
+                        <option value="en">English</option>
+                        <option value="ta">தமிழ் (Tamil)</option>
+                    </select>
+                    <button type="button" class="vb-icon-btn" id="vbMuteBtn" title="Mute assistant voice" aria-label="Mute assistant voice"><i data-lucide="volume-2" aria-hidden="true"></i></button>
+                    <button type="button" class="vb-icon-btn" id="vbClose" title="Back to chat" aria-label="Back to chat"><i data-lucide="x" aria-hidden="true"></i></button>
+                </div>
+            </header>
+
+            <div class="vb-staff-note">
+                <p><strong>Registered patients only.</strong> Please login first to book by voice.<span id="vbLoginState" style="font-weight:600; color:#17603a;"></span></p>
+                <div class="vb-staff-links">
+                    <a href="/patient-login" id="vbLoginLink">Patient Login</a>
+                    <a href="/register">Register here</a>
+                </div>
+            </div>
+
+            <div class="vb-body" id="vbBody">
+                <div class="vb-status-row">
+                    <span class="vb-status vb-status--ready" id="vbStatus" role="status" aria-live="polite"><span class="vb-dot"></span><span id="vbStatusText">Ready</span></span>
+                    <span class="vb-voice-tag" id="vbVoiceTag" hidden></span>
+                </div>
+
+                <div class="vb-orb-stage" id="vbOrbStage" data-mode="ready">
+                    <button type="button" class="vb-orb-btn" id="vbOrbBtn" aria-label="Tap to speak or interrupt">
+                        <span class="vb-orb-ring" aria-hidden="true"></span>
+                        <span class="vb-orb-ring vb-orb-ring--2" aria-hidden="true"></span>
+                        <span class="vb-orb-core" aria-hidden="true">
+                            <span class="vb-orb-bars"><span></span><span></span><span></span><span></span></span>
+                        </span>
+                    </button>
+                    <div class="vb-orb-meta">
+                        <strong class="vb-orb-label" id="vbOrbLabel">Tap orb to speak</strong>
+                        <span class="vb-orb-sub" id="vbOrbSub">Ask to book an appointment in English or Tamil</span>
+                    </div>
+                </div>
+
+                <p class="vb-hint" id="vbHint" hidden></p>
+
+                <div class="vb-error" id="vbError" role="alert" hidden></div>
+
+                <div class="vb-log" id="vbLog" aria-live="polite" aria-label="Conversation transcript"></div>
+
+                <div class="vb-result" id="vbResult" hidden></div>
+
+                <form class="vb-text-form" id="vbTextForm" autocomplete="off">
+                    <label for="vbText" class="vb-sr">Type instead of speaking</label>
+                    <input type="text" id="vbText" placeholder="Type your message here" maxlength="300">
+                    <button type="button" class="vb-mic-btn" id="vbMic" aria-label="Voice input" title="Voice input"><i data-lucide="mic" aria-hidden="true"></i></button>
+                    <button type="submit" aria-label="Send typed message"><i data-lucide="send" aria-hidden="true"></i></button>
+                </form>
+            </div>
+        </section>
+
         <!-- Main chatbot header -->
 
         <div class="chatbot-header">
@@ -1015,6 +1081,9 @@
                 <button type="button" class="tts-toggle-btn chatbot-close-btn" title="Close chat" aria-label="Close chat" onclick="toggleChatbot()"><i data-lucide="x" aria-hidden="true"></i></button>
             </div>
         </div>
+        <div class="vb-launch-row">
+            <button type="button" class="vb-launch-btn" id="vbOpenBtn"><i data-lucide="phone-call" aria-hidden="true"></i> Book Appointment <span class="vb-launch-sub">Voice</span></button>
+        </div>
         <div class="chatbot-speech-bar">
             <label>Voice
                 <select id="chatbotVoice" class="chatbot-voice-select" title="Choose voice" aria-label="Choose voice"></select>
@@ -1041,7 +1110,7 @@
         </div>
         <div class="chatbot-input">
             <input type="text" id="chatbotInput" placeholder="Type your message..." aria-label="Type your message" onkeypress="if(event.key==='Enter')sendMessage()">
-            <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Start Voice" aria-label="Start Voice"><i data-lucide="mic" aria-hidden="true"></i></button>
+            <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Voice input" aria-label="Voice input"><i data-lucide="mic" aria-hidden="true"></i></button>
             <button onclick="sendMessage()" aria-label="Send"><i data-lucide="send" aria-hidden="true"></i></button>
         </div>
     </div>
@@ -1050,8 +1119,7 @@
 
 <div class="toast-container" id="toastContainer"></div>
 
-<link rel="stylesheet" href="{{ url_for('static', filename='css/voice-receptionist.css') }}?v=20261231c">
-<script src="{{ url_for('static', filename='js/chatbot.js', v='20261231d') }}" defer></script>
-<script src="{{ url_for('static', filename='js/voice-receptionist.js', v='20261231e') }}" defer></script>
+<script src="{{ url_for('static', filename='js/chatbot.js', v='20261231f') }}" defer></script>
+<script src="{{ url_for('static', filename='js/voice_booking.js', v='20261231f') }}" defer></script>
 </body>
 </html>

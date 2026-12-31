@@ -409,7 +409,7 @@
 {% endblock %}
 
     {% block scripts %}
-    {# chatbot.js and voice-receptionist.js come from _chatbot_widget.html via base.html #}
+    {# chatbot.js comes from _chatbot_widget.html via base.html #}
     <script>
         var SELF_CSRF = {{ csrf_token|tojson }};
         var selfStream = null;

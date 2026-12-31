@@ -237,23 +237,27 @@ class TestSharedConversationAndFrontend:
         assert data['success'] is True
         assert isinstance(data['response'], str) and len(data['response']) > 0
 
-    def test_frontend_assets_integrated_in_existing_templates(self):
+    def test_separate_chat_voice_mode_removed_and_voice_booking_kept(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        assert os.path.isfile(os.path.join(root, 'static', 'css', 'voice-receptionist.css'))
-        assert os.path.isfile(os.path.join(root, 'static', 'js', 'voice-receptionist.js'))
+        assert not os.path.isfile(os.path.join(root, 'static', 'css', 'voice-receptionist.css'))
+        assert not os.path.isfile(os.path.join(root, 'static', 'js', 'voice-receptionist.js'))
         partial_path = os.path.join(root, 'templates', '_chatbot_widget.html')
         with open(partial_path, 'r', encoding='utf-8') as f:
             partial_html = f.read()
-        assert 'voice-receptionist.css' in partial_html
-        assert 'voice-receptionist.js' in partial_html
-        assert 'Start Voice' in partial_html
+        assert 'voice-receptionist.css' not in partial_html
+        assert 'voice-receptionist.js' not in partial_html
+        assert 'chatbot.js' in partial_html
         for tpl in ('dashboard.html', 'appointments.html', 'index.html'):
             path = os.path.join(root, 'templates', tpl)
             with open(path, 'r', encoding='utf-8') as f:
                 html = f.read()
-            if '_chatbot_widget.html' in html:
-                # Page uses the shared chatbot widget partial.
-                continue
-            assert 'voice-receptionist.css' in html, tpl
-            assert 'voice-receptionist.js' in html, tpl
-            assert 'Start Voice' in html, tpl
+            assert 'voice-receptionist.css' not in html, tpl
+            assert 'voice-receptionist.js' not in html, tpl
+            assert 'MediCareVoice' not in html, tpl
+        index_path = os.path.join(root, 'templates', 'index.html')
+        with open(index_path, 'r', encoding='utf-8') as f:
+            index_html = f.read()
+        assert 'voice-booking.css' in index_html
+        assert 'voice_booking.js' in index_html
+        assert 'id="vbPanel"' in index_html
+        assert 'id="vbOpenBtn"' in index_html

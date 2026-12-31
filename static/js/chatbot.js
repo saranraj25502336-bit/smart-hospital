@@ -54,6 +54,10 @@
     /* ---------- State ---------- */
     var isListening = false;
     var recognition = null;
+    var recogActive = false;
+    var preferServerStt = false;
+    var lastRecogError = '';
+    var micStream = null;
     var ttsEnabled = true;
     var ttsVoices = [];
     var mediaRecorder = null;
@@ -63,8 +67,8 @@
     var speakTimer = null;
     var speakToken = 0;
 
-    /* Shared global audio guard so chatbot.js, voice-receptionist.js, and
-       voice_booking.js never talk over each other or play a reply twice. */
+    /* Shared audio guard so the chat assistant and the voice booking panel
+       never talk over each other or play a reply twice. */
     function stopAllHospitalAudio(except) {
         if (speakTimer) {
             clearTimeout(speakTimer);
@@ -73,9 +77,6 @@
         speakToken += 1;
         if (window.speechSynthesis) {
             try { window.speechSynthesis.cancel(); } catch (e) {}
-        }
-        if (except !== 'receptionist' && window.MediCareVoice && typeof window.MediCareVoice.stopAudio === 'function') {
-            try { window.MediCareVoice.stopAudio(); } catch (e) {}
         }
         if (except !== 'booking' && window.VoiceBooking && typeof window.VoiceBooking.stopAudio === 'function') {
             try { window.VoiceBooking.stopAudio(); } catch (e) {}
@@ -181,10 +182,6 @@
         if (!msg) return;
         input.value = '';
         stopAllHospitalAudio();
-        if (window.MediCareVoice && typeof window.MediCareVoice.sendText === 'function') {
-            window.MediCareVoice.sendText(msg);
-            return;
-        }
         addMessage(msg, 'user', false);
         showTyping();
         fetch('/chatbot', {
@@ -364,45 +361,118 @@
         if (!SR) return; // MediaRecorder + server-side Whisper fallback is used instead
         recognition = new SR();
         recognition.continuous = false;
-        recognition.interimResults = false;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
         recognition.lang = recogLangCode();
 
+        recognition.onstart = function () {
+            recogActive = true;
+            isListening = true;
+            markMic(true);
+        };
+
         recognition.onresult = function (event) {
-            var transcript = event.results[0][0].transcript;
+            var interim = '';
+            var finalText = '';
+            var hasFinal = false;
+            var start = event.resultIndex || 0;
+            for (var i = start; i < event.results.length; i++) {
+                var result = event.results[i];
+                var piece = (result[0] && result[0].transcript) || '';
+                if (result.isFinal) {
+                    finalText += piece;
+                    hasFinal = true;
+                } else {
+                    interim += piece;
+                }
+            }
             var input = document.getElementById('chatbotInput');
-            if (input) {
-                input.value = transcript;
-                stopListening();
+            var shown = (finalText + interim).trim();
+            if (input && shown) input.value = shown;
+            if (hasFinal && finalText.trim()) {
+                if (input) input.value = finalText.trim();
+                isListening = false;
+                recogActive = false;
+                markMic(false);
+                try { recognition.stop(); } catch (e) {}
                 sendMessage();
             }
         };
+
         recognition.onerror = function (event) {
-            console.error('Speech error:', event.error);
-            stopListening();
-            if (event.error === 'not-allowed') {
+            var code = (event && event.error) || 'error';
+            if (code === 'aborted') return;
+            lastRecogError = code;
+            console.error('Speech error:', code);
+            isListening = false;
+            recogActive = false;
+            markMic(false);
+            if (code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported') {
+                // Browser speech needs internet. Switch to server-side Whisper instead.
+                preferServerStt = true;
+                notify('info', 'Using server voice recognition.');
+                setTimeout(function () {
+                    if (!isListening) startFallbackRecording();
+                }, 120);
+                return;
+            }
+            if (code === 'not-allowed') {
                 notify('error', 'Microphone access denied. Please allow microphone permissions.');
-            } else if (event.error === 'no-speech') {
-                notify('info', 'No speech detected. Please try again.');
+            } else if (code === 'audio-capture') {
+                notify('error', 'No microphone found. Connect a microphone and try again.');
+            } else if (code === 'no-speech') {
+                notify('info', 'No speech detected. Please tap the mic and speak again.');
+            } else {
+                notify('error', 'Voice input failed. Please tap the mic and try again.');
             }
         };
+
         recognition.onend = function () {
-            stopListening();
+            recogActive = false;
+            if (!isListening) return;
+            isListening = false;
+            markMic(false);
+            var input = document.getElementById('chatbotInput');
+            var text = input ? input.value.trim() : '';
+            if (text) {
+                sendMessage();
+            } else if (!lastRecogError) {
+                notify('info', 'No speech detected. Please tap the mic and speak again.');
+            }
+            lastRecogError = '';
         };
     }
 
     function toggleMic() {
-        if (window.MediCareVoice && typeof window.MediCareVoice.toggle === 'function') {
-            window.MediCareVoice.toggle();
+        if (isListening) {
+            if (recognition && recogActive) {
+                var input = document.getElementById('chatbotInput');
+                var text = input ? input.value.trim() : '';
+                recogActive = false;
+                isListening = false;
+                lastRecogError = '';
+                markMic(false);
+                try { recognition.stop(); } catch (e) {}
+                if (text) sendMessage();
+                else notify('info', 'No speech detected. Please tap the mic and speak again.');
+                return;
+            }
+            stopListening();
             return;
         }
-        if (isListening) { stopListening(); return; }
         startListening();
     }
 
     function startListening() {
-        if (recognition) {
+        stopAllHospitalAudio('chatbot');
+        if (!recognition && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) {
+            notify('error', 'Voice input is not supported in this browser. Please type your message.');
+            return;
+        }
+        if (recognition && !preferServerStt) {
             try {
                 recognition.lang = recogLangCode();
+                lastRecogError = '';
                 recognition.start();
                 isListening = true;
                 markMic(true);
@@ -411,14 +481,22 @@
                 console.error('Speech start error:', e);
             }
         }
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            startFallbackRecording();
-        } else {
-            notify('error', 'Voice input is not supported in this browser.');
+        startFallbackRecording();
+    }
+
+    function releaseMicStream() {
+        if (micStream) {
+            try { micStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+            micStream = null;
         }
     }
 
     function startFallbackRecording() {
+        if (isListening) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+            notify('error', 'Voice input is not supported in this browser. Please type your message.');
+            return;
+        }
         navigator.mediaDevices.getUserMedia({
             audio: {
                 echoCancellation: true,
@@ -428,20 +506,47 @@
             }
         })
             .then(function (stream) {
-                mediaRecorder = new MediaRecorder(stream);
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    stream.getTracks().forEach(function (t) { t.stop(); });
+                    return;
+                }
+                micStream = stream;
+                var mime = '';
+                try {
+                    if (window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+                        mime = 'audio/webm;codecs=opus';
+                    }
+                } catch (e) {}
                 audioChunks = [];
+                mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
                 mediaRecorder.ondataavailable = function (e) {
                     if (e.data && e.data.size > 0) audioChunks.push(e.data);
                 };
+                mediaRecorder.onerror = function () {
+                    releaseMicStream();
+                    mediaRecorder = null;
+                    isListening = false;
+                    markMic(false);
+                    notify('error', 'Recording failed. Please tap the mic and try again.');
+                };
                 mediaRecorder.onstop = function () {
-                    var mime = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
-                    var blob = new Blob(audioChunks, { type: mime });
-                    stream.getTracks().forEach(function (t) { t.stop(); });
+                    var rec = mediaRecorder;
+                    var outMime = ((rec && rec.mimeType) || mime || 'audio/webm').split(';')[0];
+                    var blob = new Blob(audioChunks, { type: outMime });
+                    audioChunks = [];
+                    mediaRecorder = null;
+                    releaseMicStream();
+                    isListening = false;
+                    markMic(false);
+                    if (blob.size < 256) {
+                        notify('info', 'No audio recorded. Please tap the mic and try again.');
+                        return;
+                    }
                     var reader = new FileReader();
                     reader.onloadend = function () {
-                        var b64 = String(reader.result).split(',')[1] || '';
-                        stopListening();
-                        if (b64) sendVoiceMessage(b64, mime);
+                        var b64 = String(reader.result || '').split(',')[1] || '';
+                        if (b64) sendVoiceMessage(b64, outMime);
+                        else notify('error', 'Could not read the recording. Please try again.');
                     };
                     reader.readAsDataURL(blob);
                 };
@@ -449,9 +554,20 @@
                 isListening = true;
                 markMic(true);
             })
-            .catch(function () {
-                notify('error', 'Microphone access denied. Please allow microphone permissions.');
-                stopListening();
+            .catch(function (err) {
+                releaseMicStream();
+                isListening = false;
+                markMic(false);
+                var name = (err && err.name) || '';
+                if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') {
+                    notify('error', 'Microphone access denied. Please allow microphone permissions.');
+                } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+                    notify('error', 'No microphone found. Connect a microphone and try again.');
+                } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+                    notify('error', 'The microphone is busy in another app. Close it and try again.');
+                } else {
+                    notify('error', 'The microphone could not start. Please type your message.');
+                }
             });
     }
 
@@ -465,8 +581,12 @@
         .then(function (r) { return r.json(); })
         .then(function (d) {
             removeTyping();
-            if (d.transcript) addMessage(d.transcript, 'user', false);
-            addMessage(d.response || d.message || "Sorry, I couldn't process that.", 'bot', true);
+            if (d && d.success === false) {
+                addMessage((d && d.message) || "Sorry, I could not understand the audio. Please try again.", 'bot', false);
+                return;
+            }
+            if (d && d.transcript) addMessage(d.transcript, 'user', false);
+            addMessage((d && (d.response || d.message)) || "Sorry, I couldn't process that.", 'bot', true);
         })
         .catch(function () {
             removeTyping();
@@ -477,7 +597,8 @@
     function stopListening() {
         isListening = false;
         markMic(false);
-        if (recognition) {
+        if (recognition && recogActive) {
+            recogActive = false;
             try { recognition.stop(); } catch (e) {}
         }
         if (mediaRecorder && mediaRecorder.state !== 'inactive') {

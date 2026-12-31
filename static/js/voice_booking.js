@@ -369,7 +369,7 @@
 
     function speakReply(data) {
         return new Promise(function (resolve) {
-            // Stop any other voice controller (chatbot.js / voice-receptionist.js) so nothing plays twice
+            // Stop the chat assistant audio so nothing plays twice
             if (typeof window.stopAllHospitalAudio === 'function') {
                 window.stopAllHospitalAudio('booking');
             }
