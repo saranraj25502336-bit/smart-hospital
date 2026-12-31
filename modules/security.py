@@ -40,6 +40,7 @@ def add_security_headers(response):
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     response.headers.setdefault('Referrer-Policy', 'same-origin')
+    response.headers.setdefault('Permissions-Policy', 'microphone=(self)')
     response.headers.setdefault(
         'Content-Security-Policy',
         "default-src 'self'; style-src 'self' 'unsafe-inline' "
@@ -47,7 +48,7 @@ def add_security_headers(response):
         "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com https://cdn.jsdelivr.net; "
         "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com "
         "https://cdn.jsdelivr.net; worker-src 'self' blob:; img-src 'self' data: blob: https:; "
-        "connect-src 'self' https: blob: data:; media-src 'self' blob:;"
+        "connect-src 'self' https: blob: data:; media-src 'self' blob: data:;"
     )
     # Long-lived browser caching for static assets cuts repeat traffic and
     # keeps Render's single worker free for dynamic requests.

@@ -492,6 +492,7 @@
                     state.sending = true;
                     fetch('/chatbot/voice', {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
                         body: JSON.stringify({ audio: b64, mime_type: outMime, language: selectedLangCode() || null })
                     })
@@ -617,7 +618,7 @@
                 state.micPaused = true;
                 return;
             }
-            if (code === 'network' || code === 'language-not-supported') {
+            if (code === 'network' || code === 'language-not-supported' || code === 'service-not-allowed') {
                 state.preferServerStt = true;
                 stopRecognition();
                 startServerRecordingTurn();
@@ -735,9 +736,20 @@
 
         var langSel = getEl('chatbotLang');
         var langHint = langSel && langSel.value ? langSel.value : (state.language || null);
+        var reqDone = false;
+        var reqTimer = setTimeout(function () {
+            if (reqDone) return;
+            reqDone = true;
+            state.sending = false;
+            if (typeof window.removeChatbotTyping === 'function') window.removeChatbotTyping();
+            if (isVoice && state.active) {
+                setVoiceState(STATES.ERROR, 'Request timed out — tap orb to retry');
+            }
+        }, 25000);
 
         fetch('/api/voice/message', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-Token': getCsrfToken()
@@ -750,6 +762,9 @@
         })
         .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
         .then(function (res) {
+            if (reqDone) return;
+            reqDone = true;
+            clearTimeout(reqTimer);
             state.sending = false;
             if (typeof window.removeChatbotTyping === 'function') window.removeChatbotTyping();
             var d = res.data || {};
@@ -775,6 +790,9 @@
             }
         })
         .catch(function () {
+            if (reqDone) return;
+            reqDone = true;
+            clearTimeout(reqTimer);
             state.sending = false;
             if (typeof window.removeChatbotTyping === 'function') window.removeChatbotTyping();
             var fallback = "Sorry, I couldn't reach the server right now. Please try again.";
@@ -860,6 +878,7 @@
 
         fetch('/api/voice/session/start', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-Token': getCsrfToken()
@@ -915,6 +934,7 @@
         setTranscriptText('');
         fetch('/api/voice/session/end', {
             method: 'POST',
+            credentials: 'same-origin',
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-Token': getCsrfToken()
