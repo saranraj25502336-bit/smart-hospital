@@ -449,8 +449,8 @@
 
         var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
         var recog = new SR();
-        // Continuous mode with smart silence debounce captures full sentences clearly
-        recog.continuous = true;
+        // Use continuous = false for reliable cross-browser end-of-speech detection
+        recog.continuous = false;
         recog.interimResults = true;
         recog.maxAlternatives = 1;
         recog.lang = speechLocale(selectedLangCode());
@@ -462,7 +462,7 @@
 
         function commitTurn() {
             if (submitted) return;
-            var spoken = (latestCombined || finalTranscript).trim();
+            var spoken = (finalTranscript || latestCombined).trim();
             if (!spoken) return;
             submitted = true;
             state.speechFinalized = true;
@@ -470,12 +470,11 @@
             sendVoiceTurn(spoken);
         }
 
-        function resetSilenceTimer() {
+        function resetSilenceTimer(delayMs) {
             if (state.silenceTimer) clearTimeout(state.silenceTimer);
-            // Wait ~1.8s after user pauses before sending so mid-sentence pauses aren't cut off
             state.silenceTimer = setTimeout(function () {
                 commitTurn();
-            }, 1800);
+            }, delayMs || 1400);
         }
 
         recog.onstart = function () {
@@ -492,12 +491,14 @@
                 setVoiceState(STATES.INTERRUPTED);
             }
             var interim = '';
+            var hasFinal = false;
             finalTranscript = '';
             for (var i = 0; i < event.results.length; i++) {
                 var res = event.results[i];
                 var piece = (res[0] && res[0].transcript) || '';
                 if (res.isFinal) {
                     finalTranscript += piece + ' ';
+                    hasFinal = true;
                 } else {
                     interim += piece;
                 }
@@ -505,7 +506,8 @@
             latestCombined = (finalTranscript + interim).trim();
             setTranscriptText(latestCombined);
             if (latestCombined) {
-                resetSilenceTimer();
+                // Commit quickly after a final result, or wait briefly for a natural pause
+                resetSilenceTimer(hasFinal ? 700 : 1600);
             }
         };
 
@@ -539,7 +541,7 @@
                 state.silenceTimer = null;
             }
             if (submitted || state.speechFinalized) return;
-            var spoken = (latestCombined || finalTranscript).trim();
+            var spoken = (finalTranscript || latestCombined).trim();
             if (!state.active || state.micPaused) return;
             if (spoken) {
                 submitted = true;
@@ -550,7 +552,7 @@
                     if (state.active && !state.micPaused && !state.sending) {
                         startRecognitionTurn();
                     }
-                }, 450);
+                }, 400);
             }
         };
 
@@ -806,9 +808,11 @@
                 })
                     .then(function (stream) {
                         state.mediaStream = stream;
-                        // Stop raw stream immediately so SpeechRecognition has exclusive mic access on mobile
+                        // Release raw stream and give OS audio driver a moment before SpeechRecognition claims the mic
                         releaseMicStream();
-                        startRecognitionTurn();
+                        setTimeout(function () {
+                            if (state.active && !state.micPaused) startRecognitionTurn();
+                        }, 180);
                     })
                     .catch(function () {
                         setVoiceState(STATES.ERROR, 'Microphone permission denied');

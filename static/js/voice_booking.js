@@ -564,8 +564,8 @@
         var choice = (el.lang && el.lang.value) || 'auto';
         recog.lang = choice === 'ta' ? 'ta-IN' : (choice === 'en' ? 'en-IN' : 'en-IN');
         recog.interimResults = true;
-        // Continuous mode with silence debounce avoids cutting off the user mid-sentence
-        recog.continuous = true;
+        // Use continuous = false for reliable cross-browser end-of-speech detection
+        recog.continuous = false;
         recog.maxAlternatives = 1;
         var finalText = '';
         var latestText = '';
@@ -584,7 +584,7 @@
 
         function commitSpeech() {
             if (committed) return;
-            var text = (latestText || finalText || '').trim();
+            var text = (finalText || latestText || '').trim();
             if (!text) return;
             committed = true;
             if (state.silenceTimer) { clearTimeout(state.silenceTimer); state.silenceTimer = null; }
@@ -598,11 +598,16 @@
 
         recog.onresult = function (ev) {
             var interim = '';
+            var hasFinal = false;
             finalText = '';
             for (var i = 0; i < ev.results.length; i++) {
                 var txt = ev.results[i][0] ? ev.results[i][0].transcript : '';
-                if (ev.results[i].isFinal) finalText += txt + ' ';
-                else interim += txt;
+                if (ev.results[i].isFinal) {
+                    finalText += txt + ' ';
+                    hasFinal = true;
+                } else {
+                    interim += txt;
+                }
             }
             latestText = (finalText + interim).trim();
             if (el.hint) {
@@ -611,7 +616,7 @@
             }
             if (latestText) {
                 if (state.silenceTimer) clearTimeout(state.silenceTimer);
-                state.silenceTimer = setTimeout(commitSpeech, 1800);
+                state.silenceTimer = setTimeout(commitSpeech, hasFinal ? 700 : 1600);
             }
         };
         recog.onerror = function (ev) {
